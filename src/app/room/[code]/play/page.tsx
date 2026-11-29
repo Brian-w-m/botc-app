@@ -15,6 +15,7 @@ import type {
   PlayerPrivateView,
   PublicGameView,
 } from "@/domain/game/types";
+import PrivateRolePanel from "@/components/PrivateRolePanel";
 import RoleSprite from "@/components/RoleSprite";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { getPlayerSession } from "@/lib/rooms/client-session";
@@ -38,6 +39,20 @@ type GameRead = {
 
 type Action = NonNullable<PlayerPrivateView["actions"]>[number];
 
+const roleAcknowledgmentKey = (gameId: string, playerId: string) =>
+  `role-acknowledged:${gameId}:${playerId}`;
+
+function wasRoleAcknowledged(gameId: string, playerId: string) {
+  try {
+    return (
+      window.localStorage.getItem(roleAcknowledgmentKey(gameId, playerId)) ===
+      "1"
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default function PlayPage({
   params,
 }: {
@@ -56,7 +71,24 @@ export default function PlayPage({
   const lastNightVibration = useRef<string | null>(null);
   const [error, setError] = useState("");
   const [realtimeLive, setRealtimeLive] = useState(false);
+  const [roleVisible, setRoleVisible] = useState(false);
+  const [acknowledgedRoleKey, setAcknowledgedRoleKey] = useState<string | null>(
+    null,
+  );
   const pollInFlight = useRef(false);
+
+  useEffect(() => {
+    const hideRole = () => setRoleVisible(false);
+    const hideWhenBackgrounded = () => {
+      if (document.visibilityState !== "visible") hideRole();
+    };
+    window.addEventListener("blur", hideRole);
+    document.addEventListener("visibilitychange", hideWhenBackgrounded);
+    return () => {
+      window.removeEventListener("blur", hideRole);
+      document.removeEventListener("visibilitychange", hideWhenBackgrounded);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -515,6 +547,45 @@ export default function PlayPage({
 
   const game = gameRead?.game;
   const privateView = gameRead?.privateState;
+  const playerId = gameRead?.currentPlayerId;
+  const currentRoleAcknowledgmentKey =
+    game && playerId ? roleAcknowledgmentKey(game.id, playerId) : null;
+  const isRoleIntroductionVisible = Boolean(
+    game &&
+      privateView &&
+      playerId &&
+      currentRoleAcknowledgmentKey &&
+      acknowledgedRoleKey !== currentRoleAcknowledgmentKey &&
+      !wasRoleAcknowledged(game.id, playerId),
+  );
+  useEffect(() => {
+    if (!currentRoleAcknowledgmentKey) return;
+    const syncAcknowledgment = (event: StorageEvent) => {
+      if (
+        event.key === currentRoleAcknowledgmentKey &&
+        event.newValue === "1"
+      ) {
+        setAcknowledgedRoleKey(currentRoleAcknowledgmentKey);
+        setRoleVisible(false);
+      }
+    };
+    window.addEventListener("storage", syncAcknowledgment);
+    return () => window.removeEventListener("storage", syncAcknowledgment);
+  }, [currentRoleAcknowledgmentKey]);
+  useEffect(() => {
+    if (game?.phase === "day") setRoleVisible(false);
+  }, [game?.phase, game?.dayNumber]);
+
+  function acknowledgeRole() {
+    if (!currentRoleAcknowledgmentKey) return;
+    try {
+      window.localStorage.setItem(currentRoleAcknowledgmentKey, "1");
+    } catch {
+      // Keep the acknowledgment for this page session even when storage is blocked.
+    }
+    setAcknowledgedRoleKey(currentRoleAcknowledgmentKey);
+    setRoleVisible(false);
+  }
   const publicView = game?.publicState;
   const dayActions =
     game?.phase === "day"
@@ -551,7 +622,10 @@ export default function PlayPage({
     : null;
 
   return (
-    <main className="min-h-screen px-5 py-7 sm:px-8 sm:py-10">
+    <main
+      inert={isRoleIntroductionVisible}
+      className="min-h-screen px-5 py-7 sm:px-8 sm:py-10"
+    >
       <div className="mx-auto max-w-4xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -926,89 +1000,19 @@ export default function PlayPage({
                   )}
                 </article>
               </div>
-
-              <aside className="rounded-3xl border border-violet-200/15 bg-gradient-to-br from-violet-300/[0.11] via-[#131720] to-[#131720] p-6 sm:p-7">
-                {privateView ? (
-                  <>
-                    <p className="text-xs font-medium tracking-[0.18em] text-violet-200">
-                      YOUR PRIVATE ROLE
-                    </p>
-                    <div className="mt-3 flex items-center gap-4">
-                      <div className="flex size-24 shrink-0 items-center justify-center rounded-2xl border border-violet-200/15 bg-black/20 shadow-inner shadow-black/30">
-                        <RoleSprite
-                          roleName={privateView.role.name}
-                          size={80}
-                          className="size-20"
-                        />
-                      </div>
-                      <div>
-                        <h2 className="text-3xl font-semibold">
-                          {privateView.role.name}
-                        </h2>
-                        <p className="mt-2 text-sm capitalize text-zinc-400">
-                          {privateView.role.team}
-                        </p>
-                      </div>
-                    </div>
-                    <p className="mt-5 border-t border-white/10 pt-5 text-sm leading-6 text-zinc-300">
-                      {privateView.role.ability}
-                    </p>
-                    {privateView.information.map((info, index) => (
-                      <p
-                        key={`${index}-${info}`}
-                        className="mt-3 rounded-xl bg-black/20 p-3 text-sm leading-6 text-violet-100/90"
-                      >
-                        {info}
-                      </p>
-                    ))}
-                    {privateView.prompt && (
-                      <p className="mt-5 text-sm font-medium leading-6 text-white">
-                        {privateView.prompt}
-                      </p>
-                    )}
-                    {roleActions.length > 0 && (
-                      <div className="mt-5 space-y-2">
-                        {roleActions.map((action) => (
-                          <button
-                            key={action.id}
-                            onClick={() => void sendAction(action)}
-                            disabled={Boolean(actionId)}
-                            className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-300 px-4 py-3 font-semibold text-zinc-950 transition hover:bg-violet-200 disabled:cursor-wait disabled:opacity-50"
-                          >
-                            {actionId === action.id && (
-                              <LoaderCircle
-                                className="animate-spin"
-                                size={16}
-                              />
-                            )}
-                            {action.label}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {roleActions.length === 0 && (
-                      <p className="mt-5 text-xs text-zinc-600">
-                        {game.phase === "day"
-                          ? "Your nomination and voting options are shown in the Town panel."
-                          : "No action is waiting for you. The app will update this view as the game progresses."}
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <div>
-                    <p className="text-xs font-medium tracking-[0.18em] text-violet-200">
-                      PRIVATE VIEW
-                    </p>
-                    <h2 className="mt-3 text-2xl font-semibold">
-                      Waiting for your information
-                    </h2>
-                    <p className="mt-3 text-sm leading-6 text-zinc-500">
-                      Your role and any private information appear here. They
-                      are sent only to your player session.
-                    </p>
-                  </div>
-                )}
-              </aside>
+              <PrivateRolePanel
+                privateView={privateView}
+                gamePhase={game?.phase}
+                roleActions={roleActions}
+                actionId={actionId}
+                isRoleIntroductionVisible={isRoleIntroductionVisible}
+                roleVisible={roleVisible}
+                onToggleRole={() =>
+                  setRoleVisible((visible) => !visible)
+                }
+                onAcknowledgeRole={acknowledgeRole}
+                onSendAction={sendAction}
+              />
             </section>
             {error && (
               <p
