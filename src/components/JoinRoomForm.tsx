@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, LoaderCircle, UsersRound } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import {
   getNamedPlayerSession,
   rememberPlayerSession,
@@ -65,64 +65,61 @@ export default function JoinRoomForm({
   }
 
   return (
-    <form onSubmit={joinRoom} className="space-y-4">
-      <label className="block text-sm text-zinc-300" htmlFor="roomCode">
-        Room code
-      </label>
-      <input
-        id="roomCode"
-        value={code}
-        onChange={(event) =>
-          setCode(
-            event.target.value
-              .toUpperCase()
-              .replace(/[^A-HJ-NP-Z2-9]/g, "")
-              .slice(0, 6),
-          )
-        }
-        autoCapitalize="characters"
-        autoComplete="off"
-        maxLength={6}
-        minLength={6}
-        required
-        placeholder="E.G. 7KQ2MP"
-        className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3.5 font-mono tracking-[0.2em] outline-none placeholder:text-zinc-700 focus:border-violet-300/60"
-      />
-      <label className="block text-sm text-zinc-300" htmlFor="displayName">
-        Your display name
-      </label>
-      <input
-        id="displayName"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        maxLength={24}
-        minLength={2}
-        required
-        placeholder="e.g. Alex"
-        className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3.5 outline-none placeholder:text-zinc-700 focus:border-violet-300/60"
-      />
+    <form onSubmit={joinRoom}>
+      <div className="field-group">
+        <label className="field-label" htmlFor="roomCode">Room code</label>
+        <input
+          id="roomCode"
+          value={code}
+          onChange={(event) =>
+            setCode(
+              event.target.value
+                .toUpperCase()
+                .replace(/[^A-HJ-NP-Z2-9]/g, "")
+                .slice(0, 6),
+            )
+          }
+          autoCapitalize="characters"
+          autoComplete="off"
+          maxLength={6}
+          minLength={6}
+          required
+          placeholder="e.g. 7KQ2MP"
+          className="field code-text"
+          style={{ letterSpacing: ".18em" }}
+        />
+      </div>
+      <div className="field-group">
+        <label className="field-label" htmlFor="displayName">Your display name</label>
+        <input
+          id="displayName"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          maxLength={24}
+          minLength={2}
+          required
+          placeholder="e.g. Alex"
+          className="field"
+          autoComplete="nickname"
+        />
+      </div>
       {reconnectAvailable && (
-        <p className="text-xs text-emerald-200">
+        <p className="success" style={{ marginTop: 16 }}>
           A saved seat for this name was found on this browser. You can resume
           it.
         </p>
       )}
       {error && (
-        <p role="alert" className="text-sm text-rose-300">
+        <p role="alert" className="alert" style={{ marginTop: 16 }}>
           {error}
         </p>
       )}
       <button
         disabled={busy || code.length !== 6 || name.trim().length < 2}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-300 px-5 py-3.5 font-semibold text-zinc-950 transition hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-50"
+        className="btn btn--full"
+        style={{ marginTop: 24 }}
       >
-        {busy ? (
-          <LoaderCircle className="animate-spin" size={17} />
-        ) : onJoined ? (
-          <UsersRound size={17} />
-        ) : (
-          <ArrowRight size={17} />
-        )}
+        {busy && <LoaderCircle className="animate-spin" size={18} />}
         {reconnectAvailable ? "Resume seat" : "Join room"}
       </button>
     </form>

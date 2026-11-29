@@ -4,7 +4,7 @@
 
 - `src/app` contains the Next.js App Router pages and API route handlers. Dynamic room routes live under `src/app/room/[code]` and `src/app/api/rooms/[code]`.
 - `src/domain` holds game types and framework-independent game logic. `src/lib/games` contains rulesets, seeded randomness, bot behavior, and game tests.
-- `src/components` contains shared UI; `public/sprites` stores character art.
+- `src/components` contains shared UI and the original character pixel glyphs.
 - `supabase/migrations` contains ordered database migrations. Add a new migration rather than editing an already-applied one.
 
 ## Build, Test, and Development Commands

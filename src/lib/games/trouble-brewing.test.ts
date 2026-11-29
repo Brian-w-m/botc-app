@@ -40,6 +40,8 @@ type TestSecret = {
   day: number;
   phase: "night" | "day" | "finished";
   dayStage: "discussion" | "nominations" | null;
+  nominationStage: "accusation" | "defense" | "countdown" | "voting" | null;
+  nominationEndsAt: number | null;
   firstNight: boolean;
   queue: Array<{ playerId: string; kind: string }>;
   current: { playerId: string; kind: string } | null;
@@ -114,6 +116,8 @@ function makeGame(roleIds: string[], botIds: string[] = []) {
   secret.day = 1;
   secret.phase = "night";
   secret.dayStage = null;
+  secret.nominationStage = null;
+  secret.nominationEndsAt = null;
   secret.firstNight = false;
   secret.queue = [];
   secret.current = null;
@@ -149,6 +153,7 @@ function asGame(secret: TestSecret): AuthoritativeGameState {
 }
 function beginVote(secret: TestSecret, nomineeId: string) {
   secret.currentNominee = nomineeId;
+  secret.nominationStage = "voting";
   const nomineeSeat = secret.order.indexOf(nomineeId);
   secret.voteOrder = secret.order
     .slice(nomineeSeat)
@@ -163,6 +168,26 @@ function beginVote(secret: TestSecret, nomineeId: string) {
   secret.voteCursor = secret.voteOrder.findIndex(
     (id) => id === secret.currentVoterId,
   );
+}
+function advanceToVoting(secret: TestSecret) {
+  const host = secret.players.find((player) => player.isHost)!;
+  for (const stage of ["accusation", "defense", "countdown"] as const) {
+    secret.nominationEndsAt = 0;
+    const transition = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(host),
+      {
+        type: "ADVANCE_NOMINATION",
+        nomineeId: secret.currentNominee!,
+        stage,
+      },
+      () => 0.4,
+    );
+    Object.assign(
+      secret,
+      JSON.parse(JSON.stringify(transition.state.secretState)) as TestSecret,
+    );
+  }
 }
 function passVoteSweep(secret: TestSecret) {
   const host = secret.players.find((player) => player.isHost)!;
@@ -1057,9 +1082,15 @@ describe("Trouble Brewing character audit", () => {
       result.state.secretState,
     ) as unknown as { currentNomination: { nomineeName: string } };
     expect(publicView.currentNomination.nomineeName).toBe("Player 0");
+    Object.assign(
+      secret,
+      JSON.parse(JSON.stringify(result.state.secretState)) as TestSecret,
+    );
+    expect(secret.nominationStage).toBe("accusation");
+    advanceToVoting(secret);
     expect(
       troubleBrewing
-        .projectPrivateState(result.state.secretState, secret.players[0].id)
+        .projectPrivateState(secret as unknown as JsonValue, secret.players[0].id)
         ?.actions.some((action) => action.command.type === "VOTE"),
     ).toBe(true);
   });
@@ -1085,6 +1116,7 @@ describe("Trouble Brewing character audit", () => {
       secret,
       JSON.parse(JSON.stringify(nomination.state.secretState)) as TestSecret,
     );
+    advanceToVoting(secret);
     expect(secret.currentVoterId).toBe("p3");
     const nomineeView = troubleBrewing.projectPrivateState(
       secret as unknown as JsonValue,
@@ -1219,6 +1251,7 @@ describe("Trouble Brewing character audit", () => {
         secret,
         JSON.parse(JSON.stringify(nomination.state.secretState)) as TestSecret,
       );
+      advanceToVoting(secret);
       raiseSelectedHandsAndPass(secret, yesVoters);
     };
 
@@ -1290,6 +1323,7 @@ describe("Trouble Brewing character audit", () => {
         secret,
         JSON.parse(JSON.stringify(nomination.state.secretState)) as TestSecret,
       );
+      advanceToVoting(secret);
       raiseSelectedHandsAndPass(secret, ["p0", "p1", "p2"]);
     }
     expect(secret.executionBlock).toBeNull();
@@ -1403,7 +1437,12 @@ describe("Trouble Brewing character audit", () => {
       { type: "NOMINATE", nomineeId: secret.players[2].id },
       () => 0.4,
     );
-    const game = nomination.state;
+    Object.assign(
+      secret,
+      JSON.parse(JSON.stringify(nomination.state.secretState)) as TestSecret,
+    );
+    advanceToVoting(secret);
+    const game = asGame(secret);
     expect((game.secretState as unknown as TestSecret).currentVoterId).toBe(
       "p2",
     );
