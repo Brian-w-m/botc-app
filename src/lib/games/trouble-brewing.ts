@@ -1096,9 +1096,13 @@ function project(s: S, id: string): PlayerPrivateView | null {
             });
   }
   if (s.phase === "day" && p.alive) {
-    if (p.role === "slayer" && !p.onceUsed)
+    if (p.role === "slayer" && !p.onceUsed) {
       for (const t of s.players)
         add(`Slay ${t.name}`, { type: "SLAYER_SHOT", targetPlayerId: t.id });
+    } else if (p.role !== "slayer") {
+      for (const t of s.players)
+        add(`Pretend to slay ${t.name}`, { type: "SLAYER_SHOT", targetPlayerId: t.id });
+    }
     if (
       !s.currentNominee &&
       !s.executedToday &&
@@ -1747,14 +1751,14 @@ export const troubleBrewing: GameRuleset = {
       };
     }
     if (command.type === "SLAYER_SHOT") {
-      if (s.phase !== "day" || !p.alive || p.role !== "slayer" || p.onceUsed)
+      if (s.phase !== "day" || !p.alive || (p.role === "slayer" && p.onceUsed))
         fail("SLAYER_UNAVAILABLE", "Your Slayer ability is unavailable.");
       const target = s.players.find((x) => x.id === command.targetPlayerId);
       if (!target) fail("BAD_TARGET", "That player is not in this game.");
-      p.onceUsed = true;
-      const slayWorks = abilityWorks(p);
-      const isDemon =
-        target.alive &&
+      const isSlayer = p.role === "slayer";
+      if (isSlayer) p.onceUsed = true;
+      const slayWorks = isSlayer && abilityWorks(p);
+      const isDemon = slayWorks && target.alive &&
         ((target.team === "Demon" && target.realRole === "imp") ||
           (target.realRole === "recluse" && !target.poisoned &&
             (storytellerDecisions?.slayerRecluseAsDemon ?? random() < 0.5)));

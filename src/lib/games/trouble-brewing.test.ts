@@ -669,6 +669,32 @@ describe("Trouble Brewing character audit", () => {
     expect((result.state.secretState as unknown as TestSecret).players[1].alive).toBe(false);
   });
 
+  it("lets a non-Slayer publicly bluff a Slayer shot without killing or spending an ability", () => {
+    const secret = makeGame(["chef", "imp", "baron", "saint", "washerwoman"]);
+    secret.phase = "day";
+    const bluffer = secret.players[0];
+    const privateView = troubleBrewing.projectPrivateState(secret, bluffer.id) as unknown as {
+      actions: Array<{ label: string; command: { type: string; targetPlayerId?: string } }>;
+    };
+    expect(privateView.actions).toContainEqual({
+      id: `SLAYER_SHOT-${JSON.stringify({ type: "SLAYER_SHOT", targetPlayerId: secret.players[1].id })}`,
+      label: `Pretend to slay ${secret.players[1].name}`,
+      command: { type: "SLAYER_SHOT", targetPlayerId: secret.players[1].id },
+    });
+
+    const result = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(bluffer),
+      { type: "SLAYER_SHOT", targetPlayerId: secret.players[1].id },
+      () => 0.1,
+    );
+    const next = result.state.secretState as unknown as TestSecret;
+    expect(next.players[0].onceUsed).toBe(false);
+    expect(next.players[1].alive).toBe(true);
+    expect(next.notices.at(-1)).toContain("Player 0 used the Slayer ability on Player 1");
+    expect(next.notices.at(-1)).not.toContain("and they died");
+  });
+
   it("uses the AI's Spy registration decision for the Virgin", () => {
     const secret = makeGame(["spy", "virgin", "imp", "chef", "saint"]);
     secret.phase = "day";
