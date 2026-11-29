@@ -6,9 +6,22 @@ set current_game_id = g.id
 from public.games g
 where g.room_id = r.id and r.current_game_id is null;
 
-alter table public.rooms
-  add constraint rooms_current_game_id_fkey
-  foreign key (current_game_id) references public.games(id) on delete set null;
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'rooms_current_game_id_fkey'
+      and conrelid = 'public.rooms'::regclass
+  ) then
+    alter table public.rooms
+      add constraint rooms_current_game_id_fkey
+      foreign key (current_game_id)
+      references public.games(id)
+      on delete set null;
+  end if;
+end;
+$$;
 
 alter table public.games drop constraint if exists games_room_id_key;
 create index if not exists games_room_id_created_idx on public.games(room_id, created_at desc);
