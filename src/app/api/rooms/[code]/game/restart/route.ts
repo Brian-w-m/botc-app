@@ -233,7 +233,7 @@ export async function POST(
     return NextResponse.json(
       {
         error:
-          "Could not restart the game. Apply migration 0009_restart_game_rows.sql if it has not been applied.",
+          "Could not restart the game. Apply migration 0010_restart_game_rows.sql if it has not been applied.",
       },
       { status: 500 },
     );
