@@ -108,6 +108,91 @@ $$;
 revoke all on function public.consume_rate_limit(text, integer, integer) from public, anon, authenticated;
 grant execute on function public.consume_rate_limit(text, integer, integer) to service_role;
 
+-- Lobby activity must count as room activity, or a long-lived lobby could be
+-- purged while people are still in it. Readiness changes touch no timestamp the
+-- purge checks, so refresh rooms.updated_at whenever is_ready is written.
+create or replace function public.touch_room_on_ready_change()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  update public.rooms set updated_at = now() where id = new.room_id;
+  return null;
+end;
+$$;
+
+revoke all on function public.touch_room_on_ready_change() from public, anon, authenticated;
+
+drop trigger if exists players_touch_room_on_ready_change on public.players;
+create trigger players_touch_room_on_ready_change
+  after update of is_ready on public.players
+  for each row
+  execute function public.touch_room_on_ready_change();
+
+-- Same as 0006, plus: a successful bot add or remove refreshes rooms.updated_at.
+create or replace function public.manage_lobby_bot(
+  p_room_id uuid,
+  p_host_player_id uuid,
+  p_operation text,
+  p_bot_player_id uuid default null
+)
+returns table (bot_id uuid, display_name text)
+language plpgsql
+set search_path = public
+as $$
+declare
+  room_status text;
+  host_valid boolean;
+  new_id uuid;
+  new_name text;
+  suffix integer := 1;
+begin
+  select r.status into room_status from public.rooms r where r.id = p_room_id for update;
+  if room_status not in ('lobby', 'finished') then
+    raise exception using errcode = 'P0001', message = 'ROOM_NOT_IN_LOBBY';
+  end if;
+  select p.is_host into host_valid from public.players p
+  where p.id = p_host_player_id and p.room_id = p_room_id and p.is_bot = false
+    and p.session_revoked_at is null and p.session_expires_at > now();
+  if host_valid is distinct from true then
+    raise exception using errcode = '42501', message = 'HOST_REQUIRED';
+  end if;
+
+  if p_operation = 'add' then
+    if (select count(*) from public.players p where p.room_id = p_room_id
+        and (p.is_bot or (p.session_revoked_at is null and p.session_expires_at > now()))) >= 15 then
+      raise exception using errcode = 'P0001', message = 'ROOM_FULL';
+    end if;
+    loop
+      new_name := 'Bot ' || suffix::text;
+      exit when not exists (select 1 from public.players p where p.room_id = p_room_id and lower(p.display_name) = lower(new_name));
+      suffix := suffix + 1;
+    end loop;
+    insert into public.players(room_id, display_name, session_token_hash, is_bot, is_ready, session_expires_at)
+    values (p_room_id, new_name, null, true, true, 'infinity'::timestamptz)
+    returning id into new_id;
+    update public.rooms set updated_at = now() where id = p_room_id;
+    return query select new_id, new_name;
+    return;
+  elsif p_operation = 'remove' then
+    delete from public.players p
+    where p.id = p_bot_player_id and p.room_id = p_room_id and p.is_bot
+    returning p.id, p.display_name into bot_id, display_name;
+    if bot_id is null then
+      raise exception using errcode = 'P0001', message = 'BOT_NOT_FOUND';
+    end if;
+    update public.rooms set updated_at = now() where id = p_room_id;
+    return next;
+    return;
+  end if;
+  raise exception using errcode = '22023', message = 'INVALID_OPERATION';
+end;
+$$;
+
+revoke all on function public.manage_lobby_bot(uuid, uuid, text, uuid) from public, anon, authenticated;
+grant execute on function public.manage_lobby_bot(uuid, uuid, text, uuid) to service_role;
+
 -- 00:00 UTC on the 1st of every month. Unschedule first so this migration can
 -- be re-run safely.
 select cron.unschedule(jobid) from cron.job where jobname = 'purge-inactive-rooms';
