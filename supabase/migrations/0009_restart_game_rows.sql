@@ -17,7 +17,7 @@ create index if not exists games_room_id_created_idx on public.games(room_id, cr
 create table if not exists public.game_restart_commands (
   room_id uuid not null references public.rooms(id) on delete cascade,
   command_id uuid not null,
-  game_id uuid not null references public.games(id) on delete restrict,
+  game_id uuid not null references public.games(id) on delete cascade,
   game_version integer not null,
   created_at timestamptz not null default now(),
   primary key (room_id, command_id)
