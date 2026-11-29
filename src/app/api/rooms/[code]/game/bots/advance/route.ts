@@ -2,11 +2,9 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { AuthoritativeGameState } from "@/domain/game/types";
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  findRoomPlayer,
-  getPlayerSessionHash,
-  logSupabaseError,
-} from "@/lib/rooms/session";
+import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
+import { loadRoomContext } from "@/lib/rooms/context";
+import { buildGameSnapshot } from "@/lib/games/snapshot";
 import { createSeededRandom } from "@/lib/games/random";
 import {
   botActionDueAt,
@@ -15,7 +13,7 @@ import {
   scheduleBotAction,
 } from "@/lib/games/bots";
 import { getRuleset } from "@/lib/games/rulesets";
-import { publishRoomVersion } from "@/lib/rooms/realtime";
+import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 
 export async function POST(
   request: Request,
@@ -41,55 +39,17 @@ export async function POST(
       { error: "Supabase is not configured on the server." },
       { status: 503 },
     );
-  const { data: room, error: roomError } = await supabase
-    .from("rooms")
-    .select("id")
-    .eq("code", code)
-    .maybeSingle();
-  if (roomError) {
-    logSupabaseError("Room lookup for bot turn failed", roomError);
-    return NextResponse.json(
-      { error: "Could not load the room." },
-      { status: 500 },
-    );
-  }
-  if (!room)
-    return NextResponse.json(
-      { error: "This room no longer exists." },
-      { status: 404 },
-    );
-  const { data: player, error: playerError } = await findRoomPlayer(
-    supabase,
-    room.id,
+  // One round trip: room, session and game. Polled every second by the host
+  // while a bot turn is pending, so this used to cost 3 queries per tick.
+  const loaded = await loadRoomContext(supabase, {
+    code,
     sessionHash,
-  );
-  if (playerError) {
-    logSupabaseError("Player lookup for bot turn failed", playerError);
-    return NextResponse.json(
-      { error: "Could not verify your player session." },
-      { status: 500 },
-    );
-  }
-  if (!player)
-    return NextResponse.json(
-      { error: "Your player session is missing, expired, or revoked." },
-      { status: 401 },
-    );
-
-  const { data: game, error: gameError } = await supabase
-    .from("games")
-    .select(
-      "id,ruleset_id,ruleset_version,phase,day_number,version,public_state,secret_state,random_seed",
-    )
-    .eq("room_id", room.id)
-    .maybeSingle();
-  if (gameError) {
-    logSupabaseError("Game lookup for bot turn failed", gameError);
-    return NextResponse.json(
-      { error: "Could not load the game." },
-      { status: 500 },
-    );
-  }
+    includeGame: true,
+    unauthorizedMessage: "Your player session is missing, expired, or revoked.",
+    logLabel: "Bot turn",
+  });
+  if (!loaded.ok) return loaded.response;
+  const { room, player, game } = loaded.context;
   if (!game) return NextResponse.json({ advanced: false });
 
   const ruleset = getRuleset(game.ruleset_id);
@@ -138,7 +98,7 @@ export async function POST(
         { status: 409 },
       );
     if (!scheduledCommit.duplicate)
-      await publishRoomVersion(
+      publishRoomVersionAfterResponse(
         supabase,
         room.id,
         scheduledCommit.current_version,
@@ -190,11 +150,26 @@ export async function POST(
         { advanced: false, stale: true },
         { status: 409 },
       );
-    if (!committed.duplicate)
-      await publishRoomVersion(supabase, room.id, committed.current_version);
+    if (committed.duplicate)
+      return NextResponse.json({
+        advanced: true,
+        version: committed.current_version,
+      });
+    publishRoomVersionAfterResponse(
+      supabase,
+      room.id,
+      committed.current_version,
+    );
     return NextResponse.json({
       advanced: true,
       version: committed.current_version,
+      snapshot: buildGameSnapshot(
+        ruleset,
+        room.id,
+        player,
+        { ...game, version: committed.current_version },
+        nextState,
+      ),
     });
   } catch (cause) {
     console.error("Bot action resolution failed", cause);

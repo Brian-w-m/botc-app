@@ -4,7 +4,6 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPlayerSession, logSupabaseError } from "@/lib/rooms/session";
 import { consumeRateLimit } from "@/lib/rooms/rate-limit";
-import { publishRoomVersion } from "@/lib/rooms/realtime";
 
 const createRoomSchema = z.object({
   hostName: z.string().trim().min(2).max(24),
@@ -67,48 +66,25 @@ export async function POST(request: Request) {
   // Retry rare room-code collisions. Database uniqueness is the final guard.
   for (let attempt = 0; attempt < 3; attempt++) {
     const code = makeRoomCode();
-    const { data: room, error } = await supabase
-      .from("rooms")
-      .insert({
-        code,
-        host_display_name: parsed.data.hostName,
-        status: "lobby",
-      })
-      .select("id")
-      .single();
-    if (!error && room) {
-      const session = createPlayerSession();
-      const { error: playerError } = await supabase.from("players").insert({
-        room_id: room.id,
-        display_name: parsed.data.hostName,
-        session_token_hash: session.tokenHash,
-        session_expires_at: session.expiresAt,
-        is_host: true,
-      });
-      if (!playerError) {
-        await publishRoomVersion(supabase, room.id, 1);
-        return NextResponse.json(
-          { code, sessionToken: session.token },
-          { status: 201 },
-        );
-      }
-
-      await supabase.from("rooms").delete().eq("id", room.id);
-      logSupabaseError("Host player insert failed", playerError);
+    const session = createPlayerSession();
+    const { error } = await supabase.rpc("create_room_with_host", {
+      p_code: code,
+      p_host_name: parsed.data.hostName,
+      p_session_token_hash: session.tokenHash,
+      p_session_expires_at: session.expiresAt,
+    });
+    // A brand-new room has no subscribers, so there is nothing to broadcast.
+    if (!error)
       return NextResponse.json(
-        {
-          error:
-            "The room was created, but its host could not be added. Check your Supabase migrations and server logs.",
-        },
-        { status: 500 },
+        { code, sessionToken: session.token },
+        { status: 201 },
       );
-    }
-    if (error?.code !== "23505") {
-      if (error) logSupabaseError("Room insert failed", error);
+    if (error.code !== "23505") {
+      logSupabaseError("Room creation failed", error);
       return NextResponse.json(
         {
           error:
-            "Room could not be created. Check your Supabase migration and server logs.",
+            "Room could not be created. Check your Supabase migrations and server logs.",
         },
         { status: 500 },
       );

@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  findRoomPlayer,
-  getPlayerSessionHash,
-  logSupabaseError,
-} from "@/lib/rooms/session";
+import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
+import { loadRoomContext } from "@/lib/rooms/context";
 import { getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 import { createGameRandomSeed, createSeededRandom } from "@/lib/games/random";
-import { publishRoomVersion } from "@/lib/rooms/realtime";
+import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { scheduleBotAction } from "@/lib/games/bots";
 
 const startSchema = z.object({ commandId: z.string().uuid() });
@@ -44,41 +41,16 @@ export async function POST(
       { status: 503 },
     );
 
-  const { data: room, error: roomError } = await supabase
-    .from("rooms")
-    .select("id")
-    .eq("code", code)
-    .maybeSingle();
-  if (roomError) {
-    logSupabaseError("Room lookup for game start failed", roomError);
-    return NextResponse.json(
-      { error: "Could not load the room." },
-      { status: 500 },
-    );
-  }
-  if (!room)
-    return NextResponse.json(
-      { error: "This room no longer exists." },
-      { status: 404 },
-    );
-
-  const { data: actor, error: actorError } = await findRoomPlayer(
-    supabase,
-    room.id,
+  // One round trip: room, session and the active seats.
+  const loaded = await loadRoomContext(supabase, {
+    code,
     sessionHash,
-  );
-  if (actorError) {
-    logSupabaseError("Player lookup for game start failed", actorError);
-    return NextResponse.json(
-      { error: "Could not verify your player session." },
-      { status: 500 },
-    );
-  }
-  if (!actor)
-    return NextResponse.json(
-      { error: "Your player session is missing, expired, or revoked." },
-      { status: 401 },
-    );
+    includePlayers: true,
+    unauthorizedMessage: "Your player session is missing, expired, or revoked.",
+    logLabel: "Game start",
+  });
+  if (!loaded.ok) return loaded.response;
+  const { room, player: actor, players: activePlayers } = loaded.context;
   if (!actor.is_host)
     return NextResponse.json(
       { error: "Only the room creator can start this game." },
@@ -96,21 +68,6 @@ export async function POST(
     );
   }
 
-  const { data: players, error: playersError } = await supabase
-    .from("players")
-    .select("id, display_name, is_host, is_bot")
-    .eq("room_id", room.id)
-    .is("session_revoked_at", null)
-    .gt("session_expires_at", new Date().toISOString())
-    .order("joined_at", { ascending: true });
-  if (playersError) {
-    logSupabaseError("Player list for game start failed", playersError);
-    return NextResponse.json(
-      { error: "Could not load the player list." },
-      { status: 500 },
-    );
-  }
-  const activePlayers = players ?? [];
   if (activePlayers.length < ruleset.minPlayers) {
     return NextResponse.json(
       {
@@ -204,7 +161,7 @@ export async function POST(
       { status: 500 },
     );
   if (!result.duplicate)
-    await publishRoomVersion(supabase, room.id, result.game_version);
+    publishRoomVersionAfterResponse(supabase, room.id, result.game_version);
   return NextResponse.json(
     {
       gameId: result.game_id,

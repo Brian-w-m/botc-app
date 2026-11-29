@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  findRoomPlayer,
-  getPlayerSessionHash,
-  logSupabaseError,
-} from "@/lib/rooms/session";
+import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
+import { loadRoomContext } from "@/lib/rooms/context";
 import { createGameRandomSeed, createSeededRandom } from "@/lib/games/random";
 import { getRuleset } from "@/lib/games/rulesets";
 import { scheduleBotAction } from "@/lib/games/bots";
-import { publishRoomVersion } from "@/lib/rooms/realtime";
+import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 
 const restartSchema = z.object({ commandId: z.string().uuid() });
 
@@ -45,58 +42,23 @@ export async function POST(
       { error: "Supabase is not configured on the server." },
       { status: 503 },
     );
-  const { data: room, error: roomError } = await supabase
-    .from("rooms")
-    .select("id")
-    .eq("code", code)
-    .maybeSingle();
-  if (roomError) {
-    logSupabaseError("Room lookup for game restart failed", roomError);
-    return NextResponse.json(
-      { error: "Could not load the room." },
-      { status: 500 },
-    );
-  }
-  if (!room)
-    return NextResponse.json(
-      { error: "This room no longer exists." },
-      { status: 404 },
-    );
-  const { data: host, error: hostError } = await findRoomPlayer(
-    supabase,
-    room.id,
+  // One round trip: room, session, the previous game and the active seats.
+  const loaded = await loadRoomContext(supabase, {
+    code,
     sessionHash,
-  );
-  if (hostError) {
-    logSupabaseError("Host lookup for game restart failed", hostError);
-    return NextResponse.json(
-      { error: "Could not verify your player session." },
-      { status: 500 },
-    );
-  }
-  if (!host)
-    return NextResponse.json(
-      { error: "Your player session is missing, expired, or revoked." },
-      { status: 401 },
-    );
+    includeGame: true,
+    includePlayers: true,
+    unauthorizedMessage: "Your player session is missing, expired, or revoked.",
+    logLabel: "Game restart",
+  });
+  if (!loaded.ok) return loaded.response;
+  const { room, player: host, game: previousGame, players } = loaded.context;
   if (!host.is_host)
     return NextResponse.json(
       { error: "Only the host can start another game." },
       { status: 403 },
     );
 
-  const { data: previousGame, error: gameError } = await supabase
-    .from("games")
-    .select("ruleset_id, ruleset_version, phase")
-    .eq("room_id", room.id)
-    .maybeSingle();
-  if (gameError) {
-    logSupabaseError("Previous game lookup failed", gameError);
-    return NextResponse.json(
-      { error: "Could not load the previous game." },
-      { status: 500 },
-    );
-  }
   if (!previousGame || previousGame.phase !== "finished") {
     return NextResponse.json(
       { error: "A new game can only start after the current game ends." },
@@ -114,21 +76,6 @@ export async function POST(
     );
   }
 
-  const { data: rows, error: playersError } = await supabase
-    .from("players")
-    .select("id, display_name, is_host, is_bot")
-    .eq("room_id", room.id)
-    .is("session_revoked_at", null)
-    .gt("session_expires_at", new Date().toISOString())
-    .order("joined_at", { ascending: true });
-  if (playersError) {
-    logSupabaseError("Player list for game restart failed", playersError);
-    return NextResponse.json(
-      { error: "Could not load the player list." },
-      { status: 500 },
-    );
-  }
-  const players = rows ?? [];
   if (players.length < ruleset.minPlayers)
     return NextResponse.json(
       { error: `At least ${ruleset.minPlayers} players are required.` },
@@ -214,7 +161,7 @@ export async function POST(
       { status: 500 },
     );
   if (!result.duplicate)
-    await publishRoomVersion(supabase, room.id, result.game_version);
+    publishRoomVersionAfterResponse(supabase, room.id, result.game_version);
   return NextResponse.json({
     gameId: result.game_id,
     version: result.game_version,

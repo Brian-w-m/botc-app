@@ -79,6 +79,7 @@ export default function RoomPage({
   const [startBusy, setStartBusy] = useState(false);
   const [botBusy, setBotBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [realtimeLive, setRealtimeLive] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -119,9 +120,18 @@ export default function RoomPage({
   useEffect(() => {
     if (!token) return;
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 2500);
-    return () => window.clearInterval(timer);
   }, [refresh, token]);
+
+  // Realtime pushes a signal on every change, so polling is only a safety net.
+  // Poll quickly only while the Realtime channel is not connected.
+  useEffect(() => {
+    if (!token) return;
+    const timer = window.setInterval(
+      () => void refresh(),
+      realtimeLive ? 15_000 : 2500,
+    );
+    return () => window.clearInterval(timer);
+  }, [realtimeLive, refresh, token]);
 
   useEffect(() => {
     const roomId = lobby?.room.id;
@@ -135,9 +145,10 @@ export default function RoomPage({
       .on("broadcast", { event: "room_state_changed" }, () => {
         void refresh();
       })
-      .subscribe();
+      .subscribe((status) => setRealtimeLive(status === "SUBSCRIBED"));
 
     return () => {
+      setRealtimeLive(false);
       void client.removeChannel(channel);
     };
   }, [lobby?.room.id, refresh, token]);
@@ -161,7 +172,8 @@ export default function RoomPage({
       const result = await response.json();
       if (!response.ok)
         throw new Error(result.error ?? "Unable to update your status.");
-      await refresh();
+      if (result.lobby) setLobby(result.lobby);
+      else await refresh();
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -253,7 +265,8 @@ export default function RoomPage({
       const result = await response.json();
       if (!response.ok)
         throw new Error(result.error ?? "Unable to update bot seats.");
-      await refresh();
+      if (result.lobby) setLobby(result.lobby);
+      else await refresh();
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to update bot seats.",

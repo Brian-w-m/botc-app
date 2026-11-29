@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  findRoomPlayer,
-  getPlayerSessionHash,
-  logSupabaseError,
-} from "@/lib/rooms/session";
+import { getPlayerSessionHash } from "@/lib/rooms/session";
+import { loadRoomContext } from "@/lib/rooms/context";
 import { getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
-import { hasBotAction } from "@/lib/games/bots";
+import { buildGameSnapshot } from "@/lib/games/snapshot";
 
 export async function GET(
   request: Request,
@@ -33,56 +30,17 @@ export async function GET(
       { status: 503 },
     );
 
-  const { data: room, error: roomError } = await supabase
-    .from("rooms")
-    .select("id")
-    .eq("code", code)
-    .maybeSingle();
-  if (roomError) {
-    logSupabaseError("Room lookup for game view failed", roomError);
-    return NextResponse.json(
-      { error: "Could not load the room." },
-      { status: 500 },
-    );
-  }
-  if (!room)
-    return NextResponse.json(
-      { error: "This room no longer exists." },
-      { status: 404 },
-    );
-
-  const { data: player, error: playerError } = await findRoomPlayer(
-    supabase,
-    room.id,
+  // One round trip: room, session check and game.
+  const loaded = await loadRoomContext(supabase, {
+    code,
     sessionHash,
-  );
-  if (playerError) {
-    logSupabaseError("Player lookup for game view failed", playerError);
-    return NextResponse.json(
-      { error: "Could not verify your player session." },
-      { status: 500 },
-    );
-  }
-  if (!player)
-    return NextResponse.json(
-      { error: "Your player session is missing, expired, or revoked." },
-      { status: 401 },
-    );
+    includeGame: true,
+    unauthorizedMessage: "Your player session is missing, expired, or revoked.",
+    logLabel: "Game view",
+  });
+  if (!loaded.ok) return loaded.response;
+  const { room, player, game } = loaded.context;
 
-  const { data: game, error: gameError } = await supabase
-    .from("games")
-    .select(
-      "id, ruleset_id, ruleset_version, phase, day_number, version, public_state, secret_state",
-    )
-    .eq("room_id", room.id)
-    .maybeSingle();
-  if (gameError) {
-    logSupabaseError("Game lookup failed", gameError);
-    return NextResponse.json(
-      { error: "Could not load the game." },
-      { status: 500 },
-    );
-  }
   if (!game) {
     const ruleset = getRuleset(TROUBLE_BREWING_RULESET_ID);
     return NextResponse.json({
@@ -103,30 +61,13 @@ export async function GET(
       { status: 503 },
     );
   }
-  const privateState = ruleset.projectPrivateState(
-    game.secret_state,
-    player.id,
-  );
 
-  return NextResponse.json({
-    game: {
-      id: game.id,
-      roomId: room.id,
-      rulesetId: game.ruleset_id,
-      rulesetVersion: game.ruleset_version,
-      phase: game.phase,
-      dayNumber: game.day_number,
-      version: game.version,
-      publicState: ruleset.projectPublicState(game.secret_state),
-    },
-    privateState,
-    botActionPending: hasBotAction(ruleset, {
+  return NextResponse.json(
+    buildGameSnapshot(ruleset, room.id, player, game, {
       phase: game.phase,
       dayNumber: game.day_number,
       publicState: game.public_state,
       secretState: game.secret_state,
     }),
-    currentPlayerId: player.id,
-    isHost: player.is_host,
-  });
+  );
 }
