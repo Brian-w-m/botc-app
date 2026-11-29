@@ -47,39 +47,22 @@ export async function POST(
   const loaded = await loadRoomContext(supabase, {
     code,
     sessionHash,
+    includeGame: true,
     includePlayers: true,
+    commandId: parsed.data.commandId,
     unauthorizedMessage: "Your player session is missing, expired, or revoked.",
     logLabel: "Game start",
   });
   if (!loaded.ok) return loaded.response;
-  const { room, player: actor, players: activePlayers } = loaded.context;
+  const { room, player: actor, game: existingGame, commandSeen, players: activePlayers } = loaded.context;
   if (!actor.is_host)
     return NextResponse.json(
       { error: "Only the room creator can start this game." },
       { status: 403 },
     );
 
-  const { data: existingGame, error: existingGameError } = await supabase
-    .from("games")
-    .select("id, version")
-    .eq("room_id", room.id)
-    .maybeSingle();
-  if (existingGameError) {
-    logSupabaseError("Existing game lookup failed", existingGameError);
-    return NextResponse.json({ error: "Could not check whether a game already started." }, { status: 500 });
-  }
   if (existingGame) {
-    const { data: priorCommand, error: priorCommandError } = await supabase
-      .from("game_events")
-      .select("id")
-      .eq("game_id", existingGame.id)
-      .eq("command_id", parsed.data.commandId)
-      .maybeSingle();
-    if (priorCommandError) {
-      logSupabaseError("Game start idempotency lookup failed", priorCommandError);
-      return NextResponse.json({ error: "Could not verify the previous start request." }, { status: 500 });
-    }
-    if (priorCommand) {
+    if (commandSeen) {
       return NextResponse.json({ gameId: existingGame.id, version: existingGame.version, duplicate: true });
     }
     return NextResponse.json({ error: "A game has already started in this room." }, { status: 409 });
