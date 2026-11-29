@@ -1,0 +1,84 @@
+"use client";
+
+import Link from "next/link";
+import RoleSprite from "@/components/RoleSprite";
+import ScriptSetup from "@/components/ScriptSetup";
+import type { TroubleBrewingRole } from "@/lib/games/trouble-brewing";
+import styles from "./ScriptGuide.module.css";
+
+const teams = [
+  { name: "Townsfolk", label: "Townsfolk", style: "townsfolk" },
+  { name: "Outsider", label: "Outsiders", style: "outsider" },
+  { name: "Minion", label: "Minions", style: "minion" },
+  { name: "Demon", label: "Demon", style: "demon" },
+] as const;
+
+const glossary = [
+  ["In play", "A character chosen for this game. This guide shows every character, including ones that are not in play."],
+  ["Neighbor", "A player next to another player in seating order. An ability that says alive neighbors skips dead players."],
+  ["Poisoned", "A poisoned character's ability does not work normally while the effect lasts."],
+  ["Red herring", "A good player who can appear to the Fortune Teller as the Demon. Their identity is secret."],
+  ["Grimoire", "The Storyteller's private record of the game. Only a character whose ability permits it can see it."],
+] as const;
+
+type ScriptGuideProps = {
+  roles: TroubleBrewingRole[];
+  counts: Record<number, [number, number, number, number]>;
+  gameHref: string;
+  roomCode: string;
+};
+
+export default function ScriptGuide({ roles, counts, gameHref, roomCode }: ScriptGuideProps) {
+  return (
+    <>
+      <section aria-labelledby="characters-heading" className={styles.guideSection}>
+        <span className="ribbon">Characters</span>
+        <h2 className="section-title" id="characters-heading">Meet the village</h2>
+        <p className="section-subtitle">All {roles.length} characters are shown here. Tap one to read its ability; this list does not reveal who is in play.</p>
+        <div className={styles.teamStack}>
+            {teams.map((team) => {
+              const teamRoles = roles.filter((role) => role.team === team.name);
+              return (
+                <section key={team.name}
+                  aria-labelledby={"team-heading-" + team.style}>
+                  <h3 id={"team-heading-" + team.style} className={"team-ribbon team-ribbon--" + team.style}>
+                    {team.label} · {teamRoles.length}
+                  </h3>
+                  <ul className={styles.roleList}>
+                    {teamRoles.map((role) => (
+                        <li key={role.id}>
+                          <details className={styles.roleCard}>
+                            <summary className={styles.roleSummary}>
+                              <span className="icon-frame"><RoleSprite roleName={role.name} size={44} /></span>
+                              <span className={styles.roleName}>{role.name}</span>
+                              <span className={styles.expandLabel} aria-hidden="true">⌄</span>
+                            </summary>
+                            <div className={styles.roleDetails}><p>{role.ability}</p></div>
+                          </details>
+                        </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+        </div>
+      </section>
+
+      <section aria-labelledby="guide-help-heading" className={styles.helpSection}>
+        <details className="panel">
+          <summary className={styles.helpSummary} id="guide-help-heading">
+            New to the village? Read these terms <span aria-hidden="true">⌄</span>
+          </summary>
+          <dl className={styles.glossary}>
+            {glossary.map(([term, meaning]) => (
+              <div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>
+            ))}
+          </dl>
+        </details>
+      </section>
+
+      <div id="setup" className={styles.anchorTarget}><ScriptSetup counts={counts} roomCode={roomCode} /></div>
+      <Link href={gameHref} className="btn btn--secondary btn--full">Return to game</Link>
+    </>
+  );
+}

@@ -29,6 +29,10 @@ export interface PublicGameView {
     nomineeName: string;
     nominatorName?: string;
     votesFor: number;
+    voteOrderPlayerIds?: string[];
+    votesLocked?: number;
+    eligibleSeats?: number;
+    seatsPassed?: number;
     ballots: Array<{ playerId: string; displayName: string; vote: boolean }>;
   } | null;
   currentVoter?: { playerId: string; displayName: string } | null;
@@ -41,6 +45,8 @@ export interface PublicGameView {
   executionBlockTied?: boolean;
   livingPlayerCount?: number;
   votesRequiredForBlock?: number;
+  votesRequiredToLead?: number;
+  endReason?: string;
   notices: string[];
   revealedRoles?: Array<{
     playerId: string;

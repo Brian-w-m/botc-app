@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Nightfall — Trouble Brewing companion",
+  title: "Nightfall — Trouble Brewing",
   description:
-    "A private phone companion for in-person Trouble Brewing games.",
+    "Play Trouble Brewing together with private roles, automated nights, and votes.",
 };
 
 export default function RootLayout({

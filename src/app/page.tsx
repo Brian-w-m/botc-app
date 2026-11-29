@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SavedSeatPicker from "@/components/SavedSeatPicker";
 
 export default function Home() {
   return (
@@ -7,15 +8,15 @@ export default function Home() {
         <div className="header-inner">
           <div className="header-top">
             <Link href="/" className="brand">Nightfall</Link>
-            <span className="status">Tabletop companion</span>
+            <span className="status">Trouble Brewing</span>
           </div>
-          <div style={{ marginTop: 38 }}>
+          <div style={{ marginTop: 28 }}>
             <p className="eyebrow">Trouble Brewing · in person</p>
-            <h1 className="page-title">Gather round.<br />The night is falling.</h1>
+            <h1 className="page-title page-title--pixel">Gather round</h1>
             <p className="page-subtitle">
-              A private phone companion for a game played face to face.
-              Your table stays together while Nightfall handles roles, nights,
-              nominations and votes.
+              Play face to face while Nightfall runs the Storyteller flow on
+              each player’s phone. Keep your role private, discuss together,
+              and vote at the table.
             </p>
           </div>
         </div>
@@ -23,32 +24,32 @@ export default function Home() {
 
       <div className="app-container app-container--narrow">
         <div className="stack">
-          <Link href="/create" className="btn btn--full">Create a room</Link>
-          <Link href="/join" className="btn btn--secondary btn--full">Join a room</Link>
+          <Link href="/join" className="btn btn--full">Join a game</Link>
+          <Link href="/create" className="btn btn--secondary btn--full">Start a new table</Link>
         </div>
-        <section className="panel" style={{ marginTop: 28 }}>
-          <span className="ribbon">Your table</span>
-          <h2 className="section-title">One room. Many secrets.</h2>
+        <div style={{ marginTop: 16 }}>
+          <SavedSeatPicker />
+        </div>
+        <section className="panel" style={{ marginTop: 16 }}>
+          <span className="ribbon">At a glance</span>
+          <h2 className="section-title">One table, many secrets</h2>
           <p className="section-subtitle">
-            Create a room, share its six-character code, and invite players
-            to join from their own phones.
+            Your group shares a six-character room code or an invite link.
+            Each person joins on their own phone and sees only their seat.
           </p>
           <div className="divider" />
           <div className="row"><span>Script</span><strong>Trouble Brewing</strong></div>
           <div className="row" style={{ marginTop: 8 }}><span>Players</span><strong>5–15</strong></div>
-          <div className="row" style={{ marginTop: 8 }}><span>Storyteller</span><strong>Run by the app</strong></div>
+          <div className="row" style={{ marginTop: 8 }}><span>Storyteller</span><strong>Automated</strong></div>
         </section>
         <section className="panel" style={{ marginTop: 28 }}>
           <h2 className="section-title">How it works</h2>
           <ol className="notice-list" style={{ marginTop: 14 }}>
-            <li>Gather your group and share the room code.</li>
-            <li>Each player reveals their private role on their own device.</li>
-            <li>Follow the app’s night prompts, then talk and vote together by day.</li>
+            <li>One player starts a table and shares its invite.</li>
+            <li>Everyone joins from their own phone and privately checks their role.</li>
+            <li>Nightfall guides the game; your group talks and votes in person.</li>
           </ol>
         </section>
-        <footer className="site-footer">
-          Nightfall · Unofficial fan project. Not affiliated with The Pandemonium Institute.
-        </footer>
       </div>
     </main>
   );

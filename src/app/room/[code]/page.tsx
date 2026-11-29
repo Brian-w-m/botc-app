@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import JoinRoomForm from "@/components/JoinRoomForm";
+import SavedSeatPicker from "@/components/SavedSeatPicker";
 import RoleSprite from "@/components/RoleSprite";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
 import {
@@ -50,6 +51,7 @@ type Lobby = {
     winner: string | null;
     finishedAt: string;
     publicState: {
+      endReason?: string;
       revealedRoles?: Array<{
         playerId: string;
         displayName: string;
@@ -86,7 +88,7 @@ export default function RoomPage({
       setCode(normalized);
       const savedToken = getPlayerSession(normalized);
       setToken(savedToken);
-      if (!savedToken) setLoading(false);
+      setLoading(Boolean(savedToken));
     });
     return () => {
       active = false;
@@ -101,8 +103,13 @@ export default function RoomPage({
         cache: "no-store",
       });
       const result = await response.json();
-      if (!response.ok)
+      if (!response.ok) {
+        if (response.status === 401) {
+          setToken("");
+          setLobby(null);
+        }
         throw new Error(result.error ?? "Unable to load the room.");
+      }
       setLobby(result);
       setError("");
     } catch (cause) {
@@ -184,11 +191,11 @@ export default function RoomPage({
 
   async function copyCode() {
     try {
-      await navigator.clipboard.writeText(code);
+      await navigator.clipboard.writeText(`${window.location.origin}/room/${code}`);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      setError("Copy wasn’t available. Select the room code to copy it.");
+      setError("Copy wasn’t available. Share this room code with your friends.");
     }
   }
 
@@ -276,8 +283,9 @@ export default function RoomPage({
   const me = lobby?.players.find(
     (player) => player.id === lobby.currentPlayerId,
   );
-  const readyCount =
-    lobby?.players.filter((player) => player.is_ready).length ?? 0;
+  const humanReady = lobby?.players.filter((player) => !player.is_bot && player.is_ready).length ?? 0;
+  const humanCount = lobby?.players.filter((player) => !player.is_bot).length ?? 0;
+
 
   return (
     <main className="app-shell">
@@ -297,13 +305,28 @@ export default function RoomPage({
           <section className="panel">
             <span className="ribbon">Room {code}</span>
             <h2 className="section-title">Take your seat</h2>
-            <p className="section-subtitle">Choose a display name to join this room.</p>
+            <p className="section-subtitle">Choose your saved seat on this device, or join with a new name.</p>
             <div style={{ marginTop: 20 }}>
-              <JoinRoomForm initialCode={code} onJoined={() => {
+              <SavedSeatPicker code={code} embedded onSelected={(_, gameInProgress) => {
+                if (gameInProgress) {
+                  window.location.assign(`/room/${code}/play`);
+                  return;
+                }
                 setToken(getPlayerSession(code));
                 setLoading(true);
               }} />
             </div>
+            <div style={{ marginTop: 20 }}>
+              <JoinRoomForm initialCode={code} showSavedSeats={false} onJoined={(_, gameInProgress) => {
+                if (gameInProgress) {
+                  window.location.assign(`/room/${code}/play`);
+                  return;
+                }
+                setToken(getPlayerSession(code));
+                setLoading(true);
+              }} />
+            </div>
+            {error && <p role="alert" className="alert" style={{ marginTop: 16 }}>{error}</p>}
           </section>
         ) : loading && !lobby ? (
           <p role="status" className="panel">Opening the table…</p>
@@ -315,16 +338,16 @@ export default function RoomPage({
                   <p className="eyebrow">Room code</p>
                   <p className="code-text" style={{ fontSize: 32, margin: "6px 0 0" }}>{code}</p>
                 </div>
-                <button className="btn btn--secondary btn--small" onClick={copyCode} aria-label="Copy room code">
+                <button className="btn btn--secondary btn--small" onClick={copyCode} aria-label="Copy invite link">
                   {copied ? <Check size={17} /> : <Clipboard size={17} />}
-                  {copied ? "Copied" : "Copy code"}
+                  {copied ? "Copied" : "Copy invite link"}
                 </button>
               </div>
-              <p className="muted" style={{ margin: "10px 0 0" }}>Share this code so friends can join on their own phones.</p>
+              <p className="muted" style={{ margin: "10px 0 0" }}>Share the link or code so friends can join on their own phones. The host is also a player; the app guides the night.</p>
               <div className="divider" />
               <div className="row">
-                <span>Ready to begin</span>
-                <strong>{readyCount} / {lobby.players.length}</strong>
+                <span>Players ready</span>
+                <strong>{humanReady} / {humanCount}</strong>
               </div>
               <p className="muted small" style={{ margin: "5px 0 0" }}>
                 {lobby.rulesetPlayerRange?.min ?? 5}–{lobby.rulesetPlayerRange?.max ?? 15} player seats are supported.
@@ -339,6 +362,9 @@ export default function RoomPage({
                     {lobby.game?.phase === "finished" ? "Start a new game" : "Start game"}
                   </button>
                   {!lobby.rulesetAvailable && <p className="muted small">Trouble Brewing is unavailable on the server.</p>}
+                  {lobby.rulesetPlayerRange && lobby.players.length < lobby.rulesetPlayerRange.min &&
+                    <p className="muted small">Add {lobby.rulesetPlayerRange.min - lobby.players.length} more seat{lobby.rulesetPlayerRange.min - lobby.players.length === 1 ? "" : "s"} to start.</p>}
+                  {humanReady < humanCount && <p className="muted small">Waiting for {humanCount - humanReady} player{humanCount - humanReady === 1 ? "" : "s"} to get ready.</p>}
                 </div>
               )}
               {lobby.game && lobby.game.phase !== "finished" && (
@@ -350,7 +376,7 @@ export default function RoomPage({
               <div className="row row--wrap">
                 <div>
                   <h2 className="section-title">Players</h2>
-                  <p className="section-subtitle">Seats appear in joining order here.</p>
+                  <p className="section-subtitle">The host can add practice bots before play.</p>
                 </div>
                 <button onClick={() => void refresh()} className="btn btn--secondary btn--small" aria-label="Refresh player list">
                   <RefreshCw size={17} /> Refresh
@@ -375,10 +401,12 @@ export default function RoomPage({
                 ))}
               </ul>
               <div className="screen-grid screen-grid--two" style={{ marginTop: 20 }}>
-                <button onClick={() => void toggleReady()} disabled={!me || readyBusy} className={"btn btn--full " + (me?.is_ready ? "btn--secondary" : "")}>
-                  {readyBusy && <LoaderCircle className="animate-spin" size={18} />}
-                  {me?.is_ready ? "I need a moment" : "I’m ready"}
-                </button>
+                {(!lobby.game || lobby.game.phase === "finished") && (
+                  <button onClick={() => void toggleReady()} disabled={!me || readyBusy} className={"btn btn--full " + (me?.is_ready ? "btn--secondary" : "")}>
+                    {readyBusy && <LoaderCircle className="animate-spin" size={18} />}
+                    {me?.is_ready ? "I need a moment" : "I’m ready"}
+                  </button>
+                )}
                 {me?.is_host && (!lobby.game || lobby.game.phase === "finished") && (
                   <button onClick={() => void manageBot("add")} disabled={botBusy || lobby.players.length >= (lobby.rulesetPlayerRange?.max ?? 15)}
                     className="btn btn--secondary btn--full"><Plus size={18} /> Add bot</button>
@@ -390,7 +418,7 @@ export default function RoomPage({
               <section className="panel">
                 <span className="ribbon">Game ended</span>
                 <h2 className="section-title">Ready for another?</h2>
-                <p className="section-subtitle">The host can adjust seats and start a new game here.</p>
+                <p className="section-subtitle">The host can adjust bots above. Everyone gets ready again before the next game.</p>
                 <Link href={"/room/" + code + "/play"} className="btn btn--secondary btn--full" style={{ marginTop: 18 }}>See last result</Link>
               </section>
             )}
@@ -403,8 +431,10 @@ export default function RoomPage({
                     <li key={game.id} style={{ padding: "12px 0" }}>
                       <details>
                         <summary className="summary-label">
-                          Game {game.gameNumber} · {game.winner ?? "Finished"} · Day {game.dayNumber}
+                          Game {game.gameNumber} · {game.winner ?? "Finished"} · Day {game.dayNumber} · {new Date(game.finishedAt).toLocaleDateString()}
                         </summary>
+                        {game.publicState.endReason && <p className="muted">{game.publicState.endReason}</p>}
+                        <p className="muted small">Roles were made public when this game ended.</p>
                         {game.publicState.revealedRoles?.length ? (
                           <ul className="list">
                             {game.publicState.revealedRoles.map((player) => (
@@ -422,9 +452,14 @@ export default function RoomPage({
               </section>
             )}
             {error && <p role="alert" className="alert" style={{ marginTop: 16 }}>{error}</p>}
-            <button onClick={() => void leaveRoom()} disabled={leaveBusy} className="btn btn--secondary btn--full" style={{ marginTop: 24 }}>
-              <LogOut size={18} /> Leave room
-            </button>
+            {(!lobby.game || lobby.game.phase === "finished") && (
+              <div style={{ marginTop: 24 }}>
+                {me?.is_host && <p className="muted small">If the host leaves, the room may close when no one else can take over. Share the game result first.</p>}
+                <button onClick={() => void leaveRoom()} disabled={leaveBusy} className="btn btn--secondary btn--full">
+                  <LogOut size={18} /> Leave room
+                </button>
+              </div>
+            )}
           </>
         ) : (
           <section className="panel">

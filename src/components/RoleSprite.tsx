@@ -1,34 +1,34 @@
+import Image from "next/image";
+
 type RoleSpriteProps = {
   roleName: string;
   size?: number;
   className?: string;
 };
 
-// Original monochrome glyphs drawn on a 12 × 12 pixel grid. The 8 × 8
-// patterns sit inside a two-pixel margin so every role shares a stable frame.
-const glyphs: Record<string, string[]> = {
-  Washerwoman: ["........", "..xx.xx.", "..xx.xx.", "...xxx..", "..xxxxx.", "..xxxxx.", "...xxx..", "........"],
-  Librarian: ["........", ".xxx.xxx", ".x.x.x.x", ".x.x.x.x", ".x.x.x.x", ".x.x.x.x", ".xxx.xxx", "........"],
-  Investigator: ["........", "..xxxx..", ".x....x.", ".x....x.", "..xxxx..", "....xx..", ".....xx.", "........"],
-  Chef: ["........", "..x..x..", ".xxxxxx.", ".xxxxxx.", "..xxxx..", "..xxxx..", "..xxxx..", "........"],
-  Empath: ["........", ".xx..xx.", "xxxxxxxx", "xxxxxxxx", ".xxxxxx.", "..xxxx..", "...xx...", "........"],
-  "Fortune Teller": ["........", "...xx...", "..xxxx..", ".xxxxxx.", ".xxxxxx.", "..xxxx..", "..xxxx..", ".xxxxxx."],
-  Undertaker: ["...xx...", "...xx...", "...xx...", "...xx...", "..xxxx..", ".xxxxxx.", ".xxxxxx.", "........"],
-  Monk: ["........", "...xx...", "..xxxx..", ".xxxxxx.", ".xxxxxx.", "..xxxx..", "...xx...", "........"],
-  Ravenkeeper: ["........", ".x...x..", "..x.x...", "..xxx...", ".xxxxx..", "..xxx...", ".x...x..", "........"],
-  Virgin: ["...xx...", "...xx...", "xxxxxxxx", ".xxxxxx.", "..xxxx..", ".xxxxxx.", "xx....xx", "........"],
-  Slayer: [".....xx.", "....xx..", "...xx...", "..xx....", ".xx.....", "xx......", ".xx.....", "........"],
-  Soldier: ["........", "..xxxx..", ".xxxxxx.", "xxxxxxxx", "xx....xx", "..xxxx..", "..xxxx..", "........"],
-  Mayor: ["........", "x..xx..x", "xx.xx.xx", "xxxxxxxx", ".xxxxxx.", ".xxxxxx.", ".xxxxxx.", "........"],
-  Butler: ["........", ".xxxx...", "xx..xx..", ".xxxx...", ".xx.....", ".xxxxxxx", ".xx..xx.", "........"],
-  Drunk: ["........", ".xxxxxx.", ".x....x.", ".x....x.", ".x....x.", "..xxxx..", "...xx...", "........"],
-  Recluse: ["........", "..xxxx..", ".xxxxxx.", ".xx..xx.", ".xx..xx.", ".xxxxxx.", "..xxxx..", "........"],
-  Saint: ["..xxxx..", ".x....x.", "..xxxx..", "...xx...", "..xxxx..", ".xxxxxx.", "..xxxx..", "........"],
-  Poisoner: ["...xx...", "...xx...", "..xxxx..", "..xxxx..", ".xxxxxx.", ".xxxxxx.", "..xxxx..", "........"],
-  Spy: ["........", "..xxxx..", ".xxxxxx.", "xx.xx.xx", "xx.xx.xx", ".xxxxxx.", "..xxxx..", "........"],
-  Baron: ["........", "xx.xx.xx", "xxxxxxxx", ".xxxxxx.", ".xxxxxx.", ".x.xx.x.", ".xxxxxx.", "........"],
-  "Scarlet Woman": ["...xx...", "..xxxx..", "...xx...", "..xxxx..", ".xxxxxx.", "xxxxxxxx", ".xxxxxx.", "..xxxx.."],
-  Imp: ["xx....xx", "xxx..xxx", ".xxxxxx.", ".xxxxxx.", "xx.xx.xx", "xxxxxxxx", ".xxxxxx.", "..xxxx.."],
+const roleImageNames: Record<string, string> = {
+  Washerwoman: "Icon_Washerwoman.webp",
+  Librarian: "Icon_Librarian.webp",
+  Investigator: "Icon_Investigator.webp",
+  Chef: "Icon_Chef.webp",
+  Empath: "Icon_Empath.webp",
+  "Fortune Teller": "Icon_Fortune+Teller.webp",
+  Undertaker: "Icon_Undertaker.webp",
+  Monk: "Icon_Monk.webp",
+  Ravenkeeper: "Icon_Ravenkeeper.webp",
+  Virgin: "Icon_Virgin.webp",
+  Slayer: "Icon_Slayer.webp",
+  Soldier: "Icon_Soldier.webp",
+  Mayor: "Icon_Mayor.webp",
+  Butler: "Icon_Butler.webp",
+  Drunk: "Icon_Drunk.webp",
+  Recluse: "Icon_Recluse.webp",
+  Saint: "Icon_Saint.webp",
+  Poisoner: "Icon_Poisoner.webp",
+  Spy: "Icon_Spy.webp",
+  Baron: "Icon_Baron.webp",
+  "Scarlet Woman": "Icon_Scarlet+Woman.webp",
+  Imp: "Icon_Imp.webp",
 };
 
 export default function RoleSprite({
@@ -36,26 +36,25 @@ export default function RoleSprite({
   size = 56,
   className = "",
 }: RoleSpriteProps) {
-  const rows = glyphs[roleName] ?? ["........", "..xxxx..", ".x....x.", "x.x..x.x", "x.x..x.x", ".x....x.", "..xxxx..", "........"];
+  const imageName = roleImageNames[roleName];
+  if (!imageName) {
+    return (
+      <svg role="img" aria-label={`${roleName} role icon unavailable`}
+        viewBox="0 0 12 12" width={size} height={size} className={className}
+        shapeRendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+        <rect width="12" height="12" fill="#211d2b" />
+        <path d="M4 4V3h4v1h1v2H8v1H6v1H5v1h2v1H5V8h1V7h2V6h1V4H8V3H4v1H3v1h1z" fill="#f0b64a" />
+      </svg>
+    );
+  }
   return (
-    <svg
-      role="img"
-      aria-label={roleName + " pixel icon"}
-      viewBox="0 0 12 12"
+    <Image
+      src={`/sprites/${imageName}`}
+      alt={`${roleName} role icon`}
       width={size}
       height={size}
       className={className}
-      shapeRendering="crispEdges"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <rect width="12" height="12" fill="#211d2b" />
-      {rows.flatMap((row, y) =>
-        [...row].map((pixel, x) =>
-          pixel === "x" ? (
-            <rect key={x + "-" + y} x={x + 2} y={y + 2} width="1" height="1" fill="#f0b64a" />
-          ) : null,
-        ),
-      )}
-    </svg>
+      style={{ objectFit: "contain" }}
+    />
   );
 }

@@ -1,126 +1,263 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
+import SavedSeatPicker from "@/components/SavedSeatPicker";
 import {
   getNamedPlayerSession,
   rememberPlayerSession,
+  selectPlayerSession,
 } from "@/lib/rooms/client-session";
+import { inspectSavedPlayerSession, validateSavedPlayerSession } from "@/lib/rooms/validate-saved-session";
+
+type RoomPreview = {
+  script: string;
+  hostName: string;
+  playerCount: number;
+  status: "gathering" | "in_progress" | "finished";
+};
 
 type JoinRoomFormProps = {
   initialCode?: string;
-  onJoined?: (code: string) => void;
+  onJoined?: (code: string, gameInProgress?: boolean) => void;
+  showSavedSeats?: boolean;
 };
 
 export default function JoinRoomForm({
   initialCode = "",
   onJoined,
+  showSavedSeats = true,
 }: JoinRoomFormProps) {
+  const lockedCode = /^[A-HJ-NP-Z2-9]{6}$/i.test(initialCode);
   const [code, setCode] = useState(initialCode.toUpperCase());
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [reconnectAvailable, setReconnectAvailable] = useState(false);
+  const [codeError, setCodeError] = useState("");
+  const [nameError, setNameError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [preview, setPreview] = useState<RoomPreview | null>(null);
+  const [previewState, setPreviewState] = useState<"idle" | "checking" | "missing" | "unavailable">("idle");
+  const [savedSeatState, setSavedSeatState] = useState<"none" | "checking" | "ready" | "invalid" | "unavailable">("none");
 
   useEffect(() => {
-    if (!code || name.trim().length < 2) {
-      setReconnectAvailable(false);
+    if (lockedCode) setCode(initialCode.toUpperCase());
+  }, [initialCode, lockedCode]);
+
+  useEffect(() => {
+    if (code.length !== 6) {
+      setPreview(null);
+      setPreviewState("idle");
       return;
     }
-    setReconnectAvailable(Boolean(getNamedPlayerSession(code, name)));
+    const controller = new AbortController();
+    setPreviewState("checking");
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/rooms/${code}/preview`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (response.status === 404) {
+          setPreview(null);
+          setPreviewState("missing");
+          return;
+        }
+        if (!response.ok) throw new Error("Preview unavailable");
+        setPreview(await response.json() as RoomPreview);
+        setPreviewState("idle");
+      } catch {
+        if (!controller.signal.aborted) {
+          setPreview(null);
+          setPreviewState("unavailable");
+        }
+      }
+    }, lockedCode ? 0 : 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [code, lockedCode]);
+
+  useEffect(() => {
+    const token = code.length === 6 && name.trim().length >= 2
+      ? getNamedPlayerSession(code, name)
+      : null;
+    if (!token) {
+      setSavedSeatState("none");
+      return;
+    }
+    const controller = new AbortController();
+    setSavedSeatState("checking");
+    void validateSavedPlayerSession(code, name, token, controller.signal)
+      .then((valid) => {
+        if (!controller.signal.aborted) setSavedSeatState(valid ? "ready" : "invalid");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSavedSeatState("unavailable");
+      });
+    return () => controller.abort();
   }, [code, name]);
 
   async function joinRoom(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setError("");
+    setCodeError("");
+    setNameError("");
+    setFormError("");
     const normalizedCode = code.trim().toUpperCase();
     try {
       const savedToken = getNamedPlayerSession(normalizedCode, name);
       if (savedToken) {
-        rememberPlayerSession(normalizedCode, name, savedToken);
-        if (onJoined) onJoined(normalizedCode);
-        else window.location.assign(`/room/${normalizedCode}`);
+        const result = await inspectSavedPlayerSession(normalizedCode, name, savedToken);
+        if (result.valid) {
+          selectPlayerSession(normalizedCode, name);
+          if (onJoined) onJoined(normalizedCode, result.gameInProgress);
+          else window.location.assign(`/room/${normalizedCode}${result.gameInProgress ? "/play" : ""}`);
+          return;
+        }
+        setSavedSeatState("invalid");
+        setNameError("This saved seat has expired. Ask your group to free the old name, or choose another name before play starts.");
         return;
       }
 
       const response = await fetch(`/api/rooms/${normalizedCode}/players`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ displayName: name }),
+        body: JSON.stringify({ displayName: name.trim() }),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Unable to join room.");
+      const result = await response.json().catch(() => ({})) as { error?: string; sessionToken?: string };
+      if (!response.ok) {
+        const message = result.error ?? "Could not join this table. Try again.";
+        if (response.status === 400 || response.status === 404) {
+          if (message.toLowerCase().includes("display name")) setNameError(message);
+          else setCodeError(message);
+        } else if (response.status === 409 && message.toLowerCase().includes("display name")) {
+          setNameError(`${message} If this is your seat, continue on the original device.`);
+        } else if (response.status === 429) {
+          const seconds = Number(response.headers.get("Retry-After"));
+          setFormError(Number.isFinite(seconds) && seconds > 0
+            ? `Too many attempts. Try again in ${Math.ceil(seconds / 60)} minute${seconds > 60 ? "s" : ""}.`
+            : message);
+        } else {
+          setFormError(message);
+        }
+        return;
+      }
+      if (!result.sessionToken) throw new Error("Could not save your seat. Try again.");
 
       rememberPlayerSession(normalizedCode, name, result.sessionToken);
       if (onJoined) onJoined(normalizedCode);
       else window.location.assign(`/room/${normalizedCode}`);
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Something went wrong.",
-      );
+      setFormError(cause instanceof Error ? cause.message : "Could not join this table. Try again.");
     } finally {
       setBusy(false);
     }
   }
 
+  const previewLabel = preview?.status === "in_progress"
+    ? "Game in progress · new players cannot join"
+    : preview?.status === "finished"
+      ? "Between games · join the next round"
+      : "Gathering players";
+  const newSeatBlocked = preview?.status === "in_progress" && savedSeatState !== "ready";
+
   return (
     <form onSubmit={joinRoom}>
-      <div className="field-group">
-        <label className="field-label" htmlFor="roomCode">Room code</label>
-        <input
-          id="roomCode"
-          value={code}
-          onChange={(event) =>
-            setCode(
-              event.target.value
-                .toUpperCase()
-                .replace(/[^A-HJ-NP-Z2-9]/g, "")
-                .slice(0, 6),
-            )
-          }
-          autoCapitalize="characters"
-          autoComplete="off"
-          maxLength={6}
-          minLength={6}
-          required
-          placeholder="e.g. 7KQ2MP"
-          className="field code-text"
-          style={{ letterSpacing: ".18em" }}
-        />
-      </div>
-      <div className="field-group">
+      {!lockedCode ? (
+        <div className="field-group">
+          <label className="field-label" htmlFor="roomCode">Room code</label>
+          <input
+            id="roomCode"
+            value={code}
+            onChange={(event) => {
+              setCode(event.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, "").slice(0, 6));
+              setCodeError("");
+              setFormError("");
+            }}
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            inputMode="text"
+            enterKeyHint="next"
+            maxLength={6}
+            minLength={6}
+            required
+            aria-invalid={Boolean(codeError || previewState === "missing")}
+            aria-describedby={codeError || previewState === "missing" ? "roomCodeError" : undefined}
+            placeholder="e.g. 7KQ2MP"
+            className="field code-text"
+            style={{ letterSpacing: ".18em" }}
+          />
+          {(codeError || previewState === "missing") && (
+            <p id="roomCodeError" role="alert" className="field-help" style={{ color: "#ffe2e0" }}>
+              {codeError || "No table has that code. Check it with your group."}
+            </p>
+          )}
+        </div>
+      ) : (
+        <p className="field-help">Room {code} · <Link href="/join" className="text-link">Use another code</Link></p>
+      )}
+
+      {code.length === 6 && (
+        <div className="panel panel--quiet" style={{ marginTop: 18, padding: 14 }} role="status">
+          {preview ? (
+            <>
+              <p className="eyebrow">{preview.script}</p>
+              <p style={{ margin: "6px 0 0" }}>Hosted by {preview.hostName} · {preview.playerCount} at the table</p>
+              <p className="muted small" style={{ margin: "4px 0 0" }}>{previewLabel}</p>
+            </>
+          ) : previewState === "checking" ? "Checking the table…"
+            : previewState === "unavailable" ? "Table details are unavailable. You can still try joining."
+              : previewState === "missing" ? "Check the room code before joining."
+                : null}
+        </div>
+      )}
+
+      {showSavedSeats && code.length === 6 && (
+        <div style={{ marginTop: 18 }}>
+          <SavedSeatPicker code={code} embedded onSelected={onJoined} />
+        </div>
+      )}
+
+      <div className="field-group" style={{ marginTop: 18 }}>
         <label className="field-label" htmlFor="displayName">Your display name</label>
         <input
           id="displayName"
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value);
+            setNameError("");
+            setFormError("");
+          }}
           maxLength={24}
           minLength={2}
           required
           placeholder="e.g. Alex"
           className="field"
           autoComplete="nickname"
+          enterKeyHint="done"
+          aria-invalid={Boolean(nameError)}
+          aria-describedby={nameError ? "displayNameError" : undefined}
         />
+        {nameError && <p id="displayNameError" role="alert" className="field-help" style={{ color: "#ffe2e0" }}>{nameError}</p>}
       </div>
-      {reconnectAvailable && (
-        <p className="success" style={{ marginTop: 16 }}>
-          A saved seat for this name was found on this browser. You can resume
-          it.
-        </p>
+      {savedSeatState === "ready" && <p className="success" style={{ marginTop: 16 }}>Saved seat checked. Continue as {name.trim()}.</p>}
+      {savedSeatState === "checking" && <p role="status" className="field-help">Checking your saved seat…</p>}
+      {savedSeatState === "invalid" && !nameError && (
+        <p className="alert" style={{ marginTop: 16 }}>This saved seat no longer works. Ask your group before joining again.</p>
       )}
-      {error && (
-        <p role="alert" className="alert" style={{ marginTop: 16 }}>
-          {error}
-        </p>
-      )}
+      {savedSeatState === "unavailable" && <p className="field-help">Could not check your saved seat. Try again when connected.</p>}
+      {formError && <p role="alert" className="alert" style={{ marginTop: 16 }}>{formError}</p>}
       <button
-        disabled={busy || code.length !== 6 || name.trim().length < 2}
+        disabled={busy || code.length !== 6 || name.trim().length < 2 || savedSeatState === "checking" || newSeatBlocked}
         className="btn btn--full"
         style={{ marginTop: 24 }}
       >
         {busy && <LoaderCircle className="animate-spin" size={18} />}
-        {reconnectAvailable ? "Resume seat" : "Join room"}
+        {savedSeatState === "ready" ? "Resume seat" : "Join game"}
       </button>
     </form>
   );

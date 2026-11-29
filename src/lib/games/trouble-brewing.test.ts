@@ -480,6 +480,9 @@ describe("Trouble Brewing character audit", () => {
     expect((result.state.secretState as unknown as TestSecret).winner).toBe(
       "Evil",
     );
+    expect(result.state.publicState).toMatchObject({
+      endReason: "The Saint was executed. Evil wins.",
+    });
   });
 
   it("resets the public log at dawn and keeps the new night result plus the day events", () => {
@@ -1339,6 +1342,32 @@ describe("Trouble Brewing character audit", () => {
     expect(finalState.notices).toContain(
       "No execution occurs because the leading vote was tied.",
     );
+  });
+
+  it("distinguishes raised hands from locked votes and the count needed to take the lead", () => {
+    const secret = makeGame(["imp", "washerwoman", "empath", "baron", "saint"]);
+    secret.phase = "day";
+    secret.dayStage = "nominations";
+    secret.nominationStage = "voting";
+    secret.currentNominee = "p0";
+    secret.currentVoterId = "p2";
+    secret.voteOrder = ["p0", "p1", "p2", "p3", "p4"];
+    secret.voteCursor = 2;
+    secret.votes = { p0: true, p2: true };
+    secret.executionBlockVotes = 3;
+
+    const view = troubleBrewing.projectPublicState(asGame(secret).secretState);
+    expect(view).toMatchObject({
+      votesRequiredForBlock: 3,
+      votesRequiredToLead: 4,
+      currentNomination: {
+        votesFor: 2,
+        voteOrderPlayerIds: ["p0", "p1", "p2", "p3", "p4"],
+        votesLocked: 1,
+        eligibleSeats: 5,
+        seatsPassed: 2,
+      },
+    });
   });
 
   it("updates the public vote threshold as players die", () => {

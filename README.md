@@ -1,14 +1,15 @@
 # Nightfall
 
-A phone-first companion for in-person Trouble Brewing games. The app runs the
+A phone-first app for in-person Trouble Brewing games. The app runs the
 Storyteller flow; the room host is also a player.
 
 ## Interface
 
 The Midnight Lantern interface uses a dark village palette, square pixel
 frames, regular-weight DotGothic16 body text, and Press Start 2P for short
-headings, private role names, and vote counts. Original 12 × 12 character glyphs are drawn by
-`src/components/RoleSprite.tsx`. Entry, lobby, game, and script screens are
+headings, private role names, and vote counts. `src/components/RoleSprite.tsx`
+displays the 22 role WebP images in `public/sprites`; `src/app/icon.svg` is the
+pixel lantern favicon. Entry, lobby, game, and script screens are
 designed for a 390 × 844 phone viewport and adapt to wider screens. The
 character reference uses a player-count selector rather than a wide table.
 
@@ -16,7 +17,8 @@ The game screen separates public Town activity from the private role. Role
 details start concealed, can be hidden again, and are concealed when the
 browser is backgrounded or the game phase changes. Night choices are shown
 inside the private role view. Votes, nomination timers, and player status stay
-in the public Town view. This visual concealment complements the existing
+in the public Town view. Players choose their saved seat before opening a
+game on a shared device. This visual concealment complements the existing
 server-side per-player projection; it is not a substitute for keeping another
 player away from the device.
 
@@ -55,8 +57,8 @@ npm run build
 5. The server-side room, player, and game endpoints use the service role after validating inputs.
    Player session tokens are random; the database stores only their SHA-256 hashes. The active
    tab keeps its token in session storage, and the browser keeps a local recovery copy indexed
-   by room and display name. Reopen the room in the same browser or enter the same room code and
-   display name to resume that seat. Sessions expire after seven days and can be revoked by
+   by room and display name. Select the named saved seat after opening the room, or enter the same room code and
+   display name to resume it. Sessions expire after seven days and can be revoked by
    leaving a lobby. Game commands use
    database transactions, idempotency keys, and version checks.
 
