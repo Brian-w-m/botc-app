@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GameParticipant } from "@/domain/game/types";
+import type { GameParticipant, JsonValue } from "@/domain/game/types";
 import {
   generateMadnessBrewingLineupCandidates,
   isValidMadnessBrewingLineup,
@@ -49,5 +49,42 @@ describe("Madness Brewing", () => {
       players: Array<{ redHerring: boolean }>;
     };
     expect(secret.players.every((player) => !player.redHerring)).toBe(true);
+  });
+
+  it("lets a Cannibal with the Soldier ability survive a Demon attack unless poisoned", () => {
+    const participants: GameParticipant[] = Array.from({ length: 8 }, (_, index) => ({
+      id: `c${index}`,
+      displayName: `Player ${index}`,
+      isHost: index === 0,
+      isBot: false,
+    }));
+    const initialized = madnessBrewing.createInitialState(participants, () => 0, {
+      roleLineup: ["cannibal", "imp", "poisoner", "noble", "librarian", "oracle", "monk", "saint"],
+    });
+
+    for (const poisoned of [false, true]) {
+      const secret = JSON.parse(JSON.stringify(initialized.secretState)) as {
+        players: Array<{ id: string; realRole: string; alive: boolean; poisoned: boolean }>;
+        cannibalRole: string;
+        cannibalPoisoned: boolean;
+        current: { playerId: string; kind: string };
+        queue: Array<{ playerId: string; kind: string }>;
+      };
+      const cannibal = secret.players.find((player) => player.realRole === "cannibal")!;
+      const demon = secret.players.find((player) => player.realRole === "imp")!;
+      secret.cannibalRole = "soldier";
+      secret.cannibalPoisoned = poisoned;
+      cannibal.poisoned = poisoned;
+      secret.current = { playerId: demon.id, kind: "imp" };
+      secret.queue = [];
+      const attacked = madnessBrewing.applyCommand(
+        { ...initialized, secretState: secret as unknown as JsonValue },
+        { id: demon.id, displayName: "Demon", isHost: false },
+        { type: "NIGHT_CHOOSE", targetPlayerId: cannibal.id },
+        () => 0,
+      );
+      const next = JSON.parse(JSON.stringify(attacked.state.secretState)) as typeof secret;
+      expect(next.players.find((player) => player.id === cannibal.id)?.alive).toBe(!poisoned);
+    }
   });
 });

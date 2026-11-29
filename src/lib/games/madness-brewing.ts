@@ -695,7 +695,9 @@ function kill(
 ) {
   if (!p.alive) return;
   const protectedFromDemon = (target: P) =>
-    (target.realRole === "soldier" && !target.poisoned) ||
+    ((target.realRole === "soldier" ||
+      (target.realRole === "cannibal" && s.cannibalRole === "soldier")) &&
+      !target.poisoned) ||
     s.players.some(
       (x) =>
         x.realRole === "monk" &&
