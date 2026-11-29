@@ -62,6 +62,27 @@ export async function POST(
       { status: 403 },
     );
 
+  const { data: priorRestart, error: priorRestartError } = await supabase
+    .from("game_restart_commands")
+    .select("game_id, game_version")
+    .eq("room_id", room.id)
+    .eq("command_id", parsed.data.commandId)
+    .maybeSingle();
+  if (priorRestartError) {
+    logSupabaseError("Game restart idempotency lookup failed", priorRestartError);
+    return NextResponse.json(
+      { error: "Could not verify the previous restart request." },
+      { status: 500 },
+    );
+  }
+  if (priorRestart) {
+    return NextResponse.json({
+      gameId: priorRestart.game_id,
+      version: priorRestart.game_version,
+      duplicate: true,
+    });
+  }
+
   if (!previousGame) {
     return NextResponse.json(
       { error: "A new game can only start after the current game ends." },
@@ -69,19 +90,6 @@ export async function POST(
     );
   }
   if (previousGame.phase !== "finished") {
-    const { data: priorCommand, error: priorCommandError } = await supabase
-      .from("game_events")
-      .select("id")
-      .eq("game_id", previousGame.id)
-      .eq("command_id", parsed.data.commandId)
-      .maybeSingle();
-    if (priorCommandError) {
-      logSupabaseError("Game restart idempotency lookup failed", priorCommandError);
-      return NextResponse.json({ error: "Could not verify the previous restart request." }, { status: 500 });
-    }
-    if (priorCommand) {
-      return NextResponse.json({ gameId: previousGame.id, version: previousGame.version, duplicate: true });
-    }
     return NextResponse.json(
       { error: "A new game can only start after the current game ends." },
       { status: 409 },
@@ -225,7 +233,7 @@ export async function POST(
     return NextResponse.json(
       {
         error:
-          "Could not restart the game. Apply migration 0004_lobby_bots.sql if it has not been applied.",
+          "Could not restart the game. Apply migration 0009_restart_game_rows.sql if it has not been applied.",
       },
       { status: 500 },
     );

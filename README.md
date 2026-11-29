@@ -31,7 +31,7 @@ npm run build
 ## Supabase setup
 
 1. Create a Supabase project.
-2. Apply `supabase/migrations/0001_initial.sql` through `0009_retention_cleanup.sql` in order using the Supabase SQL editor or CLI.
+2. Apply all SQL migrations in `supabase/migrations` in filename order using the Supabase SQL editor or CLI.
 3. Copy the project URL and anon/publishable key into `.env.local` for public room change notifications.
 4. Keep `SUPABASE_SERVICE_ROLE_KEY` server-only. Never expose it in client code.
 5. The server-side room, player, and game endpoints use the service role after validating inputs.
