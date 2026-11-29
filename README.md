@@ -31,7 +31,7 @@ npm run build
 ## Supabase setup
 
 1. Create a Supabase project.
-2. Apply `supabase/migrations/0001_initial.sql` through `0008_single_round_trip_reads.sql` in order using the Supabase SQL editor or CLI.
+2. Apply `supabase/migrations/0001_initial.sql` through `0009_retention_cleanup.sql` in order using the Supabase SQL editor or CLI.
 3. Copy the project URL and anon/publishable key into `.env.local` for public room change notifications.
 4. Keep `SUPABASE_SERVICE_ROLE_KEY` server-only. Never expose it in client code.
 5. The server-side room, player, and game endpoints use the service role after validating inputs.
@@ -51,6 +51,21 @@ attempts/10 minutes per client address). In a lobby, the host can add random bot
 Bots make a random legal choice for prompted night actions and votes on player nominations.
 Each bot independently has one 50% chance per day to nominate a random legal target. Their
 commands are resolved server-side like player commands.
+
+## Data retention
+
+Rooms inactive for 30 days are deleted automatically, together with their players, game,
+game events and game history (all cascade from `rooms`). A room counts as active while its
+newest game event, newest player join, or its own `created_at`/`updated_at` is within the last
+30 days. Stale rate-limit buckets (older than 2 days) are removed in the same job.
+
+The job is the `purge-inactive-rooms` pg_cron schedule created by
+`0009_retention_cleanup.sql`, running at 00:00 UTC on the 1st of each month inside Postgres.
+Because it runs monthly, an inactive room is removed somewhere between 30 and about 61 days
+after its last activity. If the migration
+cannot create the extension, enable **pg_cron** in Dashboard → Database → Extensions and re-run
+it. Run the job manually with `select public.purge_inactive_rooms();` (returns the number of
+rooms deleted) and check past runs in `cron.job_run_details`.
 
 ## Deploy to Vercel
 
