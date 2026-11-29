@@ -35,8 +35,9 @@ export default function PrivateRolePanel({
 
   useEffect(() => {
     if (!isRoleIntroductionVisible) return;
-    const dialog = dialogRef.current;
-    if (!dialog) return;
+    const dialogElement = dialogRef.current;
+    if (!dialogElement) return;
+    const dialog: HTMLElement = dialogElement;
 
     const previousFocus =
       document.activeElement instanceof HTMLElement
