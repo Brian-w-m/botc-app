@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPlayerSession, logSupabaseError } from "@/lib/rooms/session";
-import { consumeRateLimit } from "@/lib/rooms/rate-limit";
-import { publishRoomVersion } from "@/lib/rooms/realtime";
+import { rateLimitBucketKey } from "@/lib/rooms/rate-limit";
+import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 
 const joinSchema = z.object({
   displayName: z.string().trim().min(2).max(24),
@@ -37,68 +37,19 @@ export async function POST(
       { status: 503 },
     );
 
-  const rate = await consumeRateLimit(
-    request,
-    supabase,
-    "join-room",
-    30,
-    10 * 60,
-  );
-  if (rate.unavailable)
-    return NextResponse.json(
-      {
-        error:
-          "Joining is temporarily unavailable because rate limiting could not be checked.",
-      },
-      { status: 503 },
-    );
-  if (!rate.allowed)
-    return NextResponse.json(
-      { error: "Too many join attempts. Try again later." },
-      {
-        status: 429,
-        headers: { "Retry-After": String(rate.retryAfterSeconds) },
-      },
-    );
-
-  const { data: room, error: roomError } = await supabase
-    .from("rooms")
-    .select("id, status")
-    .eq("code", code)
-    .maybeSingle();
-  if (roomError) {
-    logSupabaseError("Room lookup failed", roomError);
-    return NextResponse.json(
-      { error: "Could not look up this room. Check the server logs." },
-      { status: 500 },
-    );
-  }
-  if (!room)
-    return NextResponse.json(
-      { error: "No room exists with that code." },
-      { status: 404 },
-    );
-  if (room.status !== "lobby" && room.status !== "finished")
-    return NextResponse.json(
-      { error: "This room is no longer accepting players." },
-      { status: 409 },
-    );
-
   const session = createPlayerSession();
-  const { data: playerId, error } = await supabase.rpc("join_room_lobby", {
-    p_room_id: room.id,
+  // One round trip: rate limit, room lookup and seat insert.
+  const { data, error } = await supabase.rpc("join_room_by_code", {
+    p_code: code,
     p_display_name: parsed.data.displayName,
     p_session_token_hash: session.tokenHash,
     p_session_expires_at: session.expiresAt,
+    p_rate_bucket: rateLimitBucketKey(request, "join-room"),
+    p_rate_limit: 30,
+    p_rate_window: 10 * 60,
   });
 
   if (error) {
-    if (error.code === "23505") {
-      return NextResponse.json(
-        { error: "That display name is already in this room. Choose another." },
-        { status: 409 },
-      );
-    }
     if (error.code === "P0001" && error.message === "ROOM_NOT_JOINABLE") {
       return NextResponse.json(
         { error: "This room is no longer accepting players." },
@@ -115,9 +66,48 @@ export async function POST(
     );
   }
 
-  await publishRoomVersion(supabase, room.id, Date.now());
+  const result = data as {
+    status: string;
+    room_id?: string;
+    player_id?: string;
+    retry_after_seconds?: number;
+  } | null;
+  switch (result?.status) {
+    case "ok":
+      break;
+    case "rate_limited":
+      return NextResponse.json(
+        { error: "Too many join attempts. Try again later." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(result.retry_after_seconds ?? 1) },
+        },
+      );
+    case "room_not_found":
+      return NextResponse.json(
+        { error: "No room exists with that code." },
+        { status: 404 },
+      );
+    case "not_joinable":
+      return NextResponse.json(
+        { error: "This room is no longer accepting players." },
+        { status: 409 },
+      );
+    case "name_taken":
+      return NextResponse.json(
+        { error: "That display name is already in this room. Choose another." },
+        { status: 409 },
+      );
+    default:
+      return NextResponse.json(
+        { error: "Could not join this room." },
+        { status: 500 },
+      );
+  }
+
+  publishRoomVersionAfterResponse(supabase, result.room_id!, Date.now());
   return NextResponse.json(
-    { playerId, sessionToken: session.token },
+    { playerId: result.player_id, sessionToken: session.token },
     { status: 201 },
   );
 }

@@ -55,6 +55,8 @@ export default function PlayPage({
   const voteAdvancePending = useRef<string | null>(null);
   const lastNightVibration = useRef<string | null>(null);
   const [error, setError] = useState("");
+  const [realtimeLive, setRealtimeLive] = useState(false);
+  const pollInFlight = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -70,6 +72,21 @@ export default function PlayPage({
       active = false;
     };
   }, [params]);
+
+  // Never let an older snapshot overwrite a newer one (responses can race).
+  const acceptGameRead = useCallback((result: GameRead): GameRead => {
+    const current = gameReadRef.current;
+    const latest =
+      current?.game &&
+      result.game &&
+      current.game.id === result.game.id &&
+      current.game.version > result.game.version
+        ? current
+        : result;
+    gameReadRef.current = latest;
+    setGameRead(latest);
+    return latest;
+  }, []);
 
   const refresh = useCallback(
     async (minimumVersion = 0): Promise<GameRead | null> => {
@@ -93,17 +110,7 @@ export default function PlayPage({
             "The latest game state is not available yet. Please try again.",
           );
         }
-        const current = gameReadRef.current;
-        const latest =
-          current?.game &&
-          result.game &&
-          current.game.id === result.game.id &&
-          current.game.version > result.game.version
-            ? current
-            : result;
-        gameReadRef.current = latest;
-        setGameRead(latest);
-        return latest;
+        return acceptGameRead(result);
       } catch (cause) {
         setError(
           cause instanceof Error ? cause.message : "Unable to refresh the game",
@@ -113,7 +120,22 @@ export default function PlayPage({
         setLoading(false);
       }
     },
-    [code, token],
+    [acceptGameRead, code, token],
+  );
+
+  // Command responses carry the post-command view; only refetch without one.
+  const settleCommand = useCallback(
+    async (result: {
+      version?: unknown;
+      snapshot?: GameRead;
+    }): Promise<GameRead | null> => {
+      if (result.snapshot) {
+        setError("");
+        return acceptGameRead(result.snapshot);
+      }
+      return refresh(typeof result.version === "number" ? result.version : 0);
+    },
+    [acceptGameRead, refresh],
   );
 
   useEffect(() => {
@@ -121,18 +143,32 @@ export default function PlayPage({
     void refresh();
     // A vote seat lasts three seconds. Keep the live view fresh enough that
     // players don't submit a hand change against a several-second-old snapshot.
+    // Realtime pushes a signal on every change, so polling is a safety net.
+    // While Realtime is connected it can be much slower.
     const publicState = gameRead?.game?.publicState;
-    const pollInterval =
-      publicState?.nominationStage === "voting"
+    const voting = publicState?.nominationStage === "voting";
+    const pollInterval = realtimeLive
+      ? voting
+        ? 1500
+        : 10_000
+      : voting
         ? 400
         : publicState?.currentNomination
           ? 2000
           : 2500;
-    const timer = window.setInterval(() => void refresh(), pollInterval);
+    const timer = window.setInterval(() => {
+      // Don't stack polls when responses are slower than the interval.
+      if (pollInFlight.current) return;
+      pollInFlight.current = true;
+      void refresh().finally(() => {
+        pollInFlight.current = false;
+      });
+    }, pollInterval);
     return () => window.clearInterval(timer);
   }, [
     gameRead?.game?.publicState.currentNomination?.nomineeId,
     gameRead?.game?.publicState.nominationStage,
+    realtimeLive,
     refresh,
     token,
   ]);
@@ -148,12 +184,18 @@ export default function PlayPage({
         .then(async (response) => {
           if (!response.ok) return;
           const result = await response.json();
-          if (result.advanced) await refresh();
+          if (result.advanced) await settleCommand(result);
         })
         .catch(() => undefined);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [code, gameRead?.botActionPending, gameRead?.isHost, refresh, token]);
+  }, [
+    code,
+    gameRead?.botActionPending,
+    gameRead?.isHost,
+    settleCommand,
+    token,
+  ]);
 
   useEffect(() => {
     const game = gameRead?.game;
@@ -235,7 +277,7 @@ export default function PlayPage({
           await refresh();
           return;
         }
-        await refresh();
+        await settleCommand(await response.json());
       })
       .catch(() => {
         autoOpenPending.current = false;
@@ -243,7 +285,7 @@ export default function PlayPage({
           "The nomination timer ended, but nominations could not open. Retrying…",
         );
       });
-  }, [code, discussionDeadline, gameRead?.game, refresh, token]);
+  }, [code, discussionDeadline, gameRead?.game, refresh, settleCommand, token]);
 
   useEffect(() => {
     const game = gameRead?.game;
@@ -297,9 +339,7 @@ export default function PlayPage({
               "The nomination timer could not advance. Refreshing the game…",
             );
           const result = await response.json();
-          await refresh(
-            typeof result.version === "number" ? result.version : 0,
-          );
+          await settleCommand(result);
           if (result.pending)
             window.setTimeout(() => {
               if (nominationAdvancePending.current === requestKey)
@@ -317,7 +357,7 @@ export default function PlayPage({
         });
     }, 100);
     return () => window.clearInterval(timer);
-  }, [code, gameRead?.game, nominationDeadline, refresh, token]);
+  }, [code, gameRead?.game, nominationDeadline, settleCommand, token]);
 
   useEffect(() => {
     const game = gameRead?.game;
@@ -367,10 +407,7 @@ export default function PlayPage({
             await refresh();
             return;
           }
-          const result = await response.json();
-          await refresh(
-            typeof result.version === "number" ? result.version : 0,
-          );
+          await settleCommand(await response.json());
         })
         .catch(() => setError("The vote sweep could not advance. Retrying…"))
         .finally(() => {
@@ -380,7 +417,7 @@ export default function PlayPage({
     }, 100);
 
     return () => window.clearInterval(timer);
-  }, [code, gameRead?.game, refresh, token, voteTurnDeadline]);
+  }, [code, gameRead?.game, refresh, settleCommand, token, voteTurnDeadline]);
 
   useEffect(() => {
     const roomId = gameRead?.game?.roomId;
@@ -393,8 +430,9 @@ export default function PlayPage({
       .on("broadcast", { event: "room_state_changed" }, () => {
         void refresh();
       })
-      .subscribe();
+      .subscribe((status) => setRealtimeLive(status === "SUBSCRIBED"));
     return () => {
+      setRealtimeLive(false);
       void client.removeChannel(channel);
     };
   }, [gameRead?.game?.roomId, refresh, token]);
@@ -457,7 +495,7 @@ export default function PlayPage({
           throw new Error(
             result.error ?? "That action could not be submitted.",
           );
-        await refresh(typeof result.version === "number" ? result.version : 0);
+        await settleCommand(result);
         return;
       }
       throw new Error(

@@ -3,15 +3,12 @@ import { z } from "zod";
 import type { AuthoritativeGameState, GameCommand } from "@/domain/game/types";
 import { GameCommandError } from "@/domain/game/types";
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  findRoomPlayer,
-  getPlayerSessionHash,
-  logSupabaseError,
-} from "@/lib/rooms/session";
-import { consumeRateLimit } from "@/lib/rooms/rate-limit";
+import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
+import { loadRoomContext, type ContextGame } from "@/lib/rooms/context";
 import { createSeededRandom } from "@/lib/games/random";
 import { getRuleset } from "@/lib/games/rulesets";
-import { publishRoomVersion } from "@/lib/rooms/realtime";
+import { buildGameSnapshot } from "@/lib/games/snapshot";
+import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { scheduleBotAction } from "@/lib/games/bots";
 
 const commandSchema = z.object({
@@ -60,100 +57,30 @@ export async function POST(
       { error: "Supabase is not configured on the server." },
       { status: 503 },
     );
-  const rate = await consumeRateLimit(
-    request,
-    supabase,
-    "game-command",
-    120,
-    60,
-  );
-  if (rate.unavailable)
-    return NextResponse.json(
-      {
-        error:
-          "Game actions are temporarily unavailable because rate limiting could not be checked.",
-      },
-      { status: 503 },
-    );
-  if (!rate.allowed)
-    return NextResponse.json(
-      { error: "Too many game actions. Try again shortly." },
-      {
-        status: 429,
-        headers: { "Retry-After": String(rate.retryAfterSeconds) },
-      },
-    );
-
-  const { data: room, error: roomError } = await supabase
-    .from("rooms")
-    .select("id")
-    .eq("code", code)
-    .maybeSingle();
-  if (roomError) {
-    logSupabaseError("Room lookup for game command failed", roomError);
-    return NextResponse.json(
-      { error: "Could not load the room." },
-      { status: 500 },
-    );
-  }
-  if (!room)
-    return NextResponse.json(
-      { error: "This room no longer exists." },
-      { status: 404 },
-    );
-
-  const { data: player, error: playerError } = await findRoomPlayer(
-    supabase,
-    room.id,
+  // One round trip: rate limit, room, session, game and idempotency check.
+  const loaded = await loadRoomContext(supabase, {
+    code,
     sessionHash,
-  );
-  if (playerError) {
-    logSupabaseError("Player lookup for game command failed", playerError);
-    return NextResponse.json(
-      { error: "Could not verify your player session." },
-      { status: 500 },
-    );
-  }
-  if (!player)
-    return NextResponse.json(
-      { error: "Your player session is missing, expired, or revoked." },
-      { status: 401 },
-    );
-
-  const { data: initialGame, error: gameError } = await supabase
-    .from("games")
-    .select(
-      "id, ruleset_id, ruleset_version, phase, day_number, version, public_state, secret_state, random_seed",
-    )
-    .eq("room_id", room.id)
-    .maybeSingle();
-  if (gameError) {
-    logSupabaseError("Game lookup for command failed", gameError);
-    return NextResponse.json(
-      { error: "Could not load the game." },
-      { status: 500 },
-    );
-  }
+    includeGame: true,
+    commandId: parsed.data.commandId,
+    rateLimit: {
+      request,
+      scope: "game-command",
+      limit: 120,
+      windowSeconds: 60,
+      message: "Too many game actions. Try again shortly.",
+    },
+    unauthorizedMessage: "Your player session is missing, expired, or revoked.",
+    logLabel: "Game command",
+  });
+  if (!loaded.ok) return loaded.response;
+  const { room, player, game: initialGame, commandSeen } = loaded.context;
   if (!initialGame)
     return NextResponse.json(
       { error: "This room has no game in progress." },
       { status: 409 },
     );
-
-  const { data: priorCommand, error: priorCommandError } = await supabase
-    .from("game_events")
-    .select("version")
-    .eq("game_id", initialGame.id)
-    .eq("command_id", parsed.data.commandId)
-    .maybeSingle();
-  if (priorCommandError) {
-    logSupabaseError("Idempotency lookup failed", priorCommandError);
-    return NextResponse.json(
-      { error: "Could not verify whether this action was already applied." },
-      { status: 500 },
-    );
-  }
-  if (priorCommand)
+  if (commandSeen)
     return NextResponse.json({ version: initialGame.version, duplicate: true });
 
   const ruleset = getRuleset(initialGame.ruleset_id);
@@ -175,7 +102,7 @@ export async function POST(
     command.type === "ADVANCE_NOMINATION" &&
     typeof command.nomineeId === "string" &&
     typeof command.stage === "string";
-  let game = initialGame;
+  let game: ContextGame = initialGame;
 
   for (let attempt = 0; attempt < 6; attempt++) {
     const secret = game.secret_state as {
@@ -316,11 +243,27 @@ export async function POST(
         { status: 500 },
       );
     if (result.accepted) {
-      if (!result.duplicate)
-        await publishRoomVersion(supabase, room.id, result.current_version);
+      if (result.duplicate)
+        return NextResponse.json({
+          version: result.current_version,
+          duplicate: true,
+        });
+      publishRoomVersionAfterResponse(
+        supabase,
+        room.id,
+        result.current_version,
+      );
+      // Include the actor's post-command view so the client can skip a refetch.
       return NextResponse.json({
         version: result.current_version,
-        duplicate: result.duplicate,
+        duplicate: false,
+        snapshot: buildGameSnapshot(
+          ruleset,
+          room.id,
+          player,
+          { ...game, version: result.current_version },
+          transition.state,
+        ),
       });
     }
 

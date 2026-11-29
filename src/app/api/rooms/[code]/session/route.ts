@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  findRoomPlayer,
-  getPlayerSessionHash,
-  logSupabaseError,
-} from "@/lib/rooms/session";
-import { publishRoomVersion } from "@/lib/rooms/realtime";
+import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
+import { loadRoomContext } from "@/lib/rooms/context";
+import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 
 export async function DELETE(
   request: Request,
@@ -32,44 +29,14 @@ export async function DELETE(
       { status: 503 },
     );
 
-  const { data: room, error: roomError } = await supabase
-    .from("rooms")
-    .select("id")
-    .eq("code", code)
-    .maybeSingle();
-  if (roomError) {
-    logSupabaseError("Room lookup for session revocation failed", roomError);
-    return NextResponse.json(
-      { error: "Could not leave this room." },
-      { status: 500 },
-    );
-  }
-  if (!room)
-    return NextResponse.json(
-      { error: "This room no longer exists." },
-      { status: 404 },
-    );
-
-  const { data: player, error: playerError } = await findRoomPlayer(
-    supabase,
-    room.id,
+  const loaded = await loadRoomContext(supabase, {
+    code,
     sessionHash,
-  );
-  if (playerError) {
-    logSupabaseError(
-      "Player lookup for session revocation failed",
-      playerError,
-    );
-    return NextResponse.json(
-      { error: "Could not verify your player session." },
-      { status: 500 },
-    );
-  }
-  if (!player)
-    return NextResponse.json(
-      { error: "Your player session has expired or was revoked." },
-      { status: 401 },
-    );
+    unauthorizedMessage: "Your player session has expired or was revoked.",
+    logLabel: "Session revocation",
+  });
+  if (!loaded.ok) return loaded.response;
+  const { room, player } = loaded.context;
 
   const { data: left, error } = await supabase.rpc("leave_room_lobby", {
     p_room_id: room.id,
@@ -90,6 +57,6 @@ export async function DELETE(
       },
       { status: 409 },
     );
-  await publishRoomVersion(supabase, room.id, Date.now());
+  publishRoomVersionAfterResponse(supabase, room.id, Date.now());
   return NextResponse.json({ revoked: true });
 }

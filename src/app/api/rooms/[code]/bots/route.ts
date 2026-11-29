@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  findRoomPlayer,
-  getPlayerSessionHash,
-  logSupabaseError,
-} from "@/lib/rooms/session";
-import { publishRoomVersion } from "@/lib/rooms/realtime";
+import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
+import { loadRoomContext } from "@/lib/rooms/context";
+import { toLobbyResponse, type LobbyViewRow } from "@/lib/rooms/lobby";
+import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 
 const botSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("add") }),
@@ -43,40 +41,14 @@ export async function POST(
       { error: "Supabase is not configured on the server." },
       { status: 503 },
     );
-  const { data: room, error: roomError } = await supabase
-    .from("rooms")
-    .select("id,status")
-    .eq("code", code)
-    .maybeSingle();
-  if (roomError) {
-    logSupabaseError("Room lookup for bot management failed", roomError);
-    return NextResponse.json(
-      { error: "Could not load the room." },
-      { status: 500 },
-    );
-  }
-  if (!room)
-    return NextResponse.json(
-      { error: "This room no longer exists." },
-      { status: 404 },
-    );
-  const { data: host, error: hostError } = await findRoomPlayer(
-    supabase,
-    room.id,
+  const loaded = await loadRoomContext(supabase, {
+    code,
     sessionHash,
-  );
-  if (hostError) {
-    logSupabaseError("Host lookup for bot management failed", hostError);
-    return NextResponse.json(
-      { error: "Could not verify your player session." },
-      { status: 500 },
-    );
-  }
-  if (!host)
-    return NextResponse.json(
-      { error: "Your player session is missing, expired, or revoked." },
-      { status: 401 },
-    );
+    unauthorizedMessage: "Your player session is missing, expired, or revoked.",
+    logLabel: "Bot management",
+  });
+  if (!loaded.ok) return loaded.response;
+  const { room, player: host } = loaded.context;
   if (!host.is_host)
     return NextResponse.json(
       { error: "Only the host can manage bots." },
@@ -132,7 +104,23 @@ export async function POST(
       { status: 500 },
     );
   }
-  await publishRoomVersion(supabase, room.id, Date.now());
+  publishRoomVersionAfterResponse(supabase, room.id, Date.now());
   const result = Array.isArray(data) ? data[0] : null;
-  return NextResponse.json({ bot: result ?? null });
+
+  // Return the updated lobby so the client can skip its own refetch. If this
+  // read fails the client falls back to refreshing.
+  const { data: view, error: viewError } = await supabase.rpc(
+    "get_lobby_view",
+    { p_code: code, p_session_hash: sessionHash },
+  );
+  if (viewError)
+    logSupabaseError("Lobby view after bot change failed", viewError);
+  const lobby = view as { status: string; lobby?: LobbyViewRow } | null;
+  return NextResponse.json({
+    bot: result ?? null,
+    lobby:
+      lobby?.status === "ok" && lobby.lobby
+        ? toLobbyResponse(lobby.lobby)
+        : null,
+  });
 }

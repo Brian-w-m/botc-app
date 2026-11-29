@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logSupabaseError } from "@/lib/rooms/session";
 
@@ -47,4 +48,16 @@ export async function publishRoomVersion(
   } finally {
     await supabase.removeChannel(channel);
   }
+}
+
+/**
+ * Broadcast after the response has been sent. The broadcast waits for a
+ * Realtime acknowledgement, so awaiting it inline delayed every mutation.
+ */
+export function publishRoomVersionAfterResponse(
+  supabase: SupabaseClient,
+  roomId: string,
+  revision: number,
+) {
+  after(() => publishRoomVersion(supabase, roomId, revision));
 }

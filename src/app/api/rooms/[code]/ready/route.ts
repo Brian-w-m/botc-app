@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  findRoomPlayer,
-  getPlayerSessionHash,
-  logSupabaseError,
-} from "@/lib/rooms/session";
-import { publishRoomVersion } from "@/lib/rooms/realtime";
+import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
+import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
+import { toLobbyResponse, type LobbyViewRow } from "@/lib/rooms/lobby";
 
 const readySchema = z.object({ ready: z.boolean() });
 
@@ -42,52 +39,13 @@ export async function PATCH(
       { status: 503 },
     );
 
-  const { data: room, error: roomError } = await supabase
-    .from("rooms")
-    .select("id, status")
-    .eq("code", code)
-    .maybeSingle();
-  if (roomError) {
-    logSupabaseError("Room lookup for ready status failed", roomError);
-    return NextResponse.json(
-      { error: "Could not update your status." },
-      { status: 500 },
-    );
-  }
-  if (!room)
-    return NextResponse.json(
-      { error: "This room no longer exists." },
-      { status: 404 },
-    );
-  if (room.status !== "lobby" && room.status !== "finished")
-    return NextResponse.json(
-      { error: "Ready status is locked while a game is running." },
-      { status: 409 },
-    );
-
-  const { data: player, error: sessionError } = await findRoomPlayer(
-    supabase,
-    room.id,
-    sessionHash,
-  );
-  if (sessionError) {
-    logSupabaseError("Player session lookup failed", sessionError);
-    return NextResponse.json(
-      { error: "Could not verify your player session." },
-      { status: 500 },
-    );
-  }
-  if (!player)
-    return NextResponse.json(
-      { error: "Your player session is not in this room." },
-      { status: 401 },
-    );
-
-  const { error } = await supabase
-    .from("players")
-    .update({ is_ready: parsed.data.ready })
-    .eq("id", player.id)
-    .eq("room_id", room.id);
+  // One round trip: validates the room and session, updates the seat, and
+  // returns the refreshed lobby so the client doesn't need to refetch it.
+  const { data, error } = await supabase.rpc("set_player_ready", {
+    p_code: code,
+    p_session_hash: sessionHash,
+    p_ready: parsed.data.ready,
+  });
   if (error) {
     logSupabaseError("Ready status update failed", error);
     return NextResponse.json(
@@ -95,6 +53,26 @@ export async function PATCH(
       { status: 500 },
     );
   }
-  await publishRoomVersion(supabase, room.id, Date.now());
-  return NextResponse.json({ ready: parsed.data.ready });
+  const result = data as { status: string; lobby?: LobbyViewRow } | null;
+  if (result?.status === "room_not_found")
+    return NextResponse.json(
+      { error: "This room no longer exists." },
+      { status: 404 },
+    );
+  if (result?.status === "locked")
+    return NextResponse.json(
+      { error: "Ready status is locked while a game is running." },
+      { status: 409 },
+    );
+  if (result?.status !== "ok" || !result.lobby)
+    return NextResponse.json(
+      { error: "Your player session is not in this room." },
+      { status: 401 },
+    );
+
+  publishRoomVersionAfterResponse(supabase, result.lobby.room.id, Date.now());
+  return NextResponse.json({
+    ready: parsed.data.ready,
+    lobby: toLobbyResponse(result.lobby),
+  });
 }
