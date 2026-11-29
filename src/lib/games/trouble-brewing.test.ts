@@ -908,6 +908,25 @@ describe("Trouble Brewing character audit", () => {
     ).toBe(true);
   });
 
+  it("does not execute an Outsider who nominates the Virgin, but spends the Virgin ability", () => {
+    const secret = makeGame(["saint", "virgin", "imp", "baron", "washerwoman"]);
+    secret.phase = "day";
+    secret.dayStage = "nominations";
+    const result = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(secret.players[0]),
+      { type: "NOMINATE", nomineeId: secret.players[1].id },
+      () => 0.4,
+    );
+    const updated = result.state.secretState as unknown as TestSecret;
+
+    expect(updated.players[0].alive).toBe(true);
+    expect(updated.players[1].alive).toBe(true);
+    expect(updated.virginSpent).toBe(true);
+    expect(updated.currentNominee).toBe(secret.players[1].id);
+    expect(result.state.phase).toBe("day");
+  });
+
   it("lets an execution teach the surviving Undertaker and shows that private information in their role panel data", () => {
     const secret = makeGame([
       "undertaker",
