@@ -290,7 +290,7 @@ begin
 
   -- The event log is copied before removal; the game row itself remains as
   -- the durable identity for this run and its archived history.
-  delete from public.game_events where game_id = existing_game_id;
+  delete from public.game_events e where e.game_id = existing_game_id;
   new_version := current_version + 1;
   insert into public.games(room_id, ruleset_id, ruleset_version, phase, day_number, version,
     public_state, secret_state, random_seed)
