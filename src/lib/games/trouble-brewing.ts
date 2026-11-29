@@ -1233,6 +1233,7 @@ function project(s: S, id: string): PlayerPrivateView | null {
 }
 export const troubleBrewing: GameRuleset = {
   id: "trouble-brewing",
+  name: "Trouble Brewing",
   version: "1.0.0",
   minPlayers: 5,
   maxPlayers: 15,

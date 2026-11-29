@@ -22,4 +22,9 @@ export function getRuleset(id: string) {
   return rulesets.get(id) ?? null;
 }
 
+export function getInstalledRulesets() {
+  return [...rulesets.values()];
+}
+
 export const TROUBLE_BREWING_RULESET_ID = "trouble-brewing";
+export const MADNESS_BREWING_RULESET_ID = "madness-brewing";

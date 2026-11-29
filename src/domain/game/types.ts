@@ -82,6 +82,8 @@ export interface GameInitializationOptions {
   roleLineup?: string[];
   aiEnabled?: boolean;
   drunkBelievedRole?: string;
+  lunaticBelievedDemon?: string;
+  marionetteBelievedRole?: string;
   redHerringPlayerId?: string;
   demonBluffs?: string[];
   storytellerDecisions?: StorytellerDecisionOverrides;
@@ -118,6 +120,7 @@ export class GameCommandError extends Error {
  */
 export interface GameRuleset {
   id: string;
+  name?: string;
   version: string;
   minPlayers: number;
   maxPlayers: number;

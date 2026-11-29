@@ -182,6 +182,7 @@ export async function POST(
           secretState: game.secret_state,
           actorId: player.id,
           command,
+          rulesetId: game.ruleset_id,
         }),
         chooseStorytellerInformationDecisions({
           secretState: game.secret_state,

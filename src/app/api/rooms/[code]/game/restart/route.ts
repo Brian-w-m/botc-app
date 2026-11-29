@@ -10,8 +10,9 @@ import { scheduleBotAction } from "@/lib/games/bots";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { selectTroubleBrewingLineup, extractRecentTroubleBrewingLineups } from "@/lib/games/storyteller-setup";
 import { chooseStorytellerSetupDecisions } from "@/lib/games/storyteller-decisions";
+import { chooseMadnessBrewingSetup, selectMadnessBrewingLineup } from "@/lib/games/madness-brewing-setup";
 
-const restartSchema = z.object({ commandId: z.string().uuid() });
+const restartSchema = z.object({ commandId: z.string().uuid(), rulesetId: z.string().optional() });
 
 export async function POST(
   request: Request,
@@ -87,8 +88,8 @@ export async function POST(
       { status: 409 },
     );
   }
-  const ruleset = getRuleset(previousGame.ruleset_id);
-  if (!ruleset || ruleset.version !== previousGame.ruleset_version) {
+  const ruleset = getRuleset(parsed.data.rulesetId ?? previousGame.ruleset_id);
+  if (!ruleset || (ruleset.id === previousGame.ruleset_id && ruleset.version !== previousGame.ruleset_version)) {
     return NextResponse.json(
       {
         error:
@@ -110,7 +111,9 @@ export async function POST(
     );
 
   const seed = createGameRandomSeed();
-  let setupOptions: GameInitializationOptions | undefined;
+  let setupOptions: GameInitializationOptions = {};
+  let lineupSource: "gemini" | "seeded-random-fallback" = "seeded-random-fallback";
+  let setupAiSucceeded = false;
   const gameParticipants = players.map((player) => ({
     id: player.id,
     displayName: player.display_name,
@@ -118,35 +121,35 @@ export async function POST(
     isBot: player.is_bot,
   }));
   if (ruleset.id === TROUBLE_BREWING_RULESET_ID) {
-    const { data: history, error: historyError } = await supabase
-      .from("game_history")
-      .select("public_state")
-      .eq("room_id", room.id)
-      .order("game_number", { ascending: false })
-      .limit(10);
+    const { data: history, error: historyError } = await supabase.from("game_history").select("public_state").eq("room_id", room.id).order("game_number", { ascending: false }).limit(10);
     if (historyError) logSupabaseError("Recent game setups lookup failed", historyError);
-    const recentLineups = extractRecentTroubleBrewingLineups([
-      { publicState: previousGame.public_state, secretState: previousGame.secret_state },
-      ...(history ?? []).map((game) => ({ publicState: game.public_state })),
-    ]);
-    const selection = await selectTroubleBrewingLineup({
-      playerCount: players.length,
-      random: createSeededRandom(`${seed}:opening-lineup`),
-      recentLineups,
-    });
-    setupOptions = {
-      roleLineup: selection.roleLineup,
-    };
+    const recentLineups = previousGame.ruleset_id === TROUBLE_BREWING_RULESET_ID
+      ? extractRecentTroubleBrewingLineups([{ publicState: previousGame.public_state, secretState: previousGame.secret_state }, ...(history ?? []).map((game) => ({ publicState: game.public_state }))])
+      : [];
+    const selection = await selectTroubleBrewingLineup({ playerCount: players.length, random: createSeededRandom(`${seed}:opening-lineup`), recentLineups });
+    lineupSource = selection.source;
+    setupOptions = { roleLineup: selection.roleLineup };
+  } else {
+    const selection = await selectMadnessBrewingLineup({ playerCount: players.length, random: createSeededRandom(`${seed}:opening-lineup`) });
+    lineupSource = selection.source;
+    setupOptions = { roleLineup: selection.roleLineup };
+  }
+  {
     const previewState = ruleset.createInitialState(
       gameParticipants,
       createSeededRandom(seed),
       setupOptions,
     );
-    const storytellerChoices = await chooseStorytellerSetupDecisions({
-      secretState: previewState.secretState,
-    });
-    setupOptions = { ...setupOptions, ...storytellerChoices };
-    setupOptions.aiEnabled = selection.source === "gemini" && Boolean(process.env.GEMINI_API_KEY?.trim()) && Boolean(storytellerChoices) && !storytellerChoices?.storytellerDecisions?.aiFailed;
+    if (ruleset.id === TROUBLE_BREWING_RULESET_ID) {
+      const choices = await chooseStorytellerSetupDecisions({ secretState: previewState.secretState });
+      setupOptions = { ...setupOptions, ...choices };
+      setupAiSucceeded = Boolean(choices) && !choices?.storytellerDecisions?.aiFailed;
+    } else {
+      const choices = await chooseMadnessBrewingSetup({ secretState: previewState.secretState, random: createSeededRandom(`${seed}:opening-choices`) });
+      setupOptions = { ...setupOptions, ...choices.options };
+      setupAiSucceeded = choices.succeeded;
+    }
+    setupOptions.aiEnabled = lineupSource === "gemini" && setupAiSucceeded;
   }
   const { data: latestPlayers, error: latestPlayersError } = await supabase
     .from("players")

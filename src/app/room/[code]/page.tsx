@@ -35,11 +35,13 @@ type LobbyPlayer = {
 type Lobby = {
   room: { id: string; code: string; status: string };
   players: LobbyPlayer[];
+  availableRulesets: Array<{ id: string; name: string; minPlayers: number; maxPlayers: number }>;
   currentPlayerId: string;
   rulesetAvailable: boolean;
   rulesetPlayerRange: { min: number; max: number } | null;
   game: {
     id: string;
+    rulesetId: string;
     phase: string;
     dayNumber: number;
     version: number;
@@ -80,6 +82,12 @@ export default function RoomPage({
   const [botBusy, setBotBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [realtimeLive, setRealtimeLive] = useState(false);
+  const [selectedRulesetId, setSelectedRulesetId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (selectedRulesetId || !lobby) return;
+    setSelectedRulesetId(lobby.game?.rulesetId ?? lobby.availableRulesets[0]?.id ?? null);
+  }, [lobby, selectedRulesetId]);
 
   useEffect(() => {
     let active = true;
@@ -233,7 +241,7 @@ export default function RoomPage({
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ commandId: crypto.randomUUID() }),
+        body: JSON.stringify({ commandId: crypto.randomUUID(), rulesetId: selectedRulesetId }),
       });
       const result = await response.json();
       if (!response.ok)
@@ -279,6 +287,7 @@ export default function RoomPage({
   const me = lobby?.players.find(
     (player) => player.id === lobby.currentPlayerId,
   );
+  const selectedRuleset = lobby?.availableRulesets.find((item) => item.id === selectedRulesetId);
   const readyCount =
     lobby?.players.filter((player) => player.is_ready).length ?? 0;
 
@@ -395,16 +404,28 @@ export default function RoomPage({
                 {me?.is_host &&
                   (!lobby.game || lobby.game.phase === "finished") && (
                     <div className="mt-5">
+                      <label className="mb-2 block text-xs font-medium text-zinc-400" htmlFor="ruleset-choice">
+                        Script
+                      </label>
+                      <select
+                        id="ruleset-choice"
+                        value={selectedRulesetId ?? ""}
+                        onChange={(event) => setSelectedRulesetId(event.target.value)}
+                        className="mb-3 w-full rounded-xl border border-white/10 bg-[#0d1118] px-3 py-2.5 text-sm text-zinc-100 outline-none focus:border-violet-200/40"
+                      >
+                        {lobby.availableRulesets.map((ruleset) => (
+                          <option key={ruleset.id} value={ruleset.id}>{ruleset.name}</option>
+                        ))}
+                      </select>
                       <button
                         onClick={() => void startGame()}
                         disabled={
                           startBusy ||
-                          !lobby.rulesetAvailable ||
-                          !lobby.rulesetPlayerRange ||
+                          !selectedRuleset ||
                           lobby.players.length <
-                            (lobby.rulesetPlayerRange?.min ?? Infinity) ||
+                            (selectedRuleset?.minPlayers ?? Infinity) ||
                           lobby.players.length >
-                            (lobby.rulesetPlayerRange?.max ?? -Infinity)
+                            (selectedRuleset?.maxPlayers ?? -Infinity)
                         }
                         className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-300 px-4 py-3 font-semibold text-zinc-950 transition hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-40"
                       >
@@ -418,9 +439,9 @@ export default function RoomPage({
                       <p className="mt-2 text-xs leading-5 text-zinc-600">
                         {lobby.game?.phase === "finished"
                           ? "Use this same group, and add or remove players and bots below before starting."
-                          : !lobby.rulesetAvailable
-                            ? "The Trouble Brewing ruleset has not been installed yet."
-                            : `Requires ${lobby.rulesetPlayerRange?.min}–${lobby.rulesetPlayerRange?.max} players.`}
+                          : !selectedRuleset
+                            ? "No installed scripts are available."
+                            : `Requires ${selectedRuleset.minPlayers}–${selectedRuleset.maxPlayers} players.`}
                       </p>
                     </div>
                   )}

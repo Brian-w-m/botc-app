@@ -3,6 +3,8 @@ import { z } from "zod";
 import type { GameCommand, StorytellerDecisionOverrides } from "@/domain/game/types";
 import type { GameInitializationOptions } from "@/domain/game/types";
 import { troubleBrewingRoles } from "@/lib/games/trouble-brewing";
+import { madnessBrewingRoles } from "@/lib/games/madness-brewing";
+import { MADNESS_BREWING_RULESET_ID, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 
 type StatePlayer = {
   id: string;
@@ -92,10 +94,12 @@ function getNightDecision(
   state: SecretSnapshot,
   actorId: string,
   command: GameCommand,
+  roles = troubleBrewingRoles,
 ) {
   const playerOrder = state.order?.length ? state.order : state.players?.map((p) => p.id) ?? [];
   const seatById = new Map(playerOrder.map((id, index) => [id, index]));
   const players = state.players ?? [];
+  const isMadnessBrewing = roles.some((role) => role.id === "oracle");
   const anonymizeText = (value: string) => [...players]
     .filter((player) => player.name)
     .sort((a, b) => (b.name?.length ?? 0) - (a.name?.length ?? 0))
@@ -162,7 +166,7 @@ function getNightDecision(
   };
 
   if (
-    current.kind === "imp" && actor.realRole === "imp" && !actor.poisoned &&
+    ["imp", "fang-gu", "vigormortis"].includes(current.kind ?? "") && actor.team === "Demon" && !actor.poisoned &&
     target?.realRole === "mayor" && target.alive && !target.poisoned
   ) {
     const choices = players
@@ -180,9 +184,10 @@ function getNightDecision(
   if (current.kind === "fortune-teller" && (actor.realRole === "fortune-teller" || actor.role === "fortune-teller")) {
     const secondId = typeof command.secondTargetPlayerId === "string" ? command.secondTargetPlayerId : undefined;
     const targets = [target, players.find((p) => p.id === secondId)].filter((p): p is StatePlayer => Boolean(p));
-    const certainYes = targets.some((p) => p.realRole === "imp" || p.redHerring);
-    const impaired = actor.realRole === "drunk" || actor.poisoned;
-    if (impaired || (!certainYes && targets.some((p) => p.realRole === "recluse" && !p.poisoned))) {
+    const certainYes = targets.some((p) => p.team === "Demon" || (!isMadnessBrewing && p.redHerring));
+    const canRegisterGood = isMadnessBrewing && targets.some((p) => p.team === "Townsfolk" || p.team === "Outsider");
+    const impaired = actor.realRole === "drunk" || actor.realRole === "marionette" || actor.poisoned;
+    if (impaired || (!certainYes && (canRegisterGood || targets.some((p) => p.realRole === "recluse" && !p.poisoned)))) {
       return {
         type: "fortune_teller" as const,
         snapshot,
@@ -197,13 +202,13 @@ function getNightDecision(
   }
 
   if (current.kind === "ravenkeeper" && target && (actor.realRole === "ravenkeeper" || actor.role === "ravenkeeper")) {
-    const impaired = actor.realRole === "drunk" || actor.poisoned;
+    const impaired = actor.realRole === "drunk" || actor.realRole === "marionette" || actor.poisoned;
     let legalRoles: string[] = [];
-    if (impaired) legalRoles = troubleBrewingRoles.map((role) => role.id);
+    if (impaired) legalRoles = roles.map((role) => role.id);
     else if (target.realRole === "recluse" && !target.poisoned)
-      legalRoles = troubleBrewingRoles.filter((role) => role.team === "Minion" || role.team === "Demon").map((role) => role.id);
+      legalRoles = roles.filter((role) => role.team === "Minion" || role.team === "Demon").map((role) => role.id);
     else if (target.realRole === "spy" && !target.poisoned)
-      legalRoles = troubleBrewingRoles.filter((role) => role.team === "Townsfolk" || role.team === "Outsider").map((role) => role.id);
+      legalRoles = roles.filter((role) => role.team === "Townsfolk" || role.team === "Outsider").map((role) => role.id);
     if (legalRoles.length) {
       return {
         type: "ravenkeeper" as const,
@@ -212,7 +217,7 @@ function getNightDecision(
           actorSeat: seatById.get(actor.id),
           targetSeat: seatById.get(target.id),
           impaired,
-          legalRoles: legalRoles.map((id) => ({ id, name: troubleBrewingRoles.find((role) => role.id === id)?.name })),
+          legalRoles: legalRoles.map((id) => ({ id, name: roles.find((role) => role.id === id)?.name })),
         },
       };
     }
@@ -225,20 +230,23 @@ export async function chooseStorytellerNightDecision({
   secretState,
   actorId,
   command,
+  rulesetId = TROUBLE_BREWING_RULESET_ID,
 }: {
   secretState: unknown;
   actorId: string;
   command: GameCommand;
+  rulesetId?: string;
 }): Promise<StorytellerDecisionOverrides | undefined> {
   const state = secretState as SecretSnapshot;
-  const decision = getNightDecision(state, actorId, command);
+  const roles = rulesetId === MADNESS_BREWING_RULESET_ID ? madnessBrewingRoles : troubleBrewingRoles;
+  const decision = getNightDecision(state, actorId, command, roles);
   if (!decision) return undefined;
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return { aiFailed: true };
 
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
   const prompt = [
-    "You are assisting the Storyteller of a live Trouble Brewing game.",
+    `You are assisting the Storyteller of a live ${rulesetId === MADNESS_BREWING_RULESET_ID ? "Madness Brewing" : "Trouble Brewing"} game.`,
     "Choose only among the legal options provided. Never change a rule or invent a player/role.",
     "Use the current hidden game state to choose a fair, engaging outcome that helps preserve a plausible path for the currently weaker team, without guaranteeing either team's victory.",
     "Player identities are anonymized as seat numbers. For mayor_redirect, put one legal seat-N option in selectedOption. For fortune_teller, slayer_recluse, and spy_virgin, put yes or no in selectedOption. For ravenkeeper, put one legal role id in roleId. Keep the other selection field empty.",

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import type { GameInitializationOptions } from "@/domain/game/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
 import { loadRoomContext } from "@/lib/rooms/context";
@@ -9,8 +10,9 @@ import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { scheduleBotAction } from "@/lib/games/bots";
 import { selectTroubleBrewingLineup } from "@/lib/games/storyteller-setup";
 import { chooseStorytellerSetupDecisions } from "@/lib/games/storyteller-decisions";
+import { chooseMadnessBrewingSetup, selectMadnessBrewingLineup } from "@/lib/games/madness-brewing-setup";
 
-const startSchema = z.object({ commandId: z.string().uuid() });
+const startSchema = z.object({ commandId: z.string().uuid(), rulesetId: z.string().optional() });
 
 export async function POST(
   request: Request,
@@ -85,12 +87,12 @@ export async function POST(
     return NextResponse.json({ error: "A game has already started in this room." }, { status: 409 });
   }
 
-  const ruleset = getRuleset(TROUBLE_BREWING_RULESET_ID);
+  const ruleset = getRuleset(parsed.data.rulesetId ?? TROUBLE_BREWING_RULESET_ID);
   if (!ruleset) {
     return NextResponse.json(
       {
         error:
-          "The Trouble Brewing ruleset is not installed on the server yet.",
+          "That script is not installed on the server.",
       },
       { status: 503 },
     );
@@ -112,17 +114,17 @@ export async function POST(
   }
 
   const seed = createGameRandomSeed();
-  const lineupSelection = await selectTroubleBrewingLineup({
-    playerCount: activePlayers.length,
-    random: createSeededRandom(`${seed}:opening-lineup`),
-  });
+  const lineupSelection = ruleset.id === TROUBLE_BREWING_RULESET_ID
+    ? await selectTroubleBrewingLineup({ playerCount: activePlayers.length, random: createSeededRandom(`${seed}:opening-lineup`) })
+    : await selectMadnessBrewingLineup({ playerCount: activePlayers.length, random: createSeededRandom(`${seed}:opening-lineup`) });
   const gameParticipants = activePlayers.map((player) => ({
     id: player.id,
     displayName: player.display_name,
     isHost: player.is_host,
     isBot: player.is_bot,
   }));
-  let storytellerSetupChoices: Awaited<ReturnType<typeof chooseStorytellerSetupDecisions>>;
+  let initializationOptions: GameInitializationOptions = { roleLineup: lineupSelection.roleLineup };
+  let setupAiSucceeded = false;
   try {
     const previewState = ruleset.createInitialState(
       gameParticipants,
@@ -131,9 +133,15 @@ export async function POST(
         roleLineup: lineupSelection.roleLineup,
       },
     );
-    storytellerSetupChoices = await chooseStorytellerSetupDecisions({
-      secretState: previewState.secretState,
-    });
+    if (ruleset.id === TROUBLE_BREWING_RULESET_ID) {
+      const choices = await chooseStorytellerSetupDecisions({ secretState: previewState.secretState });
+      initializationOptions = { ...initializationOptions, ...choices };
+      setupAiSucceeded = Boolean(choices) && !choices?.storytellerDecisions?.aiFailed;
+    } else {
+      const choices = await chooseMadnessBrewingSetup({ secretState: previewState.secretState, random: createSeededRandom(`${seed}:opening-choices`) });
+      initializationOptions = { ...initializationOptions, ...choices.options };
+      setupAiSucceeded = choices.succeeded;
+    }
   } catch (cause) {
     console.error("Storyteller setup decision preparation failed", cause);
   }
@@ -162,11 +170,7 @@ export async function POST(
     initialState = ruleset.createInitialState(
       gameParticipants,
       createSeededRandom(seed),
-      {
-        roleLineup: lineupSelection.roleLineup,
-        aiEnabled: lineupSelection.source === "gemini" && Boolean(process.env.GEMINI_API_KEY?.trim()) && Boolean(storytellerSetupChoices) && !storytellerSetupChoices?.storytellerDecisions?.aiFailed,
-        ...storytellerSetupChoices,
-      },
+      { ...initializationOptions, aiEnabled: lineupSelection.source === "gemini" && setupAiSucceeded },
     );
     initialState = scheduleBotAction(ruleset, initialState, Date.now() + 5000);
   } catch (cause) {

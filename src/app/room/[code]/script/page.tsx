@@ -5,6 +5,7 @@ import {
   troubleBrewingRoles,
   troubleBrewingSetupCounts,
 } from "@/lib/games/trouble-brewing";
+import { madnessBrewingRoles, madnessBrewingSetupCounts } from "@/lib/games/madness-brewing";
 
 const teams = ["Townsfolk", "Outsider", "Minion", "Demon"] as const;
 const teamStyles: Record<(typeof teams)[number], string> = {
@@ -16,11 +17,18 @@ const teamStyles: Record<(typeof teams)[number], string> = {
 
 export default async function TroubleBrewingScriptPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ code: string }>;
+  searchParams?: Promise<{ ruleset?: string }>;
 }) {
   const { code: rawCode } = await params;
   const code = rawCode.toUpperCase();
+  const query = await searchParams;
+  const isMadness = query?.ruleset === "madness-brewing";
+  const scriptName = isMadness ? "Madness Brewing" : "Trouble Brewing";
+  const scriptRoles = isMadness ? madnessBrewingRoles : troubleBrewingRoles;
+  const setupCounts = isMadness ? madnessBrewingSetupCounts : troubleBrewingSetupCounts;
 
   return (
     <main className="min-h-screen px-5 py-7 sm:px-8 sm:py-10">
@@ -37,7 +45,7 @@ export default async function TroubleBrewingScriptPage({
             PUBLIC GAME REFERENCE
           </p>
           <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">
-            Trouble Brewing
+            {scriptName}
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">
             The full script, character abilities, and setup counts for each
@@ -66,7 +74,7 @@ export default async function TroubleBrewingScriptPage({
                   >
                     Players
                   </th>
-                  {Object.keys(troubleBrewingSetupCounts).map((total) => (
+                  {Object.keys(setupCounts).map((total) => (
                     <th
                       key={total}
                       scope="col"
@@ -86,7 +94,7 @@ export default async function TroubleBrewingScriptPage({
                     >
                       {team}
                     </th>
-                    {Object.entries(troubleBrewingSetupCounts).map(
+                    {Object.entries(setupCounts).map(
                       ([total, counts]) => (
                         <td
                           key={total}
@@ -114,13 +122,13 @@ export default async function TroubleBrewingScriptPage({
               </h2>
             </div>
             <p className="text-sm text-zinc-500">
-              {troubleBrewingRoles.length} characters
+              {scriptRoles.length} characters
             </p>
           </div>
 
           <div className="mt-5 space-y-8">
             {teams.map((team) => {
-              const roles = troubleBrewingRoles.filter(
+              const roles = scriptRoles.filter(
                 (role) => role.team === team,
               );
               return (

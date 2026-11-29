@@ -561,7 +561,7 @@ export default function PlayPage({
             <ArrowLeft size={16} /> Room lobby
           </Link>
           <Link
-            href={`/room/${code}/script`}
+            href={`/room/${code}/script?ruleset=${game?.rulesetId ?? "trouble-brewing"}`}
             className="inline-flex items-center gap-2 rounded-lg border border-violet-200/15 bg-violet-300/[0.07] px-3 py-2 text-sm text-violet-100 transition hover:border-violet-200/30 hover:bg-violet-300/[0.12]"
           >
             <BookOpen size={15} /> Script &amp; setup
