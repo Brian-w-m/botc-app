@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import type { GameInitializationOptions } from "@/domain/game/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
 import { loadRoomContext } from "@/lib/rooms/context";
 import { createGameRandomSeed, createSeededRandom } from "@/lib/games/random";
-import { getRuleset } from "@/lib/games/rulesets";
+import { getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 import { scheduleBotAction } from "@/lib/games/bots";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
+import { selectTroubleBrewingLineup, extractRecentTroubleBrewingLineups } from "@/lib/games/storyteller-setup";
+import { chooseStorytellerSetupDecisions } from "@/lib/games/storyteller-decisions";
 
 const restartSchema = z.object({ commandId: z.string().uuid() });
 
@@ -59,7 +62,26 @@ export async function POST(
       { status: 403 },
     );
 
-  if (!previousGame || previousGame.phase !== "finished") {
+  if (!previousGame) {
+    return NextResponse.json(
+      { error: "A new game can only start after the current game ends." },
+      { status: 409 },
+    );
+  }
+  if (previousGame.phase !== "finished") {
+    const { data: priorCommand, error: priorCommandError } = await supabase
+      .from("game_events")
+      .select("id")
+      .eq("game_id", previousGame.id)
+      .eq("command_id", parsed.data.commandId)
+      .maybeSingle();
+    if (priorCommandError) {
+      logSupabaseError("Game restart idempotency lookup failed", priorCommandError);
+      return NextResponse.json({ error: "Could not verify the previous restart request." }, { status: 500 });
+    }
+    if (priorCommand) {
+      return NextResponse.json({ gameId: previousGame.id, version: previousGame.version, duplicate: true });
+    }
     return NextResponse.json(
       { error: "A new game can only start after the current game ends." },
       { status: 409 },
@@ -88,16 +110,70 @@ export async function POST(
     );
 
   const seed = createGameRandomSeed();
+  let setupOptions: GameInitializationOptions | undefined;
+  const gameParticipants = players.map((player) => ({
+    id: player.id,
+    displayName: player.display_name,
+    isHost: player.is_host,
+    isBot: player.is_bot,
+  }));
+  if (ruleset.id === TROUBLE_BREWING_RULESET_ID) {
+    const { data: history, error: historyError } = await supabase
+      .from("game_history")
+      .select("public_state")
+      .eq("room_id", room.id)
+      .order("game_number", { ascending: false })
+      .limit(10);
+    if (historyError) logSupabaseError("Recent game setups lookup failed", historyError);
+    const recentLineups = extractRecentTroubleBrewingLineups([
+      { publicState: previousGame.public_state, secretState: previousGame.secret_state },
+      ...(history ?? []).map((game) => ({ publicState: game.public_state })),
+    ]);
+    const selection = await selectTroubleBrewingLineup({
+      playerCount: players.length,
+      random: createSeededRandom(`${seed}:opening-lineup`),
+      recentLineups,
+    });
+    setupOptions = {
+      roleLineup: selection.roleLineup,
+    };
+    const previewState = ruleset.createInitialState(
+      gameParticipants,
+      createSeededRandom(seed),
+      setupOptions,
+    );
+    const storytellerChoices = await chooseStorytellerSetupDecisions({
+      secretState: previewState.secretState,
+    });
+    setupOptions = { ...setupOptions, ...storytellerChoices };
+    setupOptions.aiEnabled = selection.source === "gemini" && Boolean(process.env.GEMINI_API_KEY?.trim()) && Boolean(storytellerChoices) && !storytellerChoices?.storytellerDecisions?.aiFailed;
+  }
+  const { data: latestPlayers, error: latestPlayersError } = await supabase
+    .from("players")
+    .select("id")
+    .eq("room_id", room.id)
+    .is("session_revoked_at", null)
+    .gt("session_expires_at", new Date().toISOString())
+    .order("joined_at", { ascending: true });
+  if (latestPlayersError) {
+    logSupabaseError("Lobby recheck after lineup selection failed", latestPlayersError);
+    return NextResponse.json({ error: "Could not confirm the lobby is unchanged." }, { status: 500 });
+  }
+  if (
+    (latestPlayers ?? []).length !== players.length ||
+    (latestPlayers ?? []).some((player, index) => player.id !== players[index]?.id)
+  ) {
+    return NextResponse.json(
+      { error: "The player list changed while the opening lineup was being selected. Try starting again." },
+      { status: 409 },
+    );
+  }
   let initialState;
   try {
     initialState = ruleset.createInitialState(
-      players.map((player) => ({
-        id: player.id,
-        displayName: player.display_name,
-        isHost: player.is_host,
-        isBot: player.is_bot,
-      })),
+      gameParticipants,
       createSeededRandom(seed),
+      setupOptions,
     );
     initialState = scheduleBotAction(ruleset, initialState, Date.now() + 5000);
   } catch (cause) {

@@ -9,27 +9,18 @@ export async function publishRoomVersion(
   roomId: string,
   revision: number,
 ) {
-  const channel = supabase.channel(`room:${roomId}`, {
-    config: { broadcast: { self: false, ack: true } },
-  });
+  const channel = supabase.channel(`room:${roomId}`);
   try {
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const result = await Promise.race([
-      channel.send({
-        type: "broadcast",
-        event: "room_state_changed",
-        payload: { revision },
-      }),
-      new Promise<"timed out">((resolve) => {
-        timeout = setTimeout(() => resolve("timed out"), 1500);
-      }),
-    ]).finally(() => {
-      if (timeout) clearTimeout(timeout);
-    });
-    if (result !== "ok")
+    const result = await channel.httpSend(
+      "room_state_changed",
+      { revision },
+      { timeout: 1500 },
+    );
+    if (!result.success)
       console.warn("Room version broadcast was not confirmed", {
         roomId,
-        result,
+        status: result.status,
+        error: result.error,
       });
   } catch (cause) {
     if (cause && typeof cause === "object" && "message" in cause) {

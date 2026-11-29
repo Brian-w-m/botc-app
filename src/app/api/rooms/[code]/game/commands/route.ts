@@ -10,6 +10,10 @@ import { getRuleset } from "@/lib/games/rulesets";
 import { buildGameSnapshot } from "@/lib/games/snapshot";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { scheduleBotAction } from "@/lib/games/bots";
+import {
+  chooseStorytellerInformationDecisions,
+  chooseStorytellerNightDecision,
+} from "@/lib/games/storyteller-decisions";
 
 const commandSchema = z.object({
   commandId: z.string().uuid(),
@@ -173,6 +177,22 @@ export async function POST(
 
     let transition;
     try {
+      const [nightChoice, playerInformation] = await Promise.all([
+        chooseStorytellerNightDecision({
+          secretState: game.secret_state,
+          actorId: player.id,
+          command,
+        }),
+        chooseStorytellerInformationDecisions({
+          secretState: game.secret_state,
+          actorId: player.id,
+          command,
+        }),
+      ]);
+      const storytellerDecisions = {
+        ...nightChoice,
+        ...playerInformation,
+      };
       transition = ruleset.applyCommand(
         {
           phase: game.phase,
@@ -189,6 +209,7 @@ export async function POST(
         createSeededRandom(
           `${game.random_seed}:${game.version}:${parsed.data.commandId}`,
         ),
+        storytellerDecisions,
       );
       transition = {
         ...transition,

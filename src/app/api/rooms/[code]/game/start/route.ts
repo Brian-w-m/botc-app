@@ -7,6 +7,8 @@ import { getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 import { createGameRandomSeed, createSeededRandom } from "@/lib/games/random";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { scheduleBotAction } from "@/lib/games/bots";
+import { selectTroubleBrewingLineup } from "@/lib/games/storyteller-setup";
+import { chooseStorytellerSetupDecisions } from "@/lib/games/storyteller-decisions";
 
 const startSchema = z.object({ commandId: z.string().uuid() });
 
@@ -57,6 +59,32 @@ export async function POST(
       { status: 403 },
     );
 
+  const { data: existingGame, error: existingGameError } = await supabase
+    .from("games")
+    .select("id, version")
+    .eq("room_id", room.id)
+    .maybeSingle();
+  if (existingGameError) {
+    logSupabaseError("Existing game lookup failed", existingGameError);
+    return NextResponse.json({ error: "Could not check whether a game already started." }, { status: 500 });
+  }
+  if (existingGame) {
+    const { data: priorCommand, error: priorCommandError } = await supabase
+      .from("game_events")
+      .select("id")
+      .eq("game_id", existingGame.id)
+      .eq("command_id", parsed.data.commandId)
+      .maybeSingle();
+    if (priorCommandError) {
+      logSupabaseError("Game start idempotency lookup failed", priorCommandError);
+      return NextResponse.json({ error: "Could not verify the previous start request." }, { status: 500 });
+    }
+    if (priorCommand) {
+      return NextResponse.json({ gameId: existingGame.id, version: existingGame.version, duplicate: true });
+    }
+    return NextResponse.json({ error: "A game has already started in this room." }, { status: 409 });
+  }
+
   const ruleset = getRuleset(TROUBLE_BREWING_RULESET_ID);
   if (!ruleset) {
     return NextResponse.json(
@@ -84,16 +112,61 @@ export async function POST(
   }
 
   const seed = createGameRandomSeed();
+  const lineupSelection = await selectTroubleBrewingLineup({
+    playerCount: activePlayers.length,
+    random: createSeededRandom(`${seed}:opening-lineup`),
+  });
+  const gameParticipants = activePlayers.map((player) => ({
+    id: player.id,
+    displayName: player.display_name,
+    isHost: player.is_host,
+    isBot: player.is_bot,
+  }));
+  let storytellerSetupChoices: Awaited<ReturnType<typeof chooseStorytellerSetupDecisions>>;
+  try {
+    const previewState = ruleset.createInitialState(
+      gameParticipants,
+      createSeededRandom(seed),
+      {
+        roleLineup: lineupSelection.roleLineup,
+      },
+    );
+    storytellerSetupChoices = await chooseStorytellerSetupDecisions({
+      secretState: previewState.secretState,
+    });
+  } catch (cause) {
+    console.error("Storyteller setup decision preparation failed", cause);
+  }
+  const { data: latestPlayers, error: latestPlayersError } = await supabase
+    .from("players")
+    .select("id")
+    .eq("room_id", room.id)
+    .is("session_revoked_at", null)
+    .gt("session_expires_at", new Date().toISOString())
+    .order("joined_at", { ascending: true });
+  if (latestPlayersError) {
+    logSupabaseError("Lobby recheck after lineup selection failed", latestPlayersError);
+    return NextResponse.json({ error: "Could not confirm the lobby is unchanged." }, { status: 500 });
+  }
+  if (
+    (latestPlayers ?? []).length !== activePlayers.length ||
+    (latestPlayers ?? []).some((player, index) => player.id !== activePlayers[index]?.id)
+  ) {
+    return NextResponse.json(
+      { error: "The lobby changed while the opening lineup was being selected. Try starting again." },
+      { status: 409 },
+    );
+  }
   let initialState;
   try {
     initialState = ruleset.createInitialState(
-      activePlayers.map((player) => ({
-        id: player.id,
-        displayName: player.display_name,
-        isHost: player.is_host,
-        isBot: player.is_bot,
-      })),
+      gameParticipants,
       createSeededRandom(seed),
+      {
+        roleLineup: lineupSelection.roleLineup,
+        aiEnabled: lineupSelection.source === "gemini" && Boolean(process.env.GEMINI_API_KEY?.trim()) && Boolean(storytellerSetupChoices) && !storytellerSetupChoices?.storytellerDecisions?.aiFailed,
+        ...storytellerSetupChoices,
+      },
     );
     initialState = scheduleBotAction(ruleset, initialState, Date.now() + 5000);
   } catch (cause) {

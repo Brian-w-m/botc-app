@@ -4,7 +4,13 @@ import type {
   GameParticipant,
   JsonValue,
 } from "@/domain/game/types";
-import { troubleBrewing } from "@/lib/games/trouble-brewing";
+import {
+  canonicalTroubleBrewingLineup,
+  generateTroubleBrewingLineupCandidates,
+  isValidTroubleBrewingLineup,
+  troubleBrewing,
+} from "@/lib/games/trouble-brewing";
+import { createSeededRandom } from "@/lib/games/random-core";
 import {
   hasBotAction,
   runNextBotAction,
@@ -19,6 +25,7 @@ type TestPlayer = {
   alive: boolean;
   role: string;
   realRole: string;
+  drunkAs?: string;
   team: "Townsfolk" | "Outsider" | "Minion" | "Demon";
   poisoned: boolean;
   poisonedBy?: string;
@@ -199,6 +206,53 @@ function actor(player: TestPlayer): GameParticipant {
 }
 
 describe("Trouble Brewing character audit", () => {
+  it("generates legal, varied lineups for every supported player count", () => {
+    for (let playerCount = 5; playerCount <= 15; playerCount++) {
+      const candidates = generateTroubleBrewingLineupCandidates(
+        playerCount,
+        createSeededRandom(`setup-${playerCount}`),
+        20,
+      );
+      expect(candidates.length).toBeGreaterThan(1);
+      expect(new Set(candidates.map(canonicalTroubleBrewingLineup)).size).toBe(candidates.length);
+      for (const lineup of candidates) {
+        expect(isValidTroubleBrewingLineup(playerCount, lineup)).toBe(true);
+      }
+    }
+  });
+
+  it("avoids recent lineups when generating candidates", () => {
+    const firstSet = generateTroubleBrewingLineupCandidates(
+      8,
+      createSeededRandom("first-set"),
+      12,
+    );
+    const secondSet = generateTroubleBrewingLineupCandidates(
+      8,
+      createSeededRandom("second-set"),
+      12,
+      firstSet,
+    );
+    const recent = new Set(firstSet.map(canonicalTroubleBrewingLineup));
+    expect(secondSet.length).toBeGreaterThan(0);
+    expect(secondSet.every((lineup) => !recent.has(canonicalTroubleBrewingLineup(lineup)))).toBe(true);
+  });
+
+  it("includes the three Setup guide examples among eight-player candidates", () => {
+    const candidates = generateTroubleBrewingLineupCandidates(
+      8,
+      createSeededRandom("eight-player-examples"),
+      20,
+    );
+    const candidateKeys = new Set(candidates.map(canonicalTroubleBrewingLineup));
+    const examples = [
+      ["chef", "empath", "fortune-teller", "undertaker", "virgin", "drunk", "scarlet-woman", "imp"],
+      ["empath", "fortune-teller", "ravenkeeper", "slayer", "mayor", "saint", "poisoner", "imp"],
+      ["washerwoman", "fortune-teller", "undertaker", "slayer", "virgin", "recluse", "spy", "imp"],
+    ];
+    expect(examples.every((lineup) => candidateKeys.has(canonicalTroubleBrewingLineup(lineup)))).toBe(true);
+  });
+
   it.each(["sober", "drunk"] as const)(
     "keeps the Washerwoman out of their own %s information pair",
     (state) => {
@@ -487,6 +541,173 @@ describe("Trouble Brewing character audit", () => {
         command: expect.objectContaining({ targetPlayerId: ravenkeeper.id }),
       }),
     );
+  });
+
+  it("uses an AI-selected legal Mayor redirection target", () => {
+    const secret = makeGame(["imp", "mayor", "empath", "fortune-teller", "poisoner"]);
+    const imp = secret.players[0];
+    const mayor = secret.players[1];
+    const redirectedVictim = secret.players[2];
+    secret.current = { playerId: imp.id, kind: "imp" };
+
+    const result = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(imp),
+      { type: "NIGHT_CHOOSE", targetPlayerId: mayor.id },
+      () => 0.4,
+      { mayorRedirectTargetId: redirectedVictim.id },
+    );
+
+    const updated = result.state.secretState as unknown as TestSecret;
+    expect(updated.players.find((player) => player.id === mayor.id)?.alive).toBe(true);
+    expect(updated.players.find((player) => player.id === redirectedVictim.id)?.alive).toBe(false);
+  });
+
+  it("uses an AI-selected legal Fortune Teller answer for Recluse misinformation", () => {
+    const secret = makeGame(["fortune-teller", "imp", "recluse", "baron", "saint"]);
+    const fortuneTeller = secret.players[0];
+    secret.current = { playerId: fortuneTeller.id, kind: "fortune-teller" };
+
+    const result = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(fortuneTeller),
+      {
+        type: "NIGHT_CHOOSE",
+        targetPlayerId: secret.players[2].id,
+        secondTargetPlayerId: secret.players[4].id,
+      },
+      () => 0.1,
+      { fortuneTellerResult: false },
+    );
+
+    const updated = result.state.secretState as unknown as TestSecret;
+    expect(updated.players[0].info).toContain("Fortune Teller (Night 2): no.");
+  });
+
+  it("uses an AI-selected count for a poisoned Empath's information", () => {
+    const secret = makeGame(["imp", "empath", "poisoner", "baron", "saint"]);
+    const imp = secret.players[0];
+    const empath = secret.players[1];
+    empath.poisoned = true;
+    secret.current = { playerId: imp.id, kind: "imp" };
+    secret.queue = [{ playerId: empath.id, kind: "empath" }];
+
+    const result = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(imp),
+      { type: "NIGHT_CHOOSE", targetPlayerId: secret.players[4].id },
+      () => 0.1,
+      { playerInformation: { [empath.id]: { count: 2 } } },
+    );
+
+    const updated = result.state.secretState as unknown as TestSecret;
+    expect(updated.players[1].info).toContain("Empath (Night 2): 2.");
+  });
+
+  it("uses a legal AI-selected Recluse registration for Chef information", () => {
+    const secret = makeGame(["chef", "imp", "recluse", "poisoner", "saint"]);
+    const imp = secret.players[1];
+    secret.current = { playerId: imp.id, kind: "imp" };
+    secret.queue = [{ playerId: secret.players[0].id, kind: "chef" }];
+
+    const result = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(imp),
+      { type: "NIGHT_CHOOSE", targetPlayerId: secret.players[4].id },
+      () => 0.1,
+      { playerInformation: { [secret.players[0].id]: { count: 0 } } },
+    );
+
+    expect((result.state.secretState as unknown as TestSecret).players[0].info).toContain(
+      "You sense 0 neighboring evil pairs.",
+    );
+  });
+
+  it("uses a legal Spy registration for a sober Washerwoman", () => {
+    const secret = makeGame(["imp", "washerwoman", "spy", "empath", "poisoner"]);
+    const imp = secret.players[0];
+    const washerwoman = secret.players[1];
+    const spy = secret.players[2];
+    const decoy = secret.players[3];
+    secret.current = { playerId: imp.id, kind: "imp" };
+    secret.queue = [{ playerId: washerwoman.id, kind: "washerwoman" }];
+
+    const result = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(imp),
+      { type: "NIGHT_CHOOSE", targetPlayerId: secret.players[4].id },
+      () => 0.9,
+      {
+        playerInformation: {
+          [washerwoman.id]: {
+            firstTargetPlayerId: spy.id,
+            secondTargetPlayerId: decoy.id,
+            roleId: "empath",
+          },
+        },
+      },
+    );
+
+    expect((result.state.secretState as unknown as TestSecret).players[1].info).toContain(
+      "One of Player 2 or Player 3 is the Empath.",
+    );
+  });
+
+  it("uses the AI's Recluse registration decision for a Slayer shot", () => {
+    const secret = makeGame(["slayer", "recluse", "imp", "poisoner", "saint"]);
+    secret.phase = "day";
+    const slayer = secret.players[0];
+
+    const result = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(slayer),
+      { type: "SLAYER_SHOT", targetPlayerId: secret.players[1].id },
+      () => 0.9,
+      { slayerRecluseAsDemon: true },
+    );
+
+    expect((result.state.secretState as unknown as TestSecret).players[1].alive).toBe(false);
+  });
+
+  it("uses the AI's Spy registration decision for the Virgin", () => {
+    const secret = makeGame(["spy", "virgin", "imp", "chef", "saint"]);
+    secret.phase = "day";
+    secret.dayStage = "nominations";
+
+    const result = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(secret.players[0]),
+      { type: "NOMINATE", nomineeId: secret.players[1].id },
+      () => 0.9,
+      { spyVirginRegistersTownsfolk: true },
+    );
+
+    expect((result.state.secretState as unknown as TestSecret).players[0].alive).toBe(false);
+  });
+
+  it("uses AI setup choices only when every selection is legal", () => {
+    const participants: GameParticipant[] = Array.from({ length: 8 }, (_, index) => ({
+      id: `setup-${index}`,
+      displayName: `Player ${index}`,
+      isHost: index === 0,
+    }));
+    const initialized = troubleBrewing.createInitialState(
+      participants,
+      createSeededRandom("ai-setup-choices"),
+      {
+        roleLineup: ["chef", "empath", "fortune-teller", "undertaker", "virgin", "drunk", "scarlet-woman", "imp"],
+        drunkBelievedRole: "librarian",
+        redHerringPlayerId: "setup-0",
+        demonBluffs: ["investigator", "monk", "soldier"],
+      },
+    );
+    const setup = initialized.secretState as unknown as TestSecret & {
+      demonBluffs: string[];
+    };
+
+    expect(setup.players.find((player) => player.realRole === "drunk")?.drunkAs).toBe("librarian");
+    expect(setup.players.find((player) => player.id === "setup-0")?.redHerring).toBe(true);
+    expect(setup.demonBluffs).toEqual(["investigator", "monk", "soldier"]);
   });
 
   it("ends the game for good when a sober Mayor closes a no-execution day at three alive", () => {

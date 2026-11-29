@@ -11,6 +11,7 @@ export interface GameParticipant {
 
 export interface PublicGameView {
   headline: string;
+  aiEnabled: boolean;
   dayStage?: "discussion" | "nominations" | null;
   nominationStage?: "accusation" | "defense" | "countdown" | "voting" | null;
   nominationEndsAt?: number | null;
@@ -77,6 +78,30 @@ export interface GameTransition {
   eventPayload: JsonValue;
 }
 
+export interface GameInitializationOptions {
+  roleLineup?: string[];
+  aiEnabled?: boolean;
+  drunkBelievedRole?: string;
+  redHerringPlayerId?: string;
+  demonBluffs?: string[];
+  storytellerDecisions?: StorytellerDecisionOverrides;
+}
+
+export interface StorytellerDecisionOverrides {
+  aiFailed?: boolean;
+  mayorRedirectTargetId?: string;
+  fortuneTellerResult?: boolean;
+  ravenkeeperRevealRole?: string;
+  slayerRecluseAsDemon?: boolean;
+  spyVirginRegistersTownsfolk?: boolean;
+  playerInformation?: Record<string, {
+    count?: number;
+    firstTargetPlayerId?: string;
+    secondTargetPlayerId?: string;
+    roleId?: string;
+  }>;
+}
+
 export class GameCommandError extends Error {
   constructor(
     public readonly code: string,
@@ -99,12 +124,14 @@ export interface GameRuleset {
   createInitialState(
     participants: GameParticipant[],
     random: () => number,
+    options?: GameInitializationOptions,
   ): AuthoritativeGameState;
   applyCommand(
     state: AuthoritativeGameState,
     actor: GameParticipant,
     command: GameCommand,
     random: () => number,
+    storytellerDecisions?: StorytellerDecisionOverrides,
   ): GameTransition;
   projectPublicState(secretState: JsonValue): JsonValue;
   projectPrivateState(

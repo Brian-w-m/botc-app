@@ -76,6 +76,18 @@ before using it for a live game. The game read endpoint projects only public sta
 requesting player’s private view. Never publish authoritative state or private player data to
 a shared Realtime channel.
 
+Opening Trouble Brewing role lineups are selected from legal seeded-random candidates. When
+`GEMINI_API_KEY` is configured, Gemini scores candidates for balance and variety; the app
+randomly selects among stronger candidates and avoids recent lineups from that room where
+possible. Gemini also chooses legal setup details such as the Drunk's disguise, the Fortune
+Teller's red herring, and Demon bluffs. During play it can choose legal Storyteller outcomes
+for Mayor redirection, impaired or ambiguous information, and Spy/Recluse registration. Player
+actions remain player-controlled. If Gemini is unavailable or returns an invalid choice, the
+rules engine uses seeded-random legal behavior. `GEMINI_MODEL` optionally overrides the model.
+Prompts use seat numbers instead of display names, but include hidden roles, statuses, and
+relevant private information so Gemini can make state-aware decisions. Keep Gemini settings
+server-side; never prefix the API key with `NEXT_PUBLIC_`.
+
 ## Security work required before production
 
 - Add CAPTCHA and operational monitoring before exposing room creation publicly.

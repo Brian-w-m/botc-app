@@ -602,9 +602,17 @@ export default function PlayPage({
                     : ""}
                 </h1>
               </div>
-              <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-zinc-400">
-                <MoonStar size={14} className="text-violet-200" /> Version{" "}
-                {game.version}
+              <div className="flex items-center gap-2">
+                <span
+                  className={`rounded-full border px-3 py-2 text-xs font-medium ${publicView?.aiEnabled ? "border-emerald-300/25 bg-emerald-300/10 text-emerald-200" : "border-zinc-400/20 bg-white/[0.04] text-zinc-400"}`}
+                  role="status"
+                >
+                  AI {publicView?.aiEnabled ? "Enabled" : "Disabled"}
+                </span>
+                <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-zinc-400">
+                  <MoonStar size={14} className="text-violet-200" /> Version{" "}
+                  {game.version}
+                </div>
               </div>
             </header>
 

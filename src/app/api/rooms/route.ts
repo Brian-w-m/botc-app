@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     request,
     supabase,
     "create-room",
-    3,
+    10,
     60 * 60,
   );
   if (rate.unavailable)
