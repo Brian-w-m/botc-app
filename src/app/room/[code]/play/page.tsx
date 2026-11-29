@@ -170,6 +170,10 @@ export default function PlayPage({
     [acceptGameRead, refresh],
   );
 
+  const pollPublicState = gameRead?.game?.publicState;
+  const isVoting = pollPublicState?.nominationStage === "voting";
+  const hasCurrentNomination = Boolean(pollPublicState?.currentNomination);
+
   useEffect(() => {
     if (!token) return;
     void refresh();
@@ -177,15 +181,13 @@ export default function PlayPage({
     // players don't submit a hand change against a several-second-old snapshot.
     // Realtime pushes a signal on every change, so polling is a safety net.
     // While Realtime is connected it can be much slower.
-    const publicState = gameRead?.game?.publicState;
-    const voting = publicState?.nominationStage === "voting";
     const pollInterval = realtimeLive
-      ? voting
+      ? isVoting
         ? 1500
         : 10_000
-      : voting
+      : isVoting
         ? 400
-        : publicState?.currentNomination
+        : hasCurrentNomination
           ? 2000
           : 2500;
     const timer = window.setInterval(() => {
@@ -198,8 +200,8 @@ export default function PlayPage({
     }, pollInterval);
     return () => window.clearInterval(timer);
   }, [
-    gameRead?.game?.publicState.currentNomination?.nomineeId,
-    gameRead?.game?.publicState.nominationStage,
+    hasCurrentNomination,
+    isVoting,
     realtimeLive,
     refresh,
     token,
@@ -229,15 +231,19 @@ export default function PlayPage({
     token,
   ]);
 
-  useEffect(() => {
-    const game = gameRead?.game;
-    const actions =
-      gameRead?.privateState?.actions.filter(
-        (action) => action.command.type === "NIGHT_CHOOSE",
-      ) ?? [];
-    if (!game || game.phase !== "night" || actions.length === 0) return;
+  const nightGameId = gameRead?.game?.id;
+  const nightGamePhase = gameRead?.game?.phase;
+  const nightDayNumber = gameRead?.game?.dayNumber;
+  const nightActions = gameRead?.privateState?.actions;
 
-    const promptKey = `${game.id}:${game.dayNumber}:${actions
+  useEffect(() => {
+    const choices =
+      nightActions?.filter((action) => action.command.type === "NIGHT_CHOOSE") ??
+      [];
+    if (!nightGameId || nightGamePhase !== "night" || choices.length === 0)
+      return;
+
+    const promptKey = `${nightGameId}:${nightDayNumber}:${choices
       .map((action) => action.id)
       .sort()
       .join("|")}`;
@@ -250,10 +256,10 @@ export default function PlayPage({
       navigator.vibrate([250, 120, 250]);
     }
   }, [
-    gameRead?.game?.dayNumber,
-    gameRead?.game?.id,
-    gameRead?.game?.phase,
-    gameRead?.privateState?.actions,
+    nightActions,
+    nightDayNumber,
+    nightGameId,
+    nightGamePhase,
   ]);
 
   const discussionDeadline =
