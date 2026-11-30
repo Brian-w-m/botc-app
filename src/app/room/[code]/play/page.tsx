@@ -792,7 +792,7 @@ export default function PlayPage({
             <Link href={"/room/" + code + "/script"} className="text-link">Script ↗</Link>
           </div>
           <p className="eyebrow" style={{ marginTop: 20 }}>Trouble Brewing · Room {code}</p>
-          <h1 className="page-title page-title--pixel">
+          <h1 className="page-title page-title--display">
             {game?.phase === "finished" ? "Game over" : game?.phase === "night" ? "Night " + game.dayNumber : game?.phase === "day" ? "Day " + game.dayNumber : "Your game"}
           </h1>
           <p className="page-subtitle">

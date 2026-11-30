@@ -45,7 +45,7 @@ export default function CreateRoomPage() {
         <div className="header-inner">
           <Link href="/" className="text-link">← Home</Link>
           <p className="eyebrow" style={{ marginTop: 20 }}>Trouble Brewing</p>
-          <h1 className="page-title page-title--pixel">Start a table</h1>
+          <h1 className="page-title page-title--display">Start a table</h1>
           <p className="page-subtitle">Create a Trouble Brewing game for your group. You will play too; Nightfall runs the Storyteller flow.</p>
         </div>
       </header>

@@ -299,7 +299,7 @@ export default function RoomPage({
             <span className="status">{lobby?.game?.phase === "finished" ? "Game finished" : lobby?.game ? "Game in progress" : "Gathering"}</span>
           </div>
           <p className="eyebrow" style={{ marginTop: 20 }}>The Lantern Room</p>
-          <h1 className="page-title page-title--pixel">{lobby?.game ? "Your table" : "Gather around"}</h1>
+          <h1 className="page-title page-title--display">{lobby?.game ? "Your table" : "Gather around"}</h1>
           <p className="page-subtitle">Trouble Brewing · {lobby?.players.length ?? 0} players</p>
         </div>
       </header>

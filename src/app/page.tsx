@@ -12,7 +12,7 @@ export default function Home() {
           </div>
           <div style={{ marginTop: 28 }}>
             <p className="eyebrow">Trouble Brewing · in person</p>
-            <h1 className="page-title page-title--pixel">Gather round</h1>
+            <h1 className="page-title page-title--display">Gather round</h1>
             <p className="page-subtitle">
               Play face to face while Nightfall runs the Storyteller flow on
               each player’s phone. Keep your role private, discuss together,
