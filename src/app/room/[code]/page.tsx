@@ -17,6 +17,7 @@ import {
 import JoinRoomForm from "@/components/JoinRoomForm";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import RoleSprite from "@/components/RoleSprite";
+import RoundTable from "@/components/RoundTable";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { createCommandId } from "@/lib/rooms/command-id";
 import {
@@ -373,6 +374,14 @@ export default function RoomPage({
               {lobby.game && lobby.game.phase !== "finished" && (
                 <Link href={"/room/" + code + "/play"} className="btn btn--full" style={{ marginTop: 20 }}>Open game <ArrowRight size={18} /></Link>
               )}
+            </section>
+
+            <section className="panel table-panel">
+              <h2 className="section-title">Around the table</h2>
+              <RoundTable mode="lobby" players={lobby.players.map((player) => ({
+                id: player.id,
+                displayName: player.display_name,
+              }))} currentPlayerId={lobby.currentPlayerId} />
             </section>
 
             <section className="panel">
