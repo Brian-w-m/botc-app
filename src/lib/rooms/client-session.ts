@@ -19,14 +19,19 @@ export function rememberPlayerSession(
 ) {
   const normalizedCode = code.toUpperCase();
   window.sessionStorage.setItem(tabSessionKey(normalizedCode), token);
-  window.localStorage.setItem(
-    namedSessionKey(normalizedCode, displayName),
-    token,
-  );
-  window.localStorage.setItem(seatLabelKey(normalizedCode, displayName), displayName.trim());
-  // Older versions stored an unlabelled latest seat. It must not be used for
-  // automatic recovery on a device shared by multiple players.
-  window.localStorage.removeItem(latestSessionKey(normalizedCode));
+  try {
+    window.localStorage.setItem(
+      namedSessionKey(normalizedCode, displayName),
+      token,
+    );
+    window.localStorage.setItem(seatLabelKey(normalizedCode, displayName), displayName.trim());
+    // Older versions stored an unlabelled latest seat. It must not be used for
+    // automatic recovery on a device shared by multiple players.
+    window.localStorage.removeItem(latestSessionKey(normalizedCode));
+  } catch {
+    // Persistent saved-seat recovery is optional. The current tab can still
+    // use its sessionStorage token and continue to the room.
+  }
 }
 
 /** Only the seat explicitly selected in this tab may open a private view. */

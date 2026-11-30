@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Bot,
@@ -17,6 +18,7 @@ import JoinRoomForm from "@/components/JoinRoomForm";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import RoleSprite from "@/components/RoleSprite";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { createCommandId } from "@/lib/rooms/command-id";
 import {
   forgetPlayerSession,
   getPlayerSession,
@@ -67,6 +69,7 @@ export default function RoomPage({
 }: {
   params: Promise<{ code: string }>;
 }) {
+  const router = useRouter();
   // Next 15 provides route params as a promise; unwrap it in an effect-friendly way.
   const [code, setCode] = useState("");
   const [token, setToken] = useState("");
@@ -237,12 +240,12 @@ export default function RoomPage({
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ commandId: crypto.randomUUID() }),
+        body: JSON.stringify({ commandId: createCommandId() }),
       });
       const result = await response.json();
       if (!response.ok)
         throw new Error(result.error ?? "Unable to start the game.");
-      window.location.assign(`/room/${code}/play`);
+      router.replace(`/room/${code}/play`);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to start the game.",
@@ -297,7 +300,7 @@ export default function RoomPage({
           </div>
           <p className="eyebrow" style={{ marginTop: 20 }}>The Lantern Room</p>
           <h1 className="page-title page-title--pixel">{lobby?.game ? "Your table" : "Gather around"}</h1>
-          <p className="page-subtitle">Trouble Brewing · {lobby?.players.length ?? 0} players at the table</p>
+          <p className="page-subtitle">Trouble Brewing · {lobby?.players.length ?? 0} players</p>
         </div>
       </header>
       <div className="app-container app-container--narrow">
@@ -343,21 +346,21 @@ export default function RoomPage({
                   {copied ? "Copied" : "Copy invite link"}
                 </button>
               </div>
-              <p className="muted" style={{ margin: "10px 0 0" }}>Share the link or code so friends can join on their own phones. The host is also a player; the app guides the night.</p>
               <div className="divider" />
               <div className="row">
                 <span>Players ready</span>
                 <strong>{humanReady} / {humanCount}</strong>
               </div>
               <p className="muted small" style={{ margin: "5px 0 0" }}>
-                {lobby.rulesetPlayerRange?.min ?? 5}–{lobby.rulesetPlayerRange?.max ?? 15} player seats are supported.
+                {lobby.rulesetPlayerRange?.min ?? 5}–{lobby.rulesetPlayerRange?.max ?? 15} seats
               </p>
               {me?.is_host && (!lobby.game || lobby.game.phase === "finished") && (
                 <div style={{ marginTop: 20 }}>
                   <button onClick={() => void startGame()} className="btn btn--full"
                     disabled={startBusy || !lobby.rulesetAvailable || !lobby.rulesetPlayerRange ||
                       lobby.players.length < (lobby.rulesetPlayerRange?.min ?? Infinity) ||
-                      lobby.players.length > (lobby.rulesetPlayerRange?.max ?? -Infinity)}>
+                      lobby.players.length > (lobby.rulesetPlayerRange?.max ?? -Infinity) ||
+                      humanReady < humanCount}>
                     {startBusy && <LoaderCircle className="animate-spin" size={18} />}
                     {lobby.game?.phase === "finished" ? "Start a new game" : "Start game"}
                   </button>
@@ -374,23 +377,20 @@ export default function RoomPage({
 
             <section className="panel">
               <div className="row row--wrap">
-                <div>
-                  <h2 className="section-title">Players</h2>
-                  <p className="section-subtitle">The host can add practice bots before play.</p>
-                </div>
+                <h2 className="section-title">Players</h2>
                 <button onClick={() => void refresh()} className="btn btn--secondary btn--small" aria-label="Refresh player list">
                   <RefreshCw size={17} /> Refresh
                 </button>
               </div>
               <ul className="list" style={{ marginTop: 12 }}>
-                {lobby.players.map((player, index) => (
+                {lobby.players.map((player) => (
                   <li className="list-row" key={player.id}>
                     <span className="icon-frame" aria-hidden="true">
                       {player.is_bot ? <Bot size={23} /> : player.display_name.slice(0, 1).toUpperCase()}
                     </span>
                     <div className="list-row__main">
                       <span className="list-row__name">{player.display_name}{player.id === lobby.currentPlayerId ? " · you" : ""}</span>
-                      <span className="muted small">{player.is_bot ? "Bot" : player.is_host ? "Room host · player" : "Joined " + (index + 1)}</span>
+                      <span className="muted small">{player.is_bot ? "Bot" : player.is_host ? "Host" : "Player"}</span>
                     </div>
                     <span className={"status " + (player.is_ready ? "status--accent" : "")}>{player.is_ready ? "Ready" : "Waiting"}</span>
                     {me?.is_host && player.is_bot && (!lobby.game || lobby.game.phase === "finished") && (
@@ -417,8 +417,6 @@ export default function RoomPage({
             {lobby.game?.phase === "finished" && (
               <section className="panel">
                 <span className="ribbon">Game ended</span>
-                <h2 className="section-title">Ready for another?</h2>
-                <p className="section-subtitle">The host can adjust bots above. Everyone gets ready again before the next game.</p>
                 <Link href={"/room/" + code + "/play"} className="btn btn--secondary btn--full" style={{ marginTop: 18 }}>See last result</Link>
               </section>
             )}
@@ -434,7 +432,6 @@ export default function RoomPage({
                           Game {game.gameNumber} · {game.winner ?? "Finished"} · Day {game.dayNumber} · {new Date(game.finishedAt).toLocaleDateString()}
                         </summary>
                         {game.publicState.endReason && <p className="muted">{game.publicState.endReason}</p>}
-                        <p className="muted small">Roles were made public when this game ended.</p>
                         {game.publicState.revealedRoles?.length ? (
                           <ul className="list">
                             {game.publicState.revealedRoles.map((player) => (
@@ -454,7 +451,7 @@ export default function RoomPage({
             {error && <p role="alert" className="alert" style={{ marginTop: 16 }}>{error}</p>}
             {(!lobby.game || lobby.game.phase === "finished") && (
               <div style={{ marginTop: 24 }}>
-                {me?.is_host && <p className="muted small">If the host leaves, the room may close when no one else can take over. Share the game result first.</p>}
+                {me?.is_host && <p className="muted small">Share the result before leaving; the room may close if no host remains.</p>}
                 <button onClick={() => void leaveRoom()} disabled={leaveBusy} className="btn btn--secondary btn--full">
                   <LogOut size={18} /> Leave room
                 </button>
