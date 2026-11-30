@@ -3,5 +3,16 @@
   "singleQuote": false,
   "tabWidth": 2,
   "trailingComma": "all",
-  "printWidth": 100
+  "objectWrap": "preserve",
+  "printWidth": 80,
+  "bracketSpacing": true,
+  "arrowParens": "always",
+  "overrides": [
+    {
+      "files": "**/*.test.ts",
+      "options": {
+        "printWidth": 120
+      }
+    }
+  ]
 }
