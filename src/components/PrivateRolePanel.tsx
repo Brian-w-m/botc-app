@@ -1,62 +1,38 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { LoaderCircle } from "lucide-react";
 import type { PlayerPrivateView } from "@/domain/game/types";
 import RoleSprite from "@/components/RoleSprite";
 
-type Action = NonNullable<PlayerPrivateView["actions"]>[number];
-
-type PrivateRolePanelProps = {
-  privateView?: PlayerPrivateView | null;
-  gamePhase?: string;
-  roleActions: Action[];
-  actionId: string;
-  isRoleIntroductionVisible: boolean;
-  roleVisible: boolean;
-  onToggleRole: () => void;
+type Props = {
+  privateView: PlayerPrivateView;
   onAcknowledgeRole: () => void;
-  onSendAction: (action: Action) => Promise<void>;
 };
 
-export default function PrivateRolePanel({
-  privateView,
-  gamePhase,
-  roleActions,
-  actionId,
-  isRoleIntroductionVisible,
-  roleVisible,
-  onToggleRole,
-  onAcknowledgeRole,
-  onSendAction,
-}: PrivateRolePanelProps) {
+export default function PrivateRolePanel({ privateView, onAcknowledgeRole }: Props) {
+  const [revealed, setRevealed] = useState(false);
   const dialogRef = useRef<HTMLElement>(null);
+  const longestRoleWord = privateView.role.name.split(" ").reduce(
+    (longest, word) => Math.max(longest, word.length), 0,
+  );
 
   useEffect(() => {
-    if (!isRoleIntroductionVisible) return;
-    const dialogElement = dialogRef.current;
-    if (!dialogElement) return;
-    const dialog: HTMLElement = dialogElement;
-
-    const previousFocus =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement : null;
     dialog.focus({ preventScroll: true });
-
     function keepFocusInside(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
+        setRevealed(false);
         return;
       }
-      if (event.key !== "Tab") return;
-
-      const focusable = Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-        ),
-      );
+      if (event.key !== "Tab" || !dialog) return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+      ));
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       if (!first || !last) {
@@ -73,175 +49,84 @@ export default function PrivateRolePanel({
         first.focus();
       }
     }
-
     function restoreFocus(event: FocusEvent) {
-      if (event.target instanceof Node && !dialog.contains(event.target)) {
+      if (event.target instanceof Node && dialog && !dialog.contains(event.target)) {
         dialog.focus({ preventScroll: true });
       }
     }
-
+    function hideWhenBackgrounded() {
+      if (document.visibilityState !== "visible") setRevealed(false);
+    }
+    const hideOnBlur = () => setRevealed(false);
     document.addEventListener("keydown", keepFocusInside);
     document.addEventListener("focusin", restoreFocus);
+    document.addEventListener("visibilitychange", hideWhenBackgrounded);
+    window.addEventListener("blur", hideOnBlur);
     return () => {
       document.removeEventListener("keydown", keepFocusInside);
       document.removeEventListener("focusin", restoreFocus);
+      document.removeEventListener("visibilitychange", hideWhenBackgrounded);
+      window.removeEventListener("blur", hideOnBlur);
       previousFocus?.focus();
     };
-  }, [isRoleIntroductionVisible]);
+  }, []);
 
-  const panel = (
-    <aside
-      ref={dialogRef}
-      role={isRoleIntroductionVisible ? "dialog" : undefined}
-      tabIndex={isRoleIntroductionVisible ? -1 : undefined}
-      aria-modal={isRoleIntroductionVisible ? true : undefined}
-      aria-labelledby={
-        isRoleIntroductionVisible ? "role-introduction-title" : undefined
-      }
-      className={
-        isRoleIntroductionVisible
-          ? "fixed inset-0 z-50 overflow-y-auto bg-[#0b0d12] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]"
-          : "rounded-3xl border border-violet-200/15 bg-gradient-to-br from-violet-300/[0.11] via-[#131720] to-[#131720] p-6 sm:p-7"
-      }
-    >
-      <div
-        className={
-          isRoleIntroductionVisible
-            ? "mx-auto flex min-h-[calc(100dvh-3rem)] w-full max-w-lg flex-col rounded-3xl border border-violet-200/15 bg-gradient-to-br from-violet-300/[0.11] via-[#131720] to-[#131720] p-6 sm:p-8"
-            : ""
-        }
-      >
-        {privateView ? (
-          <>
-            {!isRoleIntroductionVisible && (
-              <button
-                type="button"
-                aria-pressed={roleVisible}
-                onClick={onToggleRole}
-                className="w-full rounded-xl border border-violet-200/20 bg-black/20 px-4 py-3 text-left text-sm font-medium text-violet-100 transition hover:bg-black/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-200"
-              >
-                {roleVisible ? "Tap to hide your role" : "Tap to reveal your role"}
-              </button>
-            )}
-            {isRoleIntroductionVisible && (
-              <div className="mb-5">
-                <p className="text-xs font-medium tracking-[0.18em] text-violet-200">
-                  YOUR ROLE
-                </p>
-              </div>
-            )}
-            {isRoleIntroductionVisible || roleVisible ? (
-              <div className={isRoleIntroductionVisible ? "" : "mt-5"}>
-                <div className="mt-3 flex items-center gap-4">
-                  <div className="flex size-24 shrink-0 items-center justify-center rounded-2xl border border-violet-200/15 bg-black/20 shadow-inner shadow-black/30">
-                    <RoleSprite
-                      roleName={privateView.role.name}
-                      size={80}
-                      className="size-20"
-                    />
-                  </div>
-                  <div>
-                    <h2
-                      id={
-                        isRoleIntroductionVisible
-                          ? "role-introduction-title"
-                          : undefined
-                      }
-                      className={
-                        isRoleIntroductionVisible
-                          ? "text-4xl font-semibold sm:text-5xl"
-                          : "text-3xl font-semibold"
-                      }
-                    >
-                      {privateView.role.name}
-                    </h2>
-                    <p className="mt-2 text-sm capitalize text-zinc-400">
-                      {privateView.role.team}
-                    </p>
-                  </div>
-                </div>
-                <p className="mt-5 border-t border-white/10 pt-5 text-sm leading-6 text-zinc-300">
-                  {privateView.role.ability}
-                </p>
-                {privateView.information.map((info, index) => (
-                  <p
-                    key={`${index}-${info}`}
-                    className="mt-3 rounded-xl bg-black/20 p-3 text-sm leading-6 text-violet-100/90"
-                  >
-                    {info}
-                  </p>
-                ))}
-                {privateView.prompt && (
-                  <p className="mt-5 text-sm font-medium leading-6 text-white">
-                    {privateView.prompt}
-                  </p>
-                )}
-                {!isRoleIntroductionVisible && roleActions.length > 0 && (
-                  <div className="mt-5 space-y-2">
-                    {roleActions.map((action) => (
-                      <button
-                        key={action.id}
-                        onClick={() => void onSendAction(action)}
-                        disabled={Boolean(actionId)}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-300 px-4 py-3 font-semibold text-zinc-950 transition hover:bg-violet-200 disabled:cursor-wait disabled:opacity-50"
-                      >
-                        {actionId === action.id && (
-                          <LoaderCircle className="animate-spin" size={16} />
-                        )}
-                        {action.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {!isRoleIntroductionVisible && roleActions.length === 0 && (
-                  <p className="mt-5 text-xs text-zinc-600">
-                    {gamePhase === "day"
-                      ? "Your nomination and voting options are shown in the Town panel."
-                      : "No action is waiting for you. The app will update this view as the game progresses."}
-                  </p>
-                )}
-                {isRoleIntroductionVisible && (
-                  <>
-                    <p className="mt-5 text-sm leading-6 text-zinc-400">
-                      Read your role and private information, then acknowledge
-                      when you’re ready to hide it.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={onAcknowledgeRole}
-                      className="mt-5 w-full rounded-xl bg-violet-300 px-4 py-3 font-semibold text-zinc-950 transition hover:bg-violet-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-200"
-                    >
-                      Acknowledge
-                    </button>
-                  </>
-                )}
-              </div>
-            ) : (
-              <p className="mt-5 text-sm leading-6 text-zinc-400">
-                Your role and private information are hidden.
-              </p>
-            )}
-          </>
+  useEffect(() => {
+    if (!revealed) return;
+    let timer: number;
+    const reset = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setRevealed(false), 60_000);
+    };
+    reset();
+    document.addEventListener("pointerdown", reset);
+    document.addEventListener("keydown", reset);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("pointerdown", reset);
+      document.removeEventListener("keydown", reset);
+    };
+  }, [revealed]);
+
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <aside className="role-introduction" ref={dialogRef} role="dialog" aria-modal="true"
+      aria-labelledby="role-introduction-title" tabIndex={-1}>
+      <div className="role-introduction__content">
+        <span className="ribbon">Your role</span>
+        {!revealed ? (
+          <section className="panel panel--now">
+            <h2 id="role-introduction-title" className="section-title">Only for your eyes</h2>
+            <p className="section-subtitle">Turn your screen away before revealing.</p>
+            <button className="btn btn--full" type="button" style={{ marginTop: 22 }}
+              onClick={() => setRevealed(true)}>Reveal private role</button>
+          </section>
         ) : (
-          <div>
-            <p className="text-xs font-medium tracking-[0.18em] text-violet-200">
-              PRIVATE VIEW
-            </p>
-            <h2 className="mt-3 text-2xl font-semibold">
-              Waiting for your information
-            </h2>
-            <p className="mt-3 text-sm leading-6 text-zinc-500">
-              Your role and any private information appear here. They are sent
-              only to your player session.
-            </p>
-          </div>
+          <section className="panel panel--now">
+            <div className="icon-frame icon-frame--large">
+              <RoleSprite roleName={privateView.role.name} size={88} />
+            </div>
+            <h2 id="role-introduction-title" className={"private-role-name" +
+              (longestRoleWord >= 12 ? " private-role-name--very-long" :
+                longestRoleWord >= 10 ? " private-role-name--long" : "")}>{privateView.role.name}</h2>
+            <p className={"team-tag team-tag--" + privateView.role.team.toLowerCase()}>{privateView.role.team}</p>
+            <div className="divider" />
+            <p className="ability-text">{privateView.role.ability}</p>
+            {privateView.information.length > 0 && (
+              <div className="panel panel--now" style={{ marginTop: 22 }}>
+                <h3 className="section-title" style={{ fontSize: 21 }}>Information received</h3>
+                <ul className="notice-list" style={{ marginTop: 12 }}>
+                  {privateView.information.map((info, index) =>
+                    <li key={index + "-" + info}>{info}</li>)}
+                </ul>
+              </div>
+            )}
+            {privateView.prompt && <p style={{ marginTop: 20 }}>{privateView.prompt}</p>}
+            <button className="btn btn--full" type="button" style={{ marginTop: 22 }}
+              onClick={onAcknowledgeRole}>I’ve seen my role</button>
+          </section>
         )}
       </div>
-    </aside>
+    </aside>, document.body,
   );
-
-  if (isRoleIntroductionVisible && typeof document !== "undefined") {
-    return createPortal(panel, document.body);
-  }
-  return panel;
 }

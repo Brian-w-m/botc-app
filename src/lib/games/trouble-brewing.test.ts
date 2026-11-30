@@ -40,6 +40,8 @@ type TestSecret = {
   day: number;
   phase: "night" | "day" | "finished";
   dayStage: "discussion" | "nominations" | null;
+  nominationStage: "accusation" | "defense" | "countdown" | "voting" | null;
+  nominationEndsAt: number | null;
   firstNight: boolean;
   queue: Array<{ playerId: string; kind: string }>;
   current: { playerId: string; kind: string } | null;
@@ -114,6 +116,8 @@ function makeGame(roleIds: string[], botIds: string[] = []) {
   secret.day = 1;
   secret.phase = "night";
   secret.dayStage = null;
+  secret.nominationStage = null;
+  secret.nominationEndsAt = null;
   secret.firstNight = false;
   secret.queue = [];
   secret.current = null;
@@ -149,6 +153,7 @@ function asGame(secret: TestSecret): AuthoritativeGameState {
 }
 function beginVote(secret: TestSecret, nomineeId: string) {
   secret.currentNominee = nomineeId;
+  secret.nominationStage = "voting";
   const nomineeSeat = secret.order.indexOf(nomineeId);
   secret.voteOrder = secret.order
     .slice(nomineeSeat)
@@ -163,6 +168,26 @@ function beginVote(secret: TestSecret, nomineeId: string) {
   secret.voteCursor = secret.voteOrder.findIndex(
     (id) => id === secret.currentVoterId,
   );
+}
+function advanceToVoting(secret: TestSecret) {
+  const host = secret.players.find((player) => player.isHost)!;
+  for (const stage of ["accusation", "defense", "countdown"] as const) {
+    secret.nominationEndsAt = 0;
+    const transition = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(host),
+      {
+        type: "ADVANCE_NOMINATION",
+        nomineeId: secret.currentNominee!,
+        stage,
+      },
+      () => 0.4,
+    );
+    Object.assign(
+      secret,
+      JSON.parse(JSON.stringify(transition.state.secretState)) as TestSecret,
+    );
+  }
 }
 function passVoteSweep(secret: TestSecret) {
   const host = secret.players.find((player) => player.isHost)!;
@@ -455,6 +480,9 @@ describe("Trouble Brewing character audit", () => {
     expect((result.state.secretState as unknown as TestSecret).winner).toBe(
       "Evil",
     );
+    expect(result.state.publicState).toMatchObject({
+      endReason: "The Saint was executed. Evil wins.",
+    });
   });
 
   it("resets the public log at dawn and keeps the new night result plus the day events", () => {
@@ -1057,9 +1085,15 @@ describe("Trouble Brewing character audit", () => {
       result.state.secretState,
     ) as unknown as { currentNomination: { nomineeName: string } };
     expect(publicView.currentNomination.nomineeName).toBe("Player 0");
+    Object.assign(
+      secret,
+      JSON.parse(JSON.stringify(result.state.secretState)) as TestSecret,
+    );
+    expect(secret.nominationStage).toBe("accusation");
+    advanceToVoting(secret);
     expect(
       troubleBrewing
-        .projectPrivateState(result.state.secretState, secret.players[0].id)
+        .projectPrivateState(secret as unknown as JsonValue, secret.players[0].id)
         ?.actions.some((action) => action.command.type === "VOTE"),
     ).toBe(true);
   });
@@ -1085,6 +1119,7 @@ describe("Trouble Brewing character audit", () => {
       secret,
       JSON.parse(JSON.stringify(nomination.state.secretState)) as TestSecret,
     );
+    advanceToVoting(secret);
     expect(secret.currentVoterId).toBe("p3");
     const nomineeView = troubleBrewing.projectPrivateState(
       secret as unknown as JsonValue,
@@ -1219,6 +1254,7 @@ describe("Trouble Brewing character audit", () => {
         secret,
         JSON.parse(JSON.stringify(nomination.state.secretState)) as TestSecret,
       );
+      advanceToVoting(secret);
       raiseSelectedHandsAndPass(secret, yesVoters);
     };
 
@@ -1290,6 +1326,7 @@ describe("Trouble Brewing character audit", () => {
         secret,
         JSON.parse(JSON.stringify(nomination.state.secretState)) as TestSecret,
       );
+      advanceToVoting(secret);
       raiseSelectedHandsAndPass(secret, ["p0", "p1", "p2"]);
     }
     expect(secret.executionBlock).toBeNull();
@@ -1305,6 +1342,32 @@ describe("Trouble Brewing character audit", () => {
     expect(finalState.notices).toContain(
       "No execution occurs because the leading vote was tied.",
     );
+  });
+
+  it("distinguishes raised hands from locked votes and the count needed to take the lead", () => {
+    const secret = makeGame(["imp", "washerwoman", "empath", "baron", "saint"]);
+    secret.phase = "day";
+    secret.dayStage = "nominations";
+    secret.nominationStage = "voting";
+    secret.currentNominee = "p0";
+    secret.currentVoterId = "p2";
+    secret.voteOrder = ["p0", "p1", "p2", "p3", "p4"];
+    secret.voteCursor = 2;
+    secret.votes = { p0: true, p2: true };
+    secret.executionBlockVotes = 3;
+
+    const view = troubleBrewing.projectPublicState(asGame(secret).secretState);
+    expect(view).toMatchObject({
+      votesRequiredForBlock: 3,
+      votesRequiredToLead: 4,
+      currentNomination: {
+        votesFor: 2,
+        voteOrderPlayerIds: ["p0", "p1", "p2", "p3", "p4"],
+        votesLocked: 1,
+        eligibleSeats: 5,
+        seatsPassed: 2,
+      },
+    });
   });
 
   it("updates the public vote threshold as players die", () => {
@@ -1403,7 +1466,12 @@ describe("Trouble Brewing character audit", () => {
       { type: "NOMINATE", nomineeId: secret.players[2].id },
       () => 0.4,
     );
-    const game = nomination.state;
+    Object.assign(
+      secret,
+      JSON.parse(JSON.stringify(nomination.state.secretState)) as TestSecret,
+    );
+    advanceToVoting(secret);
+    const game = asGame(secret);
     expect((game.secretState as unknown as TestSecret).currentVoterId).toBe(
       "p2",
     );

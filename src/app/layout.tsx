@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Nightfall — Digital Storyteller",
+  title: "Nightfall — Trouble Brewing",
   description:
-    "A private, phone-first companion for tabletop social deduction games.",
+    "Play Trouble Brewing together with private roles, automated nights, and votes.",
 };
 
 export default function RootLayout({
