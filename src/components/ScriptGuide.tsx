@@ -31,6 +31,7 @@ type ScriptGuideProps = {
 
 export default function ScriptGuide({ roles, counts, gameHref, roomCode }: ScriptGuideProps) {
   const [expandedRoles, setExpandedRoles] = useState<Set<string>>(() => new Set());
+  const [collapsedTeams, setCollapsedTeams] = useState<Set<string>>(() => new Set());
   const allExpanded = expandedRoles.size === roles.length;
 
   function toggleRole(roleId: string) {
@@ -38,6 +39,15 @@ export default function ScriptGuide({ roles, counts, gameHref, roomCode }: Scrip
       const next = new Set(current);
       if (next.has(roleId)) next.delete(roleId);
       else next.add(roleId);
+      return next;
+    });
+  }
+
+  function toggleTeam(teamName: string) {
+    setCollapsedTeams((current) => {
+      const next = new Set(current);
+      if (next.has(teamName)) next.delete(teamName);
+      else next.add(teamName);
       return next;
     });
   }
@@ -50,18 +60,26 @@ export default function ScriptGuide({ roles, counts, gameHref, roomCode }: Scrip
         <p className="section-subtitle">All {roles.length} characters are shown here. Tap one to read its ability; this list does not reveal who is in play.</p>
         <button type="button" className="btn btn--secondary btn--small" style={{ marginTop: 16 }}
           onClick={() => setExpandedRoles(allExpanded ? new Set() : new Set(roles.map((role) => role.id)))}>
-          {allExpanded ? "Collapse all" : "Expand all"}
+          {allExpanded ? "Collapse all abilities" : "Expand all abilities"}
         </button>
         <div className={styles.teamStack}>
             {teams.map((team) => {
               const teamRoles = roles.filter((role) => role.team === team.name);
+              const isCollapsed = collapsedTeams.has(team.name);
+              const roleListId = "team-roles-" + team.style;
               return (
                 <section key={team.name}
                   aria-labelledby={"team-heading-" + team.style}>
-                  <h3 id={"team-heading-" + team.style} className={"team-ribbon team-ribbon--" + team.style}>
-                    {team.label} · {teamRoles.length}
+                  <h3 id={"team-heading-" + team.style} className={"team-ribbon team-ribbon--" + team.style + " " + styles.teamHeading}>
+                    <span>{team.label} · {teamRoles.length}</span>
+                    <button type="button" className={styles.teamToggle}
+                      aria-controls={roleListId} aria-expanded={!isCollapsed}
+                      aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${team.label} roles`}
+                      onClick={() => toggleTeam(team.name)}>
+                      <span className={styles.teamToggleIcon} aria-hidden="true">⌄</span>
+                    </button>
                   </h3>
-                  <ul className={styles.roleList}>
+                  <ul id={roleListId} className={styles.roleList} hidden={isCollapsed}>
                     {teamRoles.map((role) => (
                         <li key={role.id}>
                           <details className={styles.roleCard} open={expandedRoles.has(role.id)}>

@@ -23,9 +23,6 @@ export default async function TroubleBrewingScriptPage({
           </div>
           <p className="eyebrow" style={{ marginTop: 20 }}>The script</p>
           <h1 className="page-title page-title--display">Trouble Brewing</h1>
-          <p className="page-subtitle">
-            Browse all 22 character summaries and base setup counts. This public guide does not show which characters are in your game.
-          </p>
         </div>
       </header>
       <div className="app-container">

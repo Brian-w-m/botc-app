@@ -64,6 +64,73 @@ function PublicNoticeItem({ notice }: { notice: string }) {
   );
 }
 
+function AroundTable({ view, currentPlayerId }: {
+  view: PublicGameView | undefined;
+  currentPlayerId: string | undefined;
+}) {
+  const players = view?.players ?? [];
+  const mapScrollRef = useRef<HTMLDivElement>(null);
+  const aliveCount = players.filter((player) => player.alive).length;
+
+  useEffect(() => {
+    const scrollArea = mapScrollRef.current;
+    if (scrollArea) scrollArea.scrollLeft = (scrollArea.scrollWidth - scrollArea.clientWidth) / 2;
+  }, [players.length]);
+
+  return (
+    <section className="panel table-panel">
+      <h2 className="section-title">Around the table</h2>
+      <p className="section-subtitle">Seats run clockwise from the top.{players.length > 8 ? " Swipe to see the full circle on a small screen." : ""}</p>
+      <div className="table-map-scroll" ref={mapScrollRef} tabIndex={players.length > 8 ? 0 : undefined} aria-label={players.length > 8 ? "Seating circle; scroll horizontally to see every player" : undefined}>
+        <div className={"table-map" + (players.length > 12 ? " table-map--large" : players.length > 8 ? " table-map--medium" : " table-map--compact")}>
+          <div className="table-map__ring" />
+          <div className="table-map__center">
+            <span className="table-map__center-label">Players</span>
+            <span className="table-map__center-count"><strong>{aliveCount}</strong> alive</span>
+            <span className="table-map__center-count table-map__center-count--dead"><strong>{players.length - aliveCount}</strong> dead</span>
+          </div>
+          <ol className="table-map__seats" aria-label="Players in clockwise seating order">
+            {players.map((player, index) => {
+              const angle = (index / players.length) * Math.PI * 2;
+              const radius = players.length > 8 ? 39 : 36;
+              const lifeStatus = player.alive ? "Alive" : player.hasGhostVote ? "Dead, ghost vote available" : "Dead, ghost vote used";
+              const seatDescription = [
+                lifeStatus,
+                currentPlayerId === player.id ? "You" : "",
+                view?.highlightedPlayerId === player.id ? view.nominationStage === "countdown" ? "Starts" : "Now" : "",
+                view?.currentNomination?.nomineeId === player.id ? "Nominee" : "",
+              ].filter(Boolean).join(". ");
+
+              return (
+                <li
+                  key={player.id}
+                  className={[
+                    "table-map__seat",
+                    player.alive ? "" : "table-map__seat--dead",
+                    !player.alive && !player.hasGhostVote ? "table-map__seat--spent" : "",
+                    view?.highlightedPlayerId === player.id ? "table-map__seat--current" : "",
+                    view?.currentNomination?.nomineeId === player.id ? "table-map__seat--nominee" : "",
+                  ].filter(Boolean).join(" ")}
+                  style={{
+                    left: `${50 + radius * Math.sin(angle)}%`,
+                    top: `${50 - radius * Math.cos(angle)}%`,
+                  }}
+                  aria-label={`Seat ${index + 1}: ${player.displayName}. ${seatDescription}`}
+                >
+                  <span className="table-map__number">{index + 1}{currentPlayerId === player.id ? " · You" : ""}</span>
+                  <span className="table-map__name">{player.displayName}</span>
+                  <span className="table-map__life">{player.alive ? "Alive" : "Dead"}</span>
+                  {!player.alive && <span className="table-map__vote">Ghost {player.hasGhostVote ? "ready" : "used"}</span>}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function PlayPage({
   params,
 }: {
@@ -1042,27 +1109,7 @@ export default function PlayPage({
                       <p role="status" className="panel">Vote tied. No one on the block.</p>
                     )}
 
-                    <section className="panel">
-                      <h2 className="section-title">Around the table</h2>
-                      <p className="section-subtitle">Players are shown in seating order.</p>
-                      <ol className="list" style={{ marginTop: 12 }}>
-                        {publicView?.players.map((player, index) => (
-                          <li className="list-row" key={player.id}>
-                            <span className="muted" style={{ width: 24 }}>{index + 1}</span>
-                            <div className="list-row__main">
-                              <span className="list-row__name">{player.displayName}</span>
-                              <span className="muted small">{player.alive ? "Alive" : player.hasGhostVote ? "Dead · ghost vote available" : "Dead · ghost vote used"}</span>
-                            </div>
-                            {publicView.highlightedPlayerId === player.id && (
-                              <span className="status status--accent">{publicView.nominationStage === "countdown" ? "Starts" : "Now"}</span>
-                            )}
-                            {publicView.currentNomination?.nomineeId === player.id && (
-                              <span className="status">Nominee</span>
-                            )}
-                          </li>
-                        ))}
-                      </ol>
-                    </section>
+                    <AroundTable view={publicView} currentPlayerId={gameRead?.currentPlayerId} />
                   </div>
                 ) : (
                   <div role="tabpanel" id="role-panel" aria-labelledby="role-tab">

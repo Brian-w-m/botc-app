@@ -1,6 +1,22 @@
 .guideSection { margin-bottom: 24px; }
 .teamStack { margin-top: 20px; }
 .teamStack > * + * { margin-top: 22px; }
+.teamHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.teamToggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.teamToggle:hover { background: rgb(29 20 8 / 12%); }
+.teamToggleIcon { display: inline-block; font-size: 18px; transform: rotate(180deg); }
+.teamToggle[aria-expanded="false"] .teamToggleIcon { transform: none; }
 .anchorTarget { scroll-margin-top: 24px; }
 .roleList {
   display: grid;
@@ -10,6 +26,7 @@
   padding: 0;
   list-style: none;
 }
+.roleList[hidden] { display: none; }
 .roleCard { border: 3px solid var(--frame); background: var(--panel); }
 .roleCard[open] { border-color: var(--accent); }
 .roleSummary {
