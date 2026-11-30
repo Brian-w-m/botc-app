@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logSupabaseError } from "@/lib/rooms/session";
+import { consumeRateLimit } from "@/lib/rooms/rate-limit";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ code: string }> },
 ) {
   const { code: rawCode } = await params;
@@ -15,6 +16,17 @@ export async function GET(
   const supabase = createAdminClient();
   if (!supabase) {
     return NextResponse.json({ error: "Table details are unavailable right now." }, { status: 503 });
+  }
+
+  const rateLimit = await consumeRateLimit(request, supabase, "room-preview", 30, 10 * 60);
+  if (rateLimit.unavailable) {
+    return NextResponse.json({ error: "Table details are unavailable right now." }, { status: 503 });
+  }
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: "Too many table lookups. Try again later." },
+      { status: 429, headers: { "Retry-After": String(rateLimit.retryAfterSeconds) } },
+    );
   }
 
   const { data: room, error: roomError } = await supabase

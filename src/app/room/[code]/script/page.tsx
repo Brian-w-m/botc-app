@@ -20,7 +20,6 @@ export default async function TroubleBrewingScriptPage({
         <div className="header-inner">
           <div className="header-top">
             <Link href={gameHref} className="text-link">← Game</Link>
-            <span className="status">Public reference</span>
           </div>
           <p className="eyebrow" style={{ marginTop: 20 }}>The script</p>
           <h1 className="page-title page-title--pixel">Trouble Brewing</h1>

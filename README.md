@@ -1,26 +1,8 @@
 # Nightfall
 
 A phone-first app for in-person Trouble Brewing games. The app runs the
-Storyteller flow; the room host is also a player.
-
-## Interface
-
-The Midnight Lantern interface uses a dark village palette, square pixel
-frames, regular-weight DotGothic16 body text, and Press Start 2P for short
-headings, private role names, and vote counts. `src/components/RoleSprite.tsx`
-displays the 22 role WebP images in `public/sprites`; `src/app/icon.svg` is the
-pixel lantern favicon. Entry, lobby, game, and script screens are
-designed for a 390 × 844 phone viewport and adapt to wider screens. The
-character reference uses a player-count selector rather than a wide table.
-
-The game screen separates public Town activity from the private role. Role
-details start concealed, can be hidden again, and are concealed when the
-browser is backgrounded or the game phase changes. Night choices are shown
-inside the private role view. Votes, nomination timers, and player status stay
-in the public Town view. Players choose their saved seat before opening a
-game on a shared device. This visual concealment complements the existing
-server-side per-player projection; it is not a substitute for keeping another
-player away from the device.
+Storyteller flow; the room host is also a player. Each player sees public Town
+activity and their own concealed role on their phone.
 
 ## Requirements
 
@@ -58,7 +40,8 @@ npm run build
    Player session tokens are random; the database stores only their SHA-256 hashes. The active
    tab keeps its token in session storage, and the browser keeps a local recovery copy indexed
    by room and display name. Select the named saved seat after opening the room, or enter the same room code and
-   display name to resume it. Sessions expire after seven days and can be revoked by
+   display name to resume it. The home screen lists saved seats from past and current rooms;
+   it does not represent multiple games running at once. Sessions expire after seven days and can be revoked by
    leaving a lobby. Game commands use
    database transactions, idempotency keys, and version checks.
 
@@ -66,8 +49,9 @@ The lobby uses public Supabase Realtime revision notifications and keeps a 2.5-s
 fallback. Notifications contain no player or game data. Open a room in one tab, then join it
 from other tabs or devices using its six-character code.
 
-Create and join requests use database-backed rate limits (3 room creations/hour and 30 join
-attempts/10 minutes per client address). In a lobby, the host can add random bots as seats.
+Create, join, and public room preview requests use database-backed rate limits (3 room
+creations/hour, 30 join attempts/10 minutes, and 30 previews/10 minutes per client address).
+In a lobby, the host can add random bots as seats.
 Bots make a random legal choice for prompted night actions and votes on player nominations.
 Each bot independently has one 50% chance per day to nominate a random legal target. Their
 commands are resolved server-side like player commands.

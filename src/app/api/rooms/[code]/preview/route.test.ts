@@ -1,12 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { consumeRateLimit } from "@/lib/rooms/rate-limit";
 import { GET } from "./route";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/rooms/session", () => ({ logSupabaseError: vi.fn() }));
+vi.mock("@/lib/rooms/rate-limit", () => ({ consumeRateLimit: vi.fn() }));
 
 describe("public room preview", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(consumeRateLimit).mockResolvedValue({
+      allowed: true,
+      unavailable: false,
+      retryAfterSeconds: 0,
+    });
+  });
 
   it("returns only public table details", async () => {
     const roomQuery = {
@@ -39,5 +48,26 @@ describe("public room preview", () => {
       status: "in_progress",
     });
     expect(roomQuery.select).toHaveBeenCalledWith("id, status, host_display_name");
+    expect(consumeRateLimit).toHaveBeenCalledWith(
+      expect.any(Request), expect.anything(), "room-preview", 30, 600,
+    );
+  });
+
+  it("does not reveal room details after the lookup limit", async () => {
+    vi.mocked(consumeRateLimit).mockResolvedValue({
+      allowed: false,
+      unavailable: false,
+      retryAfterSeconds: 42,
+    });
+    const from = vi.fn();
+    vi.mocked(createAdminClient).mockReturnValue({ from } as unknown as NonNullable<ReturnType<typeof createAdminClient>>);
+
+    const response = await GET(new Request("http://localhost/api/rooms/7KQ2MP/preview"), {
+      params: Promise.resolve({ code: "7KQ2MP" }),
+    });
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("42");
+    expect(from).not.toHaveBeenCalled();
   });
 });

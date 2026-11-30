@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import RoleSprite from "@/components/RoleSprite";
 import ScriptSetup from "@/components/ScriptSetup";
 import type { TroubleBrewingRole } from "@/lib/games/trouble-brewing";
@@ -29,12 +30,28 @@ type ScriptGuideProps = {
 };
 
 export default function ScriptGuide({ roles, counts, gameHref, roomCode }: ScriptGuideProps) {
+  const [expandedRoles, setExpandedRoles] = useState<Set<string>>(() => new Set());
+  const allExpanded = expandedRoles.size === roles.length;
+
+  function toggleRole(roleId: string) {
+    setExpandedRoles((current) => {
+      const next = new Set(current);
+      if (next.has(roleId)) next.delete(roleId);
+      else next.add(roleId);
+      return next;
+    });
+  }
+
   return (
     <>
       <section aria-labelledby="characters-heading" className={styles.guideSection}>
         <span className="ribbon">Characters</span>
         <h2 className="section-title" id="characters-heading">Meet the village</h2>
         <p className="section-subtitle">All {roles.length} characters are shown here. Tap one to read its ability; this list does not reveal who is in play.</p>
+        <button type="button" className="btn btn--secondary btn--small" style={{ marginTop: 16 }}
+          onClick={() => setExpandedRoles(allExpanded ? new Set() : new Set(roles.map((role) => role.id)))}>
+          {allExpanded ? "Collapse all" : "Expand all"}
+        </button>
         <div className={styles.teamStack}>
             {teams.map((team) => {
               const teamRoles = roles.filter((role) => role.team === team.name);
@@ -47,8 +64,11 @@ export default function ScriptGuide({ roles, counts, gameHref, roomCode }: Scrip
                   <ul className={styles.roleList}>
                     {teamRoles.map((role) => (
                         <li key={role.id}>
-                          <details className={styles.roleCard}>
-                            <summary className={styles.roleSummary}>
+                          <details className={styles.roleCard} open={expandedRoles.has(role.id)}>
+                            <summary className={styles.roleSummary} onClick={(event) => {
+                              event.preventDefault();
+                              toggleRole(role.id);
+                            }}>
                               <span className="icon-frame"><RoleSprite roleName={role.name} size={44} /></span>
                               <span className={styles.roleName}>{role.name}</span>
                               <span className={styles.expandLabel} aria-hidden="true">⌄</span>

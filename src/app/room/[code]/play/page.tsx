@@ -83,6 +83,7 @@ export default function PlayPage({
   const lastNightVibration = useRef<string | null>(null);
   const lastVoteVibration = useRef<string | null>(null);
   const [error, setError] = useState("");
+  const [nominationError, setNominationError] = useState("");
   const [realtimeLive, setRealtimeLive] = useState(false);
   const pollInFlight = useRef(false);
   const [activeView, setActiveView] = useState<"town" | "role">("town");
@@ -544,6 +545,7 @@ export default function PlayPage({
     if (!game) return;
     setActionId(action.id);
     setError("");
+    setNominationError("");
     const commandId = createCommandId();
     let expectedVersion = game.version;
     try {
@@ -637,11 +639,11 @@ export default function PlayPage({
         "The game is changing quickly. It has been refreshed; please try your action again.",
       );
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "That action could not be submitted.",
-      );
+      const message = cause instanceof Error
+        ? cause.message
+        : "That action could not be submitted.";
+      if (action.command.type === "NOMINATE") setNominationError(message);
+      else setError(message);
       await refresh();
     } finally {
       setActionId("");
@@ -948,6 +950,25 @@ export default function PlayPage({
                                   ))}
                                 </div>
                                 <p className="muted small vote-panel__locked">{votesLocked} yes {votesLocked === 1 ? "vote" : "votes"} locked</p>
+                                <div className="vote-ballots">
+                                  <h3 className="vote-ballots__title">Hands around the table</h3>
+                                  <ol className="vote-ballots__list">
+                                    {publicView.currentNomination.voteOrderPlayerIds?.map((playerId, index) => {
+                                      const player = publicView.players.find((seat) => seat.id === playerId);
+                                      const handRaised = publicView.currentNomination?.ballots.some((ballot) => ballot.playerId === playerId);
+                                      const locked = index < votesPassed;
+                                      const status = locked
+                                        ? handRaised ? "Yes locked" : "No locked"
+                                        : handRaised ? "Hand raised" : index === votesPassed ? "Hand down" : "Waiting";
+                                      return (
+                                        <li key={playerId} className="vote-ballots__row">
+                                          <span>{player?.displayName ?? "Player"}{playerId === gameRead?.currentPlayerId ? " (you)" : ""}</span>
+                                          <span className={handRaised ? "vote-ballots__yes" : "muted"}>{status}</span>
+                                        </li>
+                                      );
+                                    })}
+                                  </ol>
+                                </div>
                               </>
                             )}
                           </div>
@@ -993,6 +1014,7 @@ export default function PlayPage({
                             <ActionChoices actions={nominationActions} players={publicView?.players ?? []}
                               onAction={(action) => void sendAction(action)} busy={Boolean(actionId)}
                               label="Nominate a player" />
+                            {nominationError && <p role="alert" className="alert" style={{ marginTop: 12 }}>{nominationError}</p>}
                           </div>
                         )}
                         {hostDayActions.length > 0 && (

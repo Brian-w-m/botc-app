@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import {
+  forgetSavedPlayerSession,
   getNamedPlayerSession,
   rememberPlayerSession,
   selectPlayerSession,
@@ -116,9 +117,8 @@ export default function JoinRoomForm({
           else window.location.assign(`/room/${normalizedCode}${result.gameInProgress ? "/play" : ""}`);
           return;
         }
-        setSavedSeatState("invalid");
-        setNameError("This saved seat has expired. Ask your group to free the old name, or choose another name before play starts.");
-        return;
+        forgetSavedPlayerSession(normalizedCode, name);
+        setSavedSeatState("none");
       }
 
       const response = await fetch(`/api/rooms/${normalizedCode}/players`, {
