@@ -805,7 +805,14 @@ export default function PlayPage({
             <Link href={"/room/" + code} className="text-link">← Room</Link>
             <Link href={`/room/${code}/script?ruleset=${game?.rulesetId ?? "trouble-brewing"}`} className="text-link">Script ↗</Link>
           </div>
-          <p className="eyebrow" style={{ marginTop: 20 }}>{game?.rulesetId.replaceAll("-", " ") ?? "Trouble Brewing"} · Room {code}</p>
+          <div className="row row--wrap" style={{ marginTop: 20, justifyContent: "flex-start" }}>
+            <p className="eyebrow" style={{ margin: 0 }}>{game?.rulesetId.replaceAll("-", " ") ?? "Trouble Brewing"} · Room {code}</p>
+            {game && (
+              <span className={"status " + (publicView?.aiEnabled ? "status--accent" : "")} role="status">
+                AI {publicView?.aiEnabled ? "enabled" : "disabled"}
+              </span>
+            )}
+          </div>
           <h1 className="page-title page-title--display">
             {game?.phase === "finished" ? "Game over" : game?.phase === "night" ? "Night " + game.dayNumber : game?.phase === "day" ? "Day " + game.dayNumber : "Your game"}
           </h1>
