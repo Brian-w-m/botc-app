@@ -1,19 +1,28 @@
 import "server-only";
 import { z } from "zod";
 import type { GameInitializationOptions } from "@/domain/game/types";
-import { chooseBalancedLineup } from "@/lib/games/lineup-selection";
+import {
+  chooseBalancedLineup,
+  chooseOppositeFavoredLineup,
+  generateSingleRoleSwapCandidates,
+} from "@/lib/games/lineup-selection";
 import {
   generateMadnessBrewingLineupCandidates,
+  isValidMadnessBrewingLineup,
   madnessBrewingRoles,
 } from "@/lib/games/madness-brewing";
 
 export type MadnessLineupSelection = {
   roleLineup: string[];
   source: "gemini" | "seeded-random-fallback";
+  balanceReviewSucceeded: boolean;
 };
 
 const scoreSchema = z.object({
   scores: z.array(z.object({ candidateIndex: z.number().int().nonnegative(), score: z.number().int().min(0).max(100) })),
+});
+const favorSchema = z.object({
+  scores: z.array(z.object({ candidateIndex: z.number().int().nonnegative(), goodAdvantage: z.number().int().min(0).max(100) })),
 });
 const timeoutMs = 20_000;
 
@@ -21,7 +30,7 @@ function pick<T>(items: T[], random: () => number) {
   return items[Math.floor(random() * items.length)];
 }
 
-async function requestJson<T>(kind: "lineup" | "setup", prompt: string, schema: unknown, parse: (value: unknown) => T) {
+async function requestJson<T>(kind: "lineup" | "lineup-review" | "setup", prompt: string, schema: unknown, parse: (value: unknown) => T, requestTimeoutMs = timeoutMs) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
@@ -36,7 +45,7 @@ async function requestJson<T>(kind: "lineup" | "setup", prompt: string, schema: 
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema, thinkingConfig: { thinkingLevel: "low" } },
       }),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(requestTimeoutMs),
       cache: "no-store",
     },
   );
@@ -67,6 +76,8 @@ export async function selectMadnessBrewingLineup({ playerCount, random, recentLi
     "Madness Brewing is a custom script. Score only the supplied candidates and return one score for every candidateIndex.",
     JSON.stringify({ roleCatalog: madnessBrewingRoles.map(({ id, name, team, ability }) => ({ id, name, team, ability })), recentLineups, candidates: availableCandidates.map((roleIds, candidateIndex) => ({ candidateIndex, roleIds })) }),
   ].join("\n\n");
+  let roleLineup: string[];
+  let source: MadnessLineupSelection["source"];
   try {
     const parsed = await requestJson("lineup", prompt, {
       type: "OBJECT", properties: { scores: { type: "ARRAY", items: { type: "OBJECT", properties: { candidateIndex: { type: "INTEGER" }, score: { type: "INTEGER" } }, required: ["candidateIndex", "score"] } } }, required: ["scores"],
@@ -78,24 +89,72 @@ export async function selectMadnessBrewingLineup({ playerCount, random, recentLi
     }
     if (seen.size !== availableCandidates.length) throw new Error("Gemini did not score every candidate.");
     const scored = parsed.scores.map((item) => ({ ...item, lineup: availableCandidates[item.candidateIndex] }));
-    return {
-      roleLineup: chooseBalancedLineup({ scoredLineups: scored, roles: madnessBrewingRoles, recentLineups, random }),
-      source: "gemini",
-    };
+    roleLineup = chooseBalancedLineup({ scoredLineups: scored, roles: madnessBrewingRoles, recentLineups, random });
+    source = "gemini";
   } catch (error) {
     console.warn("Gemini Madness Brewing lineup selection unavailable; using a seeded-random legal lineup.", {
       reason: error instanceof Error ? error.message : String(error),
     });
-    return {
-      roleLineup: chooseBalancedLineup({
-        scoredLineups: availableCandidates.map((lineup) => ({ score: 0, lineup })),
-        roles: madnessBrewingRoles,
-        recentLineups,
-        random,
-      }),
-      source: "seeded-random-fallback",
-    };
+    roleLineup = chooseBalancedLineup({
+      scoredLineups: availableCandidates.map((lineup) => ({ score: 0, lineup })),
+      roles: madnessBrewingRoles,
+      recentLineups,
+      random,
+    });
+    source = "seeded-random-fallback";
   }
+
+  const reviewCandidates = generateSingleRoleSwapCandidates({
+    lineup: roleLineup,
+    roles: madnessBrewingRoles,
+    isLegal: (candidate) => isValidMadnessBrewingLineup(playerCount, candidate),
+  });
+  let balanceReviewSucceeded = false;
+  try {
+    const reviewPrompt = [
+      `Perform a final balance review of this ${playerCount}-player Madness Brewing lineup. Candidate 0 is the already selected lineup; every other candidate differs by one same-team role swap and preserves the Demon and setup counts.`,
+      "Estimate the setup advantage for the GOOD team for each candidate using goodAdvantage from 0 to 100: 0 means evil is strongly favored, 50 means neither team has a clear setup advantage, and 100 means good is strongly favored. Assess continuous and starting information, reliability, role interactions, evil counterplay, distinctive Demon abilities, and Outsider risks. Judge the lineup rather than player skill.",
+      "Return one goodAdvantage estimate for every candidateIndex. Candidate 0 is the current lineup. Other candidates differ by exactly one same-team role swap. Do not favor a team just to force a change; a 50 is neutral.",
+      JSON.stringify({
+        roleCatalog: madnessBrewingRoles.map(({ id, name, team, ability }) => ({ id, name, team, ability })),
+        recentLineups,
+        candidates: reviewCandidates.map((roleIds, candidateIndex) => ({ candidateIndex, roleIds })),
+      }),
+    ].join("\n\n");
+    const parsed = await requestJson("lineup-review", reviewPrompt, {
+      type: "OBJECT", properties: { scores: { type: "ARRAY", items: { type: "OBJECT", properties: { candidateIndex: { type: "INTEGER" }, goodAdvantage: { type: "INTEGER" } }, required: ["candidateIndex", "goodAdvantage"] } } }, required: ["scores"],
+    }, (value) => favorSchema.parse(value), 10_000);
+    const seen = new Set<number>();
+    for (const score of parsed.scores) {
+      if (score.candidateIndex >= reviewCandidates.length || seen.has(score.candidateIndex)) throw new Error("Gemini returned invalid final lineup scores.");
+      seen.add(score.candidateIndex);
+    }
+    if (seen.size !== reviewCandidates.length) throw new Error("Gemini did not score every final lineup candidate.");
+    const selectedLineup = roleLineup;
+    const decision = chooseOppositeFavoredLineup({
+      assessedLineups: parsed.scores.map((item) => ({ goodAdvantage: item.goodAdvantage, lineup: reviewCandidates[item.candidateIndex] })),
+      originalLineup: selectedLineup,
+      roles: madnessBrewingRoles,
+      recentLineups,
+      random,
+    });
+    roleLineup = decision.lineup;
+    console.info("Gemini final Madness Brewing lineup balance decision", {
+      selectedLineup,
+      finalLineup: roleLineup,
+      favoredTeam: decision.favoredTeam,
+      adjustedToward: "targetTeam" in decision ? decision.targetTeam : undefined,
+      goodAdvantageBefore: decision.originalGoodAdvantage,
+      goodAdvantageAfter: decision.finalGoodAdvantage,
+      changed: [...selectedLineup].sort().join(",") !== [...roleLineup].sort().join(","),
+    });
+    balanceReviewSucceeded = true;
+  } catch (error) {
+    console.warn("Gemini final Madness Brewing lineup review unavailable; keeping the selected legal lineup.", {
+      reason: error instanceof Error ? error.message : String(error),
+    });
+  }
+  return { roleLineup, source, balanceReviewSucceeded };
 }
 
 type SetupPlayer = { id: string; realRole: string; role: string; team: string };

@@ -24,7 +24,8 @@ describe("Madness Brewing", () => {
   });
 
   it("accounts for Baron, Fang Gu, and Vigormortis setup modifiers", () => {
-    expect(isValidMadnessBrewingLineup(8, ["baron", "fang-gu", "saint", "drunk", "lunatic", "recluse", "noble", "empath"])).toBe(true);
+    expect(isValidMadnessBrewingLineup(8, ["baron", "fang-gu", "saint", "drunk", "lunatic", "recluse", "noble", "empath"])).toBe(false);
+    expect(isValidMadnessBrewingLineup(8, ["fang-gu", "noble", "empath", "oracle", "monk", "drunk", "saint", "poisoner"])).toBe(true);
     expect(isValidMadnessBrewingLineup(8, ["vigormortis", "noble", "librarian", "empath", "fortune-teller", "oracle", "monk", "poisoner"])).toBe(true);
     expect(isValidMadnessBrewingLineup(8, ["vigormortis", "noble", "librarian", "empath", "fortune-teller", "oracle", "monk", "baron"])).toBe(false);
   });

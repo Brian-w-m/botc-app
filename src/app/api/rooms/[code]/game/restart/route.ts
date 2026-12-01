@@ -122,6 +122,7 @@ export async function POST(
   const seed = createGameRandomSeed();
   let setupOptions: GameInitializationOptions = {};
   let lineupSource: "gemini" | "seeded-random-fallback" = "seeded-random-fallback";
+  let balanceReviewSucceeded = false;
   let setupAiSucceeded = false;
   const gameParticipants = players.map((player) => ({
     id: player.id,
@@ -137,6 +138,7 @@ export async function POST(
       : [];
     const selection = await selectTroubleBrewingLineup({ playerCount: players.length, random: createSeededRandom(`${seed}:opening-lineup`), recentLineups });
     lineupSource = selection.source;
+    balanceReviewSucceeded = selection.balanceReviewSucceeded;
     setupOptions = { roleLineup: selection.roleLineup };
   } else {
     const { data: history, error: historyError } = await supabase
@@ -155,6 +157,7 @@ export async function POST(
     ]);
     const selection = await selectMadnessBrewingLineup({ playerCount: players.length, random: createSeededRandom(`${seed}:opening-lineup`), recentLineups });
     lineupSource = selection.source;
+    balanceReviewSucceeded = selection.balanceReviewSucceeded;
     setupOptions = { roleLineup: selection.roleLineup };
   }
   {
@@ -172,7 +175,7 @@ export async function POST(
       setupOptions = { ...setupOptions, ...choices.options };
       setupAiSucceeded = choices.succeeded;
     }
-    setupOptions.aiEnabled = lineupSource === "gemini" && setupAiSucceeded;
+    setupOptions.aiEnabled = lineupSource === "gemini" && balanceReviewSucceeded && setupAiSucceeded;
   }
   const { data: latestPlayers, error: latestPlayersError } = await supabase
     .from("players")

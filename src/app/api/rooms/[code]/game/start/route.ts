@@ -166,7 +166,7 @@ export async function POST(
     initialState = ruleset.createInitialState(
       gameParticipants,
       createSeededRandom(seed),
-      { ...initializationOptions, aiEnabled: lineupSelection.source === "gemini" && setupAiSucceeded },
+      { ...initializationOptions, aiEnabled: lineupSelection.source === "gemini" && lineupSelection.balanceReviewSucceeded && setupAiSucceeded },
     );
     initialState = scheduleBotAction(ruleset, initialState, Date.now() + 5000);
   } catch (cause) {

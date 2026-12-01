@@ -103,6 +103,7 @@ export function isValidMadnessBrewingLineup(
     return false;
   }
   if (lineup.some((id) => !roleMap[id])) return false;
+  if (lineup.includes("baron") && lineup.includes("fang-gu")) return false;
 
   const [townsfolkCount, outsiderCount, minionCount, demonCount] = setup;
   const outsiderModifier = sharedOutsiderSetupModifier({
@@ -260,6 +261,7 @@ type S = {
   vigormortisPoisonTargets?: string[];
   cannibalRole?: string | null;
   cannibalPoisoned?: boolean;
+  cannibalFirstInfoUsed?: boolean;
 };
 const makePublic = (s: S): PublicGameView => {
   const currentVoterId = nextVotePlayerId(s);
@@ -532,6 +534,17 @@ const makeInfo = (
   evilChoices: (count) => evilRegistrationChoices(s, p, "chef", count),
   registersAs: (player, team) => registersAs(player, team, random),
 });
+function giveNobleInformation(s: S, p: P, random: () => number) {
+  const candidates = s.players.filter((player) => player.id !== p.id);
+  const triples: P[][] = [];
+  for (let i = 0; i < candidates.length; i++)
+    for (let j = i + 1; j < candidates.length; j++)
+      for (let k = j + 1; k < candidates.length; k++)
+        triples.push([candidates[i], candidates[j], candidates[k]]);
+  const accurate = triples.filter((triple) => triple.filter((player) => registersEvil(player, random)).length === 1);
+  const selected = abilityWorks(p) && accurate.length ? pick(accurate, random) : pick(triples, random);
+  p.info.push(`Noble: exactly one of ${selected.map((player) => player.name).join(", ")} is evil.`);
+}
 function queueNight(
   s: S,
   r: () => number,
@@ -586,17 +599,7 @@ function queueNight(
     tasks.push({ playerId: spy.id, kind: "spy" });
   if (s.firstNight) {
     for (const p of s.players) {
-      if (apparentRole(p) === "noble") {
-        const candidates = s.players.filter((x) => x.id !== p.id);
-        const triples: P[][] = [];
-        for (let i = 0; i < candidates.length; i++)
-          for (let j = i + 1; j < candidates.length; j++)
-            for (let k = j + 1; k < candidates.length; k++)
-              triples.push([candidates[i], candidates[j], candidates[k]]);
-        const accurate = triples.filter((triple) => triple.filter((x) => registersEvil(x, r)).length === 1);
-        const selected = abilityWorks(p) && accurate.length ? pick(accurate, r) : pick(triples, r);
-        p.info.push(`Noble: exactly one of ${selected.map((x) => x.name).join(", ")} is evil.`);
-      }
+      if (apparentRole(p) === "noble") giveNobleInformation(s, p, r);
       if (apparentRole(p) === "librarian") p.info.push(makeInfo(s, p, "librarian", r));
     }
   }
@@ -611,9 +614,19 @@ function queueNight(
   if (!s.firstNight) {
     pushRole("oracle");
     pushRole("seamstress");
-    if (s.cannibalRole) {
+    const cannibalNightRoles = new Set([
+      "empath", "fortune-teller", "oracle", "monk", "seamstress",
+      "undertaker", "poisoner", "spy", "lunatic",
+    ]);
+    const cannibalStartInfoRoles = new Set(["noble", "librarian"]);
+    if (
+      s.cannibalRole &&
+      (cannibalNightRoles.has(s.cannibalRole) ||
+        (cannibalStartInfoRoles.has(s.cannibalRole) && !s.cannibalFirstInfoUsed))
+    ) {
       const cannibal = s.players.find((p) => p.realRole === "cannibal" && p.alive);
-      if (cannibal) push(cannibal.id, s.cannibalRole);
+      if (cannibal && !tasks.some((task) => task.playerId === cannibal.id && task.kind === s.cannibalRole))
+        push(cannibal.id, s.cannibalRole);
     }
   }
   s.queue = tasks;
@@ -670,6 +683,7 @@ function kill(
   if (by === "execution") {
     s.priorExecution = p.id;
     s.cannibalRole = p.realRole;
+    s.cannibalFirstInfoUsed = false;
     const cannibal = s.players.find((player) => player.realRole === "cannibal");
     if (cannibal && (p.team === "Townsfolk" || p.team === "Outsider")) {
       s.cannibalPoisoned = false;
@@ -683,7 +697,8 @@ function kill(
     s.nightDeaths.push(p.name);
     if (
       p.realRole === "ravenkeeper" ||
-      (p.realRole === "drunk" && p.role === "ravenkeeper")
+      (p.realRole === "drunk" && p.role === "ravenkeeper") ||
+      (p.realRole === "cannibal" && s.cannibalRole === "ravenkeeper")
     )
       s.queue.unshift({ playerId: p.id, kind: "ravenkeeper" });
   }
@@ -712,10 +727,16 @@ function advanceNight(
       s.newDemonIds = (s.newDemonIds ?? []).filter((id) => id !== p.id);
       continue;
     }
+    if (task.kind === "noble") {
+      giveNobleInformation(s, p, r);
+      if (p.realRole === "cannibal" && s.cannibalRole === "noble") s.cannibalFirstInfoUsed = true;
+      continue;
+    }
     if (
       ["washerwoman", "librarian", "investigator", "chef"].includes(task.kind)
     ) {
       p.info.push(makeInfo(s, p, task.kind, r, storytellerDecisions?.playerInformation?.[p.id]));
+      if (p.realRole === "cannibal" && s.cannibalRole === task.kind) s.cannibalFirstInfoUsed = true;
       continue;
     }
     if (task.kind === "empath") {
@@ -1249,6 +1270,7 @@ export const madnessBrewing: GameRuleset = {
       vigormortisVictims: [],
       cannibalRole: null,
       cannibalPoisoned: false,
+      cannibalFirstInfoUsed: false,
     };
     queueNight(s, random, options?.storytellerDecisions);
     return state(s);
