@@ -3,6 +3,7 @@
 
 :root {
   color-scheme: dark;
+
   --bg: #1d1a24;
   --header: #3a3348;
   --header-text: #f7ecd2;
@@ -18,7 +19,7 @@
   --minion: #f3a36b;
   --demon: #ff8a96;
   --ui-font:
-    "Atkinson Hyperlegible Next", system-ui, -apple-system, BlinkMacSystemFont,
+    "Atkinson Hyperlegible Next", system-ui, -apple-system, blinkmacsystemfont,
     "Segoe UI", sans-serif;
   --title-font: "Press Start 2P", monospace;
 }
@@ -227,6 +228,10 @@ a {
   border-color: var(--accent);
 }
 
+.role-introduction .panel {
+  margin-top: 4px;
+}
+
 .app-container > .panel + .panel {
   margin-top: 16px;
 }
@@ -266,14 +271,6 @@ a {
   font: 600 17px/1.3 var(--ui-font);
   text-decoration: none;
   text-align: center;
-}
-
-.btn:hover:not(:disabled) {
-  background: #ffd078;
-}
-
-.btn:active:not(:disabled) {
-  transform: translateY(2px);
 }
 
 .btn--secondary {
@@ -650,10 +647,6 @@ a {
   box-shadow: inset 0 0 0 2px #ff8a96;
 }
 
-.roundtable__seat--raised .roundtable__ballot {
-  color: #ffd47d;
-}
-
 .roundtable__board--medium .roundtable__seat,
 .roundtable__board--large .roundtable__seat {
   width: 68px;
@@ -686,6 +679,10 @@ a {
   color: inherit;
   font: 700 9px/1.1 var(--ui-font);
   white-space: nowrap;
+}
+
+.roundtable__seat--raised .roundtable__ballot {
+  color: #ffd47d;
 }
 
 .roundtable__you {
@@ -925,6 +922,24 @@ details[open] > .event-summary::after {
   border-top: 2px solid #655972;
 }
 
+.vote-actions__status {
+  margin: 8px 0 0;
+}
+
+.vote-actions__status strong {
+  color: var(--accent);
+}
+
+.vote-actions__buttons {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.vote-actions__hint {
+  margin: 8px 0 0;
+}
+
 .vote-actions--urgent {
   padding: 14px;
   border: 2px solid var(--accent);
@@ -954,6 +969,14 @@ details[open] > .event-summary::after {
   font-size: 15px;
 }
 
+.btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.btn:hover:not(:disabled) {
+  background: #ffd078;
+}
+
 .vote-actions--compact .vote-actions__status {
   margin: 3px 0 0;
   font-size: 13px;
@@ -966,24 +989,6 @@ details[open] > .event-summary::after {
 
 .vote-actions .success {
   margin: 10px 0 0;
-}
-
-.vote-actions__status {
-  margin: 8px 0 0;
-}
-
-.vote-actions__status strong {
-  color: var(--accent);
-}
-
-.vote-actions__buttons {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.vote-actions__hint {
-  margin: 8px 0 0;
 }
 
 .role-introduction {
@@ -1002,12 +1007,7 @@ details[open] > .event-summary::after {
   margin-inline: auto;
 }
 
-.role-introduction .panel {
-  margin-top: 4px;
-}
-
-@media (max-width: 540px) {
-
+@media (width <= 540px) {
   .panel--voting {
     padding: 12px;
   }
@@ -1110,8 +1110,7 @@ details[open] > .event-summary::after {
   }
 }
 
-@media (min-width: 720px) {
-
+@media (width >= 720px) {
   .app-shell {
     padding-inline: 24px;
   }

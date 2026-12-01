@@ -1,16 +1,16 @@
-.guideSection {
+.guide-section {
   margin-bottom: 24px;
 }
 
-.teamStack {
+.team-stack {
   margin-top: 20px;
 }
 
-.teamStack > * + * {
+.team-stack > * + * {
   margin-top: 22px;
 }
 
-.teamHeading {
+.team-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -18,7 +18,7 @@
   min-height: 48px;
 }
 
-.teamToggle {
+.team-toggle {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -31,25 +31,25 @@
   color: inherit;
 }
 
-.teamToggle:hover {
+.team-toggle:hover {
   background: rgb(29 20 8 / 12%);
 }
 
-.teamToggleIcon {
+.team-toggle-icon {
   display: inline-block;
   font-size: 18px;
   transform: rotate(180deg);
 }
 
-.teamToggle[aria-expanded="false"] .teamToggleIcon {
+.team-toggle[aria-expanded="false"] .team-toggle-icon {
   transform: none;
 }
 
-.anchorTarget {
+.anchor-target {
   scroll-margin-top: 24px;
 }
 
-.roleList {
+.role-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
@@ -58,20 +58,20 @@
   list-style: none;
 }
 
-.roleList[hidden] {
+.role-list[hidden] {
   display: none;
 }
 
-.roleCard {
+.role-card {
   border: 3px solid var(--frame);
   background: var(--panel);
 }
 
-.roleCard[open] {
+.role-card[open] {
   border-color: var(--accent);
 }
 
-.roleSummary {
+.role-summary {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -81,11 +81,11 @@
   list-style: none;
 }
 
-.roleSummary::-webkit-details-marker {
+.role-summary::-webkit-details-marker {
   display: none;
 }
 
-.roleName {
+.role-name {
   min-width: 0;
   flex: 1;
   overflow-wrap: anywhere;
@@ -93,48 +93,48 @@
   line-height: 1.35;
 }
 
-.expandLabel {
+.expand-label {
   flex: none;
   color: var(--accent);
   font-size: 14px;
 }
 
-.roleCard[open] .expandLabel {
+.role-card[open] .expand-label {
   transform: rotate(180deg);
 }
 
-.roleDetails {
+.role-details {
   margin: 0 10px 12px 74px;
   padding-top: 8px;
   border-top: 2px solid var(--frame);
 }
 
-.roleDetails p {
+.role-details p {
   margin: 0;
   font-size: 18px;
   line-height: 1.5;
 }
 
-.helpSection {
+.help-section {
   margin: 0 0 24px;
 }
 
-.helpSummary {
+.help-summary {
   min-height: 44px;
   cursor: pointer;
   list-style: none;
   font-size: 20px;
 }
 
-.helpSummary::-webkit-details-marker {
+.help-summary::-webkit-details-marker {
   display: none;
 }
 
-.helpSummary span {
+.help-summary span {
   color: var(--accent);
 }
 
-.helpSection details[open] .helpSummary span {
+.help-section details[open] .help-summary span {
   display: inline-block;
   transform: rotate(180deg);
 }
@@ -157,6 +157,6 @@
   margin: 3px 0 0;
 }
 
-.anchorTarget + a {
+.anchor-target + a {
   margin-top: 24px;
 }

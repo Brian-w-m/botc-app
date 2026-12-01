@@ -80,7 +80,7 @@ export default function ScriptGuide({
     <>
       <section
         aria-labelledby="characters-heading"
-        className={styles.guideSection}
+        className={styles["guide-section"]}
       >
         <span className="ribbon">Characters</span>
         <h2 className="section-title" id="characters-heading">
@@ -102,7 +102,7 @@ export default function ScriptGuide({
         >
           {allExpanded ? "Collapse all abilities" : "Expand all abilities"}
         </button>
-        <div className={styles.teamStack}>
+        <div className={styles["team-stack"]}>
           {teams.map((team) => {
             const teamRoles = roles.filter((role) => role.team === team.name);
             const isCollapsed = collapsedTeams.has(team.name);
@@ -118,7 +118,7 @@ export default function ScriptGuide({
                     "team-ribbon team-ribbon--" +
                     team.style +
                     " " +
-                    styles.teamHeading
+                    styles["team-heading"]
                   }
                 >
                   <span>
@@ -126,30 +126,33 @@ export default function ScriptGuide({
                   </span>
                   <button
                     type="button"
-                    className={styles.teamToggle}
+                    className={styles["team-toggle"]}
                     aria-controls={roleListId}
                     aria-expanded={!isCollapsed}
                     aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${team.label} roles`}
                     onClick={() => toggleTeam(team.name)}
                   >
-                    <span className={styles.teamToggleIcon} aria-hidden="true">
+                    <span
+                      className={styles["team-toggle-icon"]}
+                      aria-hidden="true"
+                    >
                       ⌄
                     </span>
                   </button>
                 </h3>
                 <ul
                   id={roleListId}
-                  className={styles.roleList}
+                  className={styles["role-list"]}
                   hidden={isCollapsed}
                 >
                   {teamRoles.map((role) => (
                     <li key={role.id}>
                       <details
-                        className={styles.roleCard}
+                        className={styles["role-card"]}
                         open={expandedRoles.has(role.id)}
                       >
                         <summary
-                          className={styles.roleSummary}
+                          className={styles["role-summary"]}
                           onClick={(event) => {
                             event.preventDefault();
                             toggleRole(role.id);
@@ -158,15 +161,17 @@ export default function ScriptGuide({
                           <span className="icon-frame">
                             <RoleSprite roleName={role.name} size={44} />
                           </span>
-                          <span className={styles.roleName}>{role.name}</span>
+                          <span className={styles["role-name"]}>
+                            {role.name}
+                          </span>
                           <span
-                            className={styles.expandLabel}
+                            className={styles["expand-label"]}
                             aria-hidden="true"
                           >
                             ⌄
                           </span>
                         </summary>
-                        <div className={styles.roleDetails}>
+                        <div className={styles["role-details"]}>
                           <p>{role.ability}</p>
                         </div>
                       </details>
@@ -181,10 +186,10 @@ export default function ScriptGuide({
 
       <section
         aria-labelledby="guide-help-heading"
-        className={styles.helpSection}
+        className={styles["help-section"]}
       >
         <details className="panel">
-          <summary className={styles.helpSummary} id="guide-help-heading">
+          <summary className={styles["help-summary"]} id="guide-help-heading">
             New to the village? Read these terms{" "}
             <span aria-hidden="true">⌄</span>
           </summary>
@@ -199,7 +204,7 @@ export default function ScriptGuide({
         </details>
       </section>
 
-      <div id="setup" className={styles.anchorTarget}>
+      <div id="setup" className={styles["anchor-target"]}>
         <ScriptSetup counts={counts} roomCode={roomCode} />
       </div>
       <Link href={gameHref} className="btn btn--secondary btn--full">
