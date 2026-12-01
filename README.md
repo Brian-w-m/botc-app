@@ -1,6 +1,8 @@
-# Clocktower Storyteller — foundation
+# Nightfall
 
-A mobile-first foundation for a digital tabletop Storyteller.
+A phone-first app for in-person Trouble Brewing games. The app runs the
+Storyteller flow; the room host is also a player. Each player sees public Town
+activity and their own concealed role on their phone.
 
 ## Requirements
 
@@ -37,8 +39,9 @@ npm run build
 5. The server-side room, player, and game endpoints use the service role after validating inputs.
    Player session tokens are random; the database stores only their SHA-256 hashes. The active
    tab keeps its token in session storage, and the browser keeps a local recovery copy indexed
-   by room and display name. Reopen the room in the same browser or enter the same room code and
-   display name to resume that seat. Sessions expire after seven days and can be revoked by
+   by room and display name. Select the named saved seat after opening the room, or enter the same room code and
+   display name to resume it. The home screen lists saved seats from past and current rooms;
+   it does not represent multiple games running at once. Sessions expire after seven days and can be revoked by
    leaving a lobby. Game commands use
    database transactions, idempotency keys, and version checks.
 
@@ -46,8 +49,9 @@ The lobby uses public Supabase Realtime revision notifications and keeps a 2.5-s
 fallback. Notifications contain no player or game data. Open a room in one tab, then join it
 from other tabs or devices using its six-character code.
 
-Create and join requests use database-backed rate limits (3 room creations/hour and 30 join
-attempts/10 minutes per client address). In a lobby, the host can add random bots as seats.
+Create, join, and public room preview requests use database-backed rate limits (3 room
+creations/hour, 30 join attempts/10 minutes, and 30 previews/10 minutes per client address).
+In a lobby, the host can add random bots as seats.
 Bots make a random legal choice for prompted night actions and votes on player nominations.
 Each bot independently has one 50% chance per day to nominate a random legal target. Their
 commands are resolved server-side like player commands.

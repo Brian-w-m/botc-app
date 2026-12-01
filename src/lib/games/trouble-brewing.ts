@@ -275,6 +275,7 @@ type S = {
   virginSpent: boolean;
   notices: string[];
   winner: string | null;
+  endReason?: string | null;
   demonBluffs: string[];
   aiEnabled: boolean;
 };
@@ -328,6 +329,13 @@ const makePublic = (s: S): PublicGameView => {
     })),
     livingPlayerCount: alive(s).length,
     votesRequiredForBlock: Math.ceil(alive(s).length / 2),
+    votesRequiredToLead: Math.max(
+      Math.ceil(alive(s).length / 2),
+      s.executionBlockVotes + 1,
+    ),
+    ...(s.phase === "finished" && s.endReason
+      ? { endReason: s.endReason }
+      : {}),
     currentNomination: s.currentNominee
       ? {
           nomineeId: s.currentNominee,
@@ -336,6 +344,12 @@ const makePublic = (s: S): PublicGameView => {
           nominatorName:
             s.players.find((p) => p.id === s.nominationCursor)?.name ?? "",
           votesFor: Object.values(s.votes).filter(Boolean).length,
+          voteOrderPlayerIds: voteOrder(s),
+          votesLocked: voteOrder(s)
+            .slice(0, s.voteCursor ?? 0)
+            .filter((id) => s.votes[id] === true).length,
+          eligibleSeats: voteOrder(s).length,
+          seatsPassed: s.voteCursor ?? 0,
           ballots: Object.entries(s.votes)
             .filter(([, vote]) => vote)
             .map(([playerId]) => ({
@@ -601,14 +615,17 @@ function queueNight(
   advanceNight(s, r, storytellerDecisions);
 }
 function checkWin(s: S) {
+  if (s.winner) return true;
   const imp = s.players.find((p) => p.team === "Demon" && p.alive);
   if (!imp) {
     s.winner = "Good";
+    s.endReason ??= "The Demon is dead. Good wins.";
     s.phase = "finished";
     return true;
   }
   if (alive(s).length <= 2) {
     s.winner = "Evil";
+    s.endReason = "Only two players remain alive. Evil wins.";
     s.phase = "finished";
     return true;
   }
@@ -652,6 +669,7 @@ function kill(
   }
   if (sharedSaintWinsEvilOnExecution(p, by)) {
     s.winner = "Evil";
+    s.endReason = "The Saint was executed. Evil wins.";
     s.phase = "finished";
   }
   if (p.realRole === "imp" && by !== "demon") {
@@ -666,6 +684,7 @@ function kill(
       s.newDemonIds.push(sw.id);
     } else {
       s.winner = "Good";
+      s.endReason = "The Demon died without a successor. Good wins.";
       s.phase = "finished";
     }
   }
@@ -769,6 +788,7 @@ function startNight(s: S, r: () => number) {
   if (s.phase === "finished") return;
   if (sharedMayorWinsAtThree({ players: s.players, executedToday: s.executedToday })) {
     s.winner = "Good";
+    s.endReason = "No one was executed with three players alive, so the Mayor wins for Good.";
     s.phase = "finished";
     s.notices.push("The Mayor's ability ends the game. Good wins.");
     return;
@@ -1170,6 +1190,7 @@ export const troubleBrewing: GameRuleset = {
       virginSpent: false,
       notices: [],
       winner: null,
+      endReason: null,
       demonBluffs: (() => {
         const rolesInPlay = new Set(
           players.map((player) => player.realRole === "drunk" ? player.drunkAs : player.realRole),
@@ -1292,6 +1313,7 @@ export const troubleBrewing: GameRuleset = {
               s.queue.unshift({ playerId: next.id, kind: "new-imp-info" });
             } else {
               s.winner = "Good";
+              s.endReason = "The Imp died without a successor. Good wins.";
               s.phase = "finished";
               s.notices.push(`${p.name} died during the night.`);
             }
