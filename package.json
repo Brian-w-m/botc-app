@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "lint:css": "stylelint 'src/**/*.css'",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "typecheck": "tsc --noEmit",
@@ -35,6 +36,7 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.6.3",
     "prettier": "^3.10.1",
+    "stylelint": "^18.1.0",
     "supabase": "^3.2.0",
     "tailwindcss": "^4.0.14",
     "typescript": "^5.8.2",
@@ -45,6 +47,10 @@
       "prettier --write",
       "eslint --fix"
     ],
-    "*.{json,css,scss,md,mdx,yml,yaml}": "prettier --write"
+    "*.css": [
+      "prettier --write",
+      "stylelint --fix"
+    ],
+    "*.{json,scss,md,mdx,yml,yaml}": "prettier --write"
   }
 }
