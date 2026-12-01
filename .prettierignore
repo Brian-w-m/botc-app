@@ -1,0 +1,18 @@
+# Dependencies and generated build output
+node_modules/
+.next/
+out/
+build/
+coverage/
+
+# Generated Next.js and TypeScript files
+next-env.d.ts
+*.tsbuildinfo
+
+# Generated dependency lockfile (npm manages its formatting)
+package-lock.json
+
+# Local deployment and Supabase CLI state
+.vercel/
+supabase/.temp/
+supabase/.branches/

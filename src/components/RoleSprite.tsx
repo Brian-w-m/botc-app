@@ -47,11 +47,21 @@ export default function RoleSprite({
   const imageName = roleImageNames[roleName];
   if (!imageName) {
     return (
-      <svg role="img" aria-label={`${roleName} role icon unavailable`}
-        viewBox="0 0 12 12" width={size} height={size} className={className}
-        shapeRendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <svg
+        role="img"
+        aria-label={`${roleName} role icon unavailable`}
+        viewBox="0 0 12 12"
+        width={size}
+        height={size}
+        className={className}
+        shapeRendering="crispEdges"
+        xmlns="http://www.w3.org/2000/svg"
+      >
         <rect width="12" height="12" fill="#211d2b" />
-        <path d="M4 4V3h4v1h1v2H8v1H6v1H5v1h2v1H5V8h1V7h2V6h1V4H8V3H4v1H3v1h1z" fill="#f0b64a" />
+        <path
+          d="M4 4V3h4v1h1v2H8v1H6v1H5v1h2v1H5V8h1V7h2V6h1V4H8V3H4v1H3v1h1z"
+          fill="#f0b64a"
+        />
       </svg>
     );
   }

@@ -102,12 +102,15 @@ export interface StorytellerDecisionOverrides {
   ravenkeeperRevealRole?: string;
   slayerRecluseAsDemon?: boolean;
   spyVirginRegistersTownsfolk?: boolean;
-  playerInformation?: Record<string, {
-    count?: number;
-    firstTargetPlayerId?: string;
-    secondTargetPlayerId?: string;
-    roleId?: string;
-  }>;
+  playerInformation?: Record<
+    string,
+    {
+      count?: number;
+      firstTargetPlayerId?: string;
+      secondTargetPlayerId?: string;
+      roleId?: string;
+    }
+  >;
 }
 
 export class GameCommandError extends Error {

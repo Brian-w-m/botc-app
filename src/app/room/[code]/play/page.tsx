@@ -47,9 +47,14 @@ function PrivateInformation({ value }: { value: string }) {
     <>
       <span>Grimoire</span>
       <ul className="list" style={{ marginTop: 10 }}>
-        {value.slice("Grimoire: ".length).split("; ").map((entry, index) => (
-          <li className="list-row" key={index + entry}>{entry}</li>
-        ))}
+        {value
+          .slice("Grimoire: ".length)
+          .split("; ")
+          .map((entry, index) => (
+            <li className="list-row" key={index + entry}>
+              {entry}
+            </li>
+          ))}
       </ul>
     </>
   );
@@ -91,7 +96,9 @@ export default function PlayPage({
   const [roleVisible, setRoleVisible] = useState(false);
   const [showFinalRoles, setShowFinalRoles] = useState(false);
   const [acknowledgedInfoCount, setAcknowledgedInfoCount] = useState(0);
-  const [acknowledgedRoleKey, setAcknowledgedRoleKey] = useState<string | null>(null);
+  const [acknowledgedRoleKey, setAcknowledgedRoleKey] = useState<string | null>(
+    null,
+  );
   const [checkedRoleKey, setCheckedRoleKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -136,16 +143,22 @@ export default function PlayPage({
     setShowFinalRoles(false);
   }, [gameRead?.game?.id, gameRead?.game?.phase]);
 
-  const informationKey = gameRead?.game?.id && gameRead?.currentPlayerId
-    ? `nightfall:info-seen:${gameRead.game.id}:${gameRead.currentPlayerId}` : "";
+  const informationKey =
+    gameRead?.game?.id && gameRead?.currentPlayerId
+      ? `nightfall:info-seen:${gameRead.game.id}:${gameRead.currentPlayerId}`
+      : "";
   useEffect(() => {
-    setAcknowledgedInfoCount(informationKey
-      ? Number(window.sessionStorage.getItem(informationKey) ?? 0) || 0 : 0);
+    setAcknowledgedInfoCount(
+      informationKey
+        ? Number(window.sessionStorage.getItem(informationKey) ?? 0) || 0
+        : 0,
+    );
   }, [informationKey]);
 
   function revealRole() {
     const count = gameRead?.privateState?.information.length ?? 0;
-    if (informationKey) window.sessionStorage.setItem(informationKey, String(count));
+    if (informationKey)
+      window.sessionStorage.setItem(informationKey, String(count));
     setAcknowledgedInfoCount(count);
     setRoleVisible(true);
   }
@@ -266,13 +279,7 @@ export default function PlayPage({
       });
     }, pollInterval);
     return () => window.clearInterval(timer);
-  }, [
-    pollNominationId,
-    pollNominationStage,
-    realtimeLive,
-    refresh,
-    token,
-  ]);
+  }, [pollNominationId, pollNominationStage, realtimeLive, refresh, token]);
 
   useEffect(() => {
     if (!token || !code || !gameRead?.isHost || !gameRead.botActionPending)
@@ -321,12 +328,7 @@ export default function PlayPage({
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       navigator.vibrate([250, 120, 250]);
     }
-  }, [
-    nightDayNumber,
-    nightGameId,
-    nightPhase,
-    nightActionCandidates,
-  ]);
+  }, [nightDayNumber, nightGameId, nightPhase, nightActionCandidates]);
 
   const discussionDeadline =
     gameRead?.game?.publicState.discussionEndsAt ?? null;
@@ -601,11 +603,15 @@ export default function PlayPage({
             result.error ?? "That action could not be submitted.",
           );
         const responseSnapshot = result.snapshot as GameRead | undefined;
-        const responseInformationCount = responseSnapshot?.privateState?.information.length ?? 0;
+        const responseInformationCount =
+          responseSnapshot?.privateState?.information.length ?? 0;
         if (responseInformationCount > acknowledgedInfoCount) {
           if (informationKey) {
             try {
-              window.sessionStorage.setItem(informationKey, String(responseInformationCount));
+              window.sessionStorage.setItem(
+                informationKey,
+                String(responseInformationCount),
+              );
             } catch {
               // Keep the response visible when browser storage is unavailable.
             }
@@ -614,7 +620,8 @@ export default function PlayPage({
           setActiveView("role");
           setRoleVisible(true);
           if (responseSnapshot?.game?.phase !== game.phase) {
-            keepRoleVisibleAfterActionRef.current = responseSnapshot?.game?.id ?? null;
+            keepRoleVisibleAfterActionRef.current =
+              responseSnapshot?.game?.id ?? null;
           }
         }
         const latest = await settleCommand(result);
@@ -622,7 +629,10 @@ export default function PlayPage({
         if (!responseSnapshot && informationCount > acknowledgedInfoCount) {
           if (informationKey) {
             try {
-              window.sessionStorage.setItem(informationKey, String(informationCount));
+              window.sessionStorage.setItem(
+                informationKey,
+                String(informationCount),
+              );
             } catch {
               // Keep the response visible when browser storage is unavailable.
             }
@@ -640,9 +650,10 @@ export default function PlayPage({
         "The game is changing quickly. It has been refreshed; please try your action again.",
       );
     } catch (cause) {
-      const message = cause instanceof Error
-        ? cause.message
-        : "That action could not be submitted.";
+      const message =
+        cause instanceof Error
+          ? cause.message
+          : "That action could not be submitted.";
       if (action.command.type === "NOMINATE") setNominationError(message);
       else setError(message);
       await refresh();
@@ -654,12 +665,18 @@ export default function PlayPage({
   const game = gameRead?.game;
   const privateView = gameRead?.privateState;
   const publicView = game?.publicState;
-  const currentRoleKey = game?.id && gameRead?.currentPlayerId
-    ? roleAcknowledgmentKey(game.id, gameRead.currentPlayerId) : null;
+  const currentRoleKey =
+    game?.id && gameRead?.currentPlayerId
+      ? roleAcknowledgmentKey(game.id, gameRead.currentPlayerId)
+      : null;
   useEffect(() => {
     if (!currentRoleKey) return;
     try {
-      setAcknowledgedRoleKey(window.localStorage.getItem(currentRoleKey) === "1" ? currentRoleKey : null);
+      setAcknowledgedRoleKey(
+        window.localStorage.getItem(currentRoleKey) === "1"
+          ? currentRoleKey
+          : null,
+      );
     } catch {
       setAcknowledgedRoleKey(null);
     }
@@ -672,9 +689,15 @@ export default function PlayPage({
     window.addEventListener("storage", syncAcknowledgment);
     return () => window.removeEventListener("storage", syncAcknowledgment);
   }, [currentRoleKey]);
-  const roleCheckPending = Boolean(privateView && currentRoleKey && checkedRoleKey !== currentRoleKey);
-  const isRoleIntroductionVisible = Boolean(privateView && currentRoleKey &&
-    checkedRoleKey === currentRoleKey && acknowledgedRoleKey !== currentRoleKey);
+  const roleCheckPending = Boolean(
+    privateView && currentRoleKey && checkedRoleKey !== currentRoleKey,
+  );
+  const isRoleIntroductionVisible = Boolean(
+    privateView &&
+    currentRoleKey &&
+    checkedRoleKey === currentRoleKey &&
+    acknowledgedRoleKey !== currentRoleKey,
+  );
   function acknowledgeRole() {
     if (!currentRoleKey) return;
     try {
@@ -686,12 +709,17 @@ export default function PlayPage({
     setRoleVisible(false);
     const count = privateView?.information.length ?? 0;
     if (informationKey) {
-      try { window.sessionStorage.setItem(informationKey, String(count)); } catch { /* Storage can be disabled. */ }
+      try {
+        window.sessionStorage.setItem(informationKey, String(count));
+      } catch {
+        /* Storage can be disabled. */
+      }
     }
     setAcknowledgedInfoCount(count);
   }
-  const hasNewInformation = Boolean(privateView &&
-    privateView.information.length > acknowledgedInfoCount);
+  const hasNewInformation = Boolean(
+    privateView && privateView.information.length > acknowledgedInfoCount,
+  );
   const attention = getActionAttention({
     phase: game?.phase,
     privateView,
@@ -699,8 +727,11 @@ export default function PlayPage({
     playerId: gameRead?.currentPlayerId,
     hasUnreadInformation: hasNewInformation,
   });
-  const canShowRole = roleVisible && acknowledgedRoleKey === currentRoleKey &&
-    !hasNewInformation && attention !== "vote";
+  const canShowRole =
+    roleVisible &&
+    acknowledgedRoleKey === currentRoleKey &&
+    !hasNewInformation &&
+    attention !== "vote";
   const dayActions =
     game?.phase === "day"
       ? (privateView?.actions.filter(
@@ -724,9 +755,12 @@ export default function PlayPage({
         action.command.type !== "OPEN_NOMINATIONS" &&
         action.command.type !== "CLOSE_NOMINATIONS",
     ) ?? [];
-  const slayerClaimActions = game?.phase === "day"
-    ? privateView?.actions.filter((action) => action.command.type === "SLAYER_SHOT") ?? []
-    : [];
+  const slayerClaimActions =
+    game?.phase === "day"
+      ? (privateView?.actions.filter(
+          (action) => action.command.type === "SLAYER_SHOT",
+        ) ?? [])
+      : [];
   const discussionSeconds = discussionDeadline
     ? Math.max(0, Math.ceil((discussionDeadline - clockNow) / 1000))
     : 0;
@@ -739,35 +773,51 @@ export default function PlayPage({
     ? Math.max(0, Math.ceil((voteTurnDeadline - clockNow) / 1000))
     : null;
 
-  const nominationActions = dayActions.filter((action) => action.command.type === "NOMINATE");
-  const voteActions = dayActions.filter((action) => action.command.type === "VOTE");
+  const nominationActions = dayActions.filter(
+    (action) => action.command.type === "NOMINATE",
+  );
+  const voteActions = dayActions.filter(
+    (action) => action.command.type === "VOTE",
+  );
   const hostDayActions = dayActions.filter(
-    (action) => action.command.type !== "NOMINATE" && action.command.type !== "VOTE",
+    (action) =>
+      action.command.type !== "NOMINATE" && action.command.type !== "VOTE",
   );
   const voteCount = publicView?.currentNomination?.votesFor ?? 0;
   const voteSeats = publicView?.currentNomination?.eligibleSeats ?? 0;
   const votesPassed = publicView?.currentNomination?.seatsPassed ?? 0;
   const votesLocked = publicView?.currentNomination?.votesLocked ?? 0;
-  const votesNeeded = publicView?.votesRequiredToLead ?? publicView?.votesRequiredForBlock ?? 0;
-  const roundTableVote: RoundTableVote | undefined = publicView?.nominationStage === "voting" && publicView.currentNomination
-    ? {
-        orderPlayerIds: publicView.currentNomination.voteOrderPlayerIds ?? [],
-        raisedPlayerIds: publicView.currentNomination.ballots.map((ballot) => ballot.playerId),
-        seatsPassed: votesPassed,
-        eligibleSeats: voteSeats,
-        votesFor: voteCount,
-        votesLocked,
-        votesNeeded,
-        currentVoterId: publicView.currentVoter?.playerId,
-        nomineeId: publicView.currentNomination.nomineeId,
-      }
-    : undefined;
-  const myVoteSeatIndex = publicView?.currentNomination?.voteOrderPlayerIds
-    ?.findIndex((playerId) => playerId === gameRead?.currentPlayerId) ?? -1;
-  const myHandRaised = Boolean(publicView?.currentNomination?.ballots.some((ballot) =>
-    ballot.playerId === gameRead?.currentPlayerId));
-  const myVoteLocked = publicView?.nominationStage === "voting" &&
-    myVoteSeatIndex >= 0 && myVoteSeatIndex < votesPassed;
+  const votesNeeded =
+    publicView?.votesRequiredToLead ?? publicView?.votesRequiredForBlock ?? 0;
+  const roundTableVote: RoundTableVote | undefined =
+    publicView?.nominationStage === "voting" && publicView.currentNomination
+      ? {
+          orderPlayerIds: publicView.currentNomination.voteOrderPlayerIds ?? [],
+          raisedPlayerIds: publicView.currentNomination.ballots.map(
+            (ballot) => ballot.playerId,
+          ),
+          seatsPassed: votesPassed,
+          eligibleSeats: voteSeats,
+          votesFor: voteCount,
+          votesLocked,
+          votesNeeded,
+          currentVoterId: publicView.currentVoter?.playerId,
+          nomineeId: publicView.currentNomination.nomineeId,
+        }
+      : undefined;
+  const myVoteSeatIndex =
+    publicView?.currentNomination?.voteOrderPlayerIds?.findIndex(
+      (playerId) => playerId === gameRead?.currentPlayerId,
+    ) ?? -1;
+  const myHandRaised = Boolean(
+    publicView?.currentNomination?.ballots.some(
+      (ballot) => ballot.playerId === gameRead?.currentPlayerId,
+    ),
+  );
+  const myVoteLocked =
+    publicView?.nominationStage === "voting" &&
+    myVoteSeatIndex >= 0 &&
+    myVoteSeatIndex < votesPassed;
   useEffect(() => {
     if (attention !== "vote") return;
     setRoleVisible(false);
@@ -778,48 +828,72 @@ export default function PlayPage({
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       navigator.vibrate([150, 90, 150]);
     }
-  }, [attention, game?.id, publicView?.currentNomination?.nomineeId, voteTurnDeadline]);
+  }, [
+    attention,
+    game?.id,
+    publicView?.currentNomination?.nomineeId,
+    voteTurnDeadline,
+  ]);
   const longestRoleWord =
     privateView?.role.name
       .split(" ")
       .reduce((longest, word) => Math.max(longest, word.length), 0) ?? 0;
   const latestNotice = publicView?.notices.at(-1);
   const latestEvent = latestNotice ? formatPublicNotice(latestNotice) : null;
-  const dayTitle = publicView?.dayStage === "discussion"
-    ? "Discussion · " + discussionClock
-    : publicView?.nominationStage === "accusation"
-      ? "Accusation · " + nominationClock
-      : publicView?.nominationStage === "defense"
-        ? "Defence · " + nominationClock
-        : publicView?.nominationStage === "countdown"
-          ? "Vote begins · " + nominationClock
-          : publicView?.nominationStage === "voting"
-            ? "Vote in progress"
-            : "Nominations open";
+  const dayTitle =
+    publicView?.dayStage === "discussion"
+      ? "Discussion · " + discussionClock
+      : publicView?.nominationStage === "accusation"
+        ? "Accusation · " + nominationClock
+        : publicView?.nominationStage === "defense"
+          ? "Defence · " + nominationClock
+          : publicView?.nominationStage === "countdown"
+            ? "Vote begins · " + nominationClock
+            : publicView?.nominationStage === "voting"
+              ? "Vote in progress"
+              : "Nominations open";
 
   return (
-    <main className={"app-shell" + (publicView?.nominationStage === "voting" ? " app-shell--voting" : "")} inert={roleCheckPending || isRoleIntroductionVisible}>
+    <main
+      className={
+        "app-shell" +
+        (publicView?.nominationStage === "voting" ? " app-shell--voting" : "")
+      }
+      inert={roleCheckPending || isRoleIntroductionVisible}
+    >
       <header className="page-header">
         <div className="header-inner">
           <div className="header-top">
-            <Link href={"/room/" + code} className="text-link">← Room</Link>
-            <Link href={`/room/${code}/script?ruleset=${game?.rulesetId ?? "trouble-brewing"}`} className="text-link">Script ↗</Link>
+            <Link href={"/room/" + code} className="text-link">
+              ← Room
+            </Link>
+            <Link href={"/room/" + code + "/script?ruleset=" + (game?.rulesetId ?? "trouble-brewing")} className="text-link">
+              Script ↗
+            </Link>
           </div>
-          <div className="row row--wrap" style={{ marginTop: 20, justifyContent: "flex-start" }}>
-            <p className="eyebrow" style={{ margin: 0 }}>{game?.rulesetId.replaceAll("-", " ") ?? "Trouble Brewing"} · Room {code}</p>
-            {game && (
-              <span className={"status " + (publicView?.aiEnabled ? "status--accent" : "")} role="status">
-                AI {publicView?.aiEnabled ? "enabled" : "disabled"}
-              </span>
-            )}
-          </div>
+          <p className="eyebrow" style={{ marginTop: 20 }}>
+            <span className="row row--wrap" style={{ gap: 8 }}>
+              {(game?.rulesetId ?? "trouble-brewing") === "madness-brewing" ? "Madness Brewing" : "Trouble Brewing"} · Room {code}
+              <span className="status">{publicView?.aiEnabled ? "AI enabled" : "AI disabled"}</span>
+            </span>
+          </p>
           <h1 className="page-title page-title--display">
-            {game?.phase === "finished" ? "Game over" : game?.phase === "night" ? "Night " + game.dayNumber : game?.phase === "day" ? "Day " + game.dayNumber : "Your game"}
+            {game?.phase === "finished"
+              ? "Game over"
+              : game?.phase === "night"
+                ? "Night " + game.dayNumber
+                : game?.phase === "day"
+                  ? "Day " + game.dayNumber
+                  : "Your game"}
           </h1>
           <p className="page-subtitle">
-            {game?.phase === "night" ? "Keep your screen private."
-              : game?.phase === "day" ? "Talk, nominate, vote clockwise."
-                : game?.phase === "finished" ? publicView?.headline : "The table will appear here when the game begins."}
+            {game?.phase === "night"
+              ? "Keep your screen private."
+              : game?.phase === "day"
+                ? "Talk, nominate, vote clockwise."
+                : game?.phase === "finished"
+                  ? publicView?.headline
+                  : "The table will appear here when the game begins."}
           </p>
         </div>
       </header>
@@ -827,168 +901,392 @@ export default function PlayPage({
         {!token ? (
           <section className="panel">
             <h2 className="section-title">Choose your seat</h2>
-            <p className="muted">Select your own seat before opening the game. Private roles stay on each player’s screen.</p>
-            {error && <p role="alert" className="alert">{error}</p>}
-            <SavedSeatPicker code={code} embedded onSelected={() => {
-              setLoading(true);
-              setToken(getPlayerSession(code));
-            }} />
-            <Link href={"/room/" + code} className="btn btn--secondary btn--full" style={{ marginTop: 18 }}>Return to room</Link>
+            <p className="muted">
+              Select your own seat before opening the game. Private roles stay
+              on each player’s screen.
+            </p>
+            {error && (
+              <p role="alert" className="alert">
+                {error}
+              </p>
+            )}
+            <SavedSeatPicker
+              code={code}
+              embedded
+              onSelected={() => {
+                setLoading(true);
+                setToken(getPlayerSession(code));
+              }}
+            />
+            <Link
+              href={"/room/" + code}
+              className="btn btn--secondary btn--full"
+              style={{ marginTop: 18 }}
+            >
+              Return to room
+            </Link>
           </section>
         ) : loading && !game ? (
-          <p className="panel" role="status">Loading your game…</p>
+          <p className="panel" role="status">
+            Loading your game…
+          </p>
         ) : game ? (
           <>
             {game.phase === "finished" ? (
               <section className="panel panel--now" role="status">
                 <span className="ribbon">The end</span>
-                <h2 className="section-title">{publicView?.headline ?? "The game has ended"}</h2>
-                <p className="section-subtitle">{publicView?.endReason ?? "The final roles are now public."}</p>
+                <h2 className="section-title">
+                  {publicView?.headline ?? "The game has ended"}
+                </h2>
+                <p className="section-subtitle">
+                  {publicView?.endReason ?? "The final roles are now public."}
+                </p>
                 {Boolean(publicView?.notices?.length) && (
                   <details style={{ marginTop: 16 }}>
-                    <summary className="summary-label">How the last day ended</summary>
-                    <ul className="event-list">{publicView?.notices.map((notice, index) =>
-                      <PublicNoticeItem key={index + notice} notice={notice} />)}</ul>
+                    <summary className="summary-label">
+                      How the last day ended
+                    </summary>
+                    <ul className="event-list">
+                      {publicView?.notices.map((notice, index) => (
+                        <PublicNoticeItem
+                          key={index + notice}
+                          notice={notice}
+                        />
+                      ))}
+                    </ul>
                   </details>
                 )}
                 {!showFinalRoles && publicView?.revealedRoles && (
-                  <button className="btn btn--secondary btn--full" style={{ marginTop: 20 }}
-                    onClick={() => setShowFinalRoles(true)}>Reveal all roles</button>
+                  <button
+                    className="btn btn--secondary btn--full"
+                    style={{ marginTop: 20 }}
+                    onClick={() => setShowFinalRoles(true)}
+                  >
+                    Reveal all roles
+                  </button>
                 )}
                 {showFinalRoles && publicView?.revealedRoles && (
                   <ul className="list" style={{ marginTop: 20 }}>
                     {publicView.revealedRoles.map((player) => (
                       <li className="list-row" key={player.playerId}>
-                        <span className="icon-frame"><RoleSprite roleName={player.roleName} size={44} /></span>
+                        <span className="icon-frame">
+                          <RoleSprite roleName={player.roleName} size={44} />
+                        </span>
                         <div className="list-row__main">
-                          <span className="list-row__name">{player.displayName}</span>
-                          <span className="muted small">{player.roleName} · {player.team}{player.alive ? "" : " · dead"}</span>
-                          {player.believedAs && <span className="muted small" style={{ display: "block" }}>Believed they were {player.believedAs}</span>}
+                          <span className="list-row__name">
+                            {player.displayName}
+                          </span>
+                          <span className="muted small">
+                            {player.roleName} · {player.team}
+                            {player.alive ? "" : " · dead"}
+                          </span>
+                          {player.believedAs && (
+                            <span
+                              className="muted small"
+                              style={{ display: "block" }}
+                            >
+                              Believed they were {player.believedAs}
+                            </span>
+                          )}
                         </div>
                       </li>
                     ))}
                   </ul>
                 )}
-                <Link href={"/room/" + code} className="btn btn--full" style={{ marginTop: 20 }}>Return to lobby</Link>
+                <Link
+                  href={"/room/" + code}
+                  className="btn btn--full"
+                  style={{ marginTop: 20 }}
+                >
+                  Return to lobby
+                </Link>
               </section>
             ) : (
               <>
-                <div role="tablist" aria-label="Game sections" className="tab-bar">
-                  <button role="tab" id="town-tab" aria-controls="town-panel"
-                    aria-selected={activeView === "town"} className="tab"
-                    onClick={() => { setActiveView("town"); setRoleVisible(false); }}>Town</button>
-                  <button role="tab" id="role-tab" aria-controls="role-panel"
-                    aria-selected={activeView === "role"} className="tab"
-                    onClick={() => setActiveView("role")}>
+                <div
+                  role="tablist"
+                  aria-label="Game sections"
+                  className="tab-bar"
+                >
+                  <button
+                    role="tab"
+                    id="town-tab"
+                    aria-controls="town-panel"
+                    aria-selected={activeView === "town"}
+                    className="tab"
+                    onClick={() => {
+                      setActiveView("town");
+                      setRoleVisible(false);
+                    }}
+                  >
+                    Town
+                  </button>
+                  <button
+                    role="tab"
+                    id="role-tab"
+                    aria-controls="role-panel"
+                    aria-selected={activeView === "role"}
+                    className="tab"
+                    onClick={() => setActiveView("role")}
+                  >
                     My role
                   </button>
                 </div>
 
                 {activeView === "town" ? (
-                  <div role="tabpanel" id="town-panel" aria-labelledby="town-tab" className="stack">
-                    {publicView?.nominationStage !== "voting" && Boolean(publicView?.notices?.length) && (
-                      <details className="panel">
-                        <summary className="event-summary">
-                          <span>Night &amp; day</span>
-                          {latestEvent && (
-                            <span className="event-summary__latest">
-                              {[latestEvent.action, latestEvent.detail].filter(Boolean).join(" · ")}
-                            </span>
-                          )}
-                        </summary>
-                        <ul className="event-list" aria-label="Events, newest first">
-                          {[...(publicView?.notices ?? [])].slice(0, -1).reverse().map((notice, index) =>
-                            <PublicNoticeItem key={index + "-" + notice} notice={notice} />)}
-                        </ul>
-                      </details>
-                    )}
+                  <div
+                    role="tabpanel"
+                    id="town-panel"
+                    aria-labelledby="town-tab"
+                    className="stack"
+                  >
+                    {publicView?.nominationStage !== "voting" &&
+                      Boolean(publicView?.notices?.length) && (
+                        <details className="panel">
+                          <summary className="event-summary">
+                            <span>Night &amp; day</span>
+                            {latestEvent && (
+                              <span className="event-summary__latest">
+                                {[latestEvent.action, latestEvent.detail]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </span>
+                            )}
+                          </summary>
+                          <ul
+                            className="event-list"
+                            aria-label="Events, newest first"
+                          >
+                            {[...(publicView?.notices ?? [])]
+                              .slice(0, -1)
+                              .reverse()
+                              .map((notice, index) => (
+                                <PublicNoticeItem
+                                  key={index + "-" + notice}
+                                  notice={notice}
+                                />
+                              ))}
+                          </ul>
+                        </details>
+                      )}
                     {game.phase === "night" ? (
                       <section className="panel">
                         <span className="ribbon">Night {game.dayNumber}</span>
                         <h2 className="section-title">The village sleeps</h2>
-                        <p className="section-subtitle">Keep your phone nearby.</p>
+                        <p className="section-subtitle">
+                          Keep your phone nearby.
+                        </p>
                       </section>
                     ) : (
-                      <section className={"panel panel--now" + (publicView?.nominationStage === "voting" ? " panel--voting" : "")}>
-                        {publicView?.nominationStage !== "voting" && <span className="ribbon">Day {game.dayNumber}</span>}
-                        {publicView?.nominationStage === "voting" && publicView.currentNomination ? (
+                      <section
+                        className={
+                          "panel panel--now" +
+                          (publicView?.nominationStage === "voting"
+                            ? " panel--voting"
+                            : "")
+                        }
+                      >
+                        {publicView?.nominationStage !== "voting" && (
+                          <span className="ribbon">Day {game.dayNumber}</span>
+                        )}
+                        {publicView?.nominationStage === "voting" &&
+                        publicView.currentNomination ? (
                           <div className="vote-panel__heading">
                             <div>
                               <p className="eyebrow">Vote in progress</p>
-                              <h2 className="section-title">Voting on {publicView.currentNomination.nomineeName}</h2>
-                              <p className="section-subtitle">{votesPassed}/{voteSeats} seats counted · {publicView.currentVoter?.displayName ?? "Next seat"} now</p>
+                              <h2 className="section-title">
+                                Voting on{" "}
+                                {publicView.currentNomination.nomineeName}
+                              </h2>
+                              <p className="section-subtitle">
+                                {votesPassed}/{voteSeats} seats counted ·{" "}
+                                {publicView.currentVoter?.displayName ??
+                                  "Next seat"}{" "}
+                                now
+                              </p>
                             </div>
                             {voteCountdownSeconds !== null && (
-                              <div className="vote-panel__timer" role="timer" aria-label={`${voteCountdownSeconds} seconds left for this seat`}>
-                                <strong>{voteCountdownSeconds}</strong><span>sec</span>
+                              <div
+                                className="vote-panel__timer"
+                                role="timer"
+                                aria-label={`${voteCountdownSeconds} seconds left for this seat`}
+                              >
+                                <strong>{voteCountdownSeconds}</strong>
+                                <span>sec</span>
                               </div>
                             )}
                           </div>
-                        ) : <h2 className="section-title">{dayTitle}</h2>}
+                        ) : (
+                          <h2 className="section-title">{dayTitle}</h2>
+                        )}
                         {publicView?.dayStage === "discussion" && (
-                          <p className="section-subtitle">Nominations open when the timer ends.</p>
+                          <p className="section-subtitle">
+                            Nominations open when the timer ends.
+                          </p>
                         )}
                         {publicView?.nominationStage === "voting" && (
-                          <div className={"vote-actions vote-actions--compact" + (attention === "vote" ? " vote-actions--urgent" : "")}>
+                          <div
+                            className={
+                              "vote-actions vote-actions--compact" +
+                              (attention === "vote"
+                                ? " vote-actions--urgent"
+                                : "")
+                            }
+                          >
                             <p className="eyebrow">Your vote</p>
-                            {myVoteLocked && <p className="vote-actions__status" role="status">Locked: <strong>{myHandRaised ? "yes" : "no"}</strong></p>}
+                            {myVoteLocked && (
+                              <p className="vote-actions__status" role="status">
+                                Locked:{" "}
+                                <strong>{myHandRaised ? "yes" : "no"}</strong>
+                              </p>
+                            )}
                             {!myVoteLocked && myVoteSeatIndex >= 0 && (
-                              <p className="vote-actions__status" role="status">Your hand is <strong>{myHandRaised ? "up" : "down"}</strong>. {attention === "vote" ? "Your seat is being counted now." : "You can change it until your seat passes."}</p>
+                              <p className="vote-actions__status" role="status">
+                                Your hand is{" "}
+                                <strong>{myHandRaised ? "up" : "down"}</strong>.{" "}
+                                {attention === "vote"
+                                  ? "Your seat is being counted now."
+                                  : "You can change it until your seat passes."}
+                              </p>
                             )}
                             {voteActions.length > 0 ? (
                               <div className="vote-actions__buttons">
                                 {voteActions.map((action) => (
-                                  <button key={action.id} onClick={() => void sendAction(action)}
+                                  <button
+                                    key={action.id}
+                                    onClick={() => void sendAction(action)}
                                     disabled={Boolean(actionId)}
-                                    className={"btn btn--full" + (action.command.vote === false ? " btn--secondary" : "")}>
-                                    {actionId === action.id && <LoaderCircle className="animate-spin" size={18} />}
+                                    className={
+                                      "btn btn--full" +
+                                      (action.command.vote === false
+                                        ? " btn--secondary"
+                                        : "")
+                                    }
+                                  >
+                                    {actionId === action.id && (
+                                      <LoaderCircle
+                                        className="animate-spin"
+                                        size={18}
+                                      />
+                                    )}
                                     {action.label}
                                   </button>
                                 ))}
                               </div>
-                            ) : !myVoteLocked && myVoteSeatIndex < 0 && <p className="muted">You have no vote available in this round.</p>}
-                            {voteActions.length > 0 && publicView?.players.find((player) => player.id === gameRead?.currentPlayerId)?.alive === false && (
-                              <p className="muted small vote-actions__hint">A ghost vote is spent only on yes.</p>
+                            ) : (
+                              !myVoteLocked &&
+                              myVoteSeatIndex < 0 && (
+                                <p className="muted">
+                                  You have no vote available in this round.
+                                </p>
+                              )
                             )}
+                            {voteActions.length > 0 &&
+                              publicView?.players.find(
+                                (player) =>
+                                  player.id === gameRead?.currentPlayerId,
+                              )?.alive === false && (
+                                <p className="muted small vote-actions__hint">
+                                  A ghost vote is spent only on yes.
+                                </p>
+                              )}
                           </div>
                         )}
                         {publicView?.currentNomination && (
-                          <div className={publicView.nominationStage === "voting" ? "vote-panel__body" : ""} style={{ marginTop: publicView.nominationStage === "voting" ? 8 : 16 }}>
+                          <div
+                            className={
+                              publicView.nominationStage === "voting"
+                                ? "vote-panel__body"
+                                : ""
+                            }
+                            style={{
+                              marginTop:
+                                publicView.nominationStage === "voting"
+                                  ? 8
+                                  : 16,
+                            }}
+                          >
                             {publicView.nominationStage !== "voting" && (
                               <>
                                 <p className="eyebrow">Current nomination</p>
-                                <p style={{ fontSize: 22, margin: "6px 0", overflowWrap: "anywhere" }}>
-                                  {publicView.currentNomination.nominatorName ?? "A player"} → {publicView.currentNomination.nomineeName}
+                                <p
+                                  style={{
+                                    fontSize: 22,
+                                    margin: "6px 0",
+                                    overflowWrap: "anywhere",
+                                  }}
+                                >
+                                  {publicView.currentNomination.nominatorName ??
+                                    "A player"}{" "}
+                                  → {publicView.currentNomination.nomineeName}
                                 </p>
                               </>
                             )}
-                            {publicView.nominationStage === "accusation" && <p className="muted">Nominator speaks.</p>}
-                            {publicView.nominationStage === "defense" && <p className="muted">Nominee responds.</p>}
-                            {publicView.nominationStage === "countdown" && <p className="muted">Vote starts with nominee.</p>}
+                            {publicView.nominationStage === "accusation" && (
+                              <p className="muted">Nominator speaks.</p>
+                            )}
+                            {publicView.nominationStage === "defense" && (
+                              <p className="muted">Nominee responds.</p>
+                            )}
+                            {publicView.nominationStage === "countdown" && (
+                              <p className="muted">Vote starts with nominee.</p>
+                            )}
                             {roundTableVote && (
-                              <RoundTable players={publicView.players} currentPlayerId={gameRead?.currentPlayerId}
-                                highlightedPlayerId={publicView.highlightedPlayerId} vote={roundTableVote} />
+                              <RoundTable
+                                players={publicView.players}
+                                currentPlayerId={gameRead?.currentPlayerId}
+                                highlightedPlayerId={
+                                  publicView.highlightedPlayerId
+                                }
+                                vote={roundTableVote}
+                              />
                             )}
                           </div>
                         )}
-                        {publicView?.nominationStage === "countdown" && voteActions.length > 0 && (
-                          <div className="stack vote-actions" style={{ marginTop: 18 }}>
-                            {voteActions.map((action) => (
-                              <button key={action.id} onClick={() => void sendAction(action)}
-                                disabled={Boolean(actionId)}
-                                className={"btn btn--full" + (action.command.vote === false ? " btn--secondary" : "")}>
-                                {action.label}
-                              </button>
-                            ))}
-                            <p className="muted small">You can raise your hand before your seat.</p>
-                          </div>
-                        )}
+                        {publicView?.nominationStage === "countdown" &&
+                          voteActions.length > 0 && (
+                            <div
+                              className="stack vote-actions"
+                              style={{ marginTop: 18 }}
+                            >
+                              {voteActions.map((action) => (
+                                <button
+                                  key={action.id}
+                                  onClick={() => void sendAction(action)}
+                                  disabled={Boolean(actionId)}
+                                  className={
+                                    "btn btn--full" +
+                                    (action.command.vote === false
+                                      ? " btn--secondary"
+                                      : "")
+                                  }
+                                >
+                                  {action.label}
+                                </button>
+                              ))}
+                              <p className="muted small">
+                                You can raise your hand before your seat.
+                              </p>
+                            </div>
+                          )}
                         {nominationActions.length > 0 && (
                           <div style={{ marginTop: 18 }}>
-                            <ActionChoices actions={nominationActions} players={publicView?.players ?? []}
-                              onAction={(action) => void sendAction(action)} busy={Boolean(actionId)}
-                              label="Nominate a player" />
-                            {nominationError && <p role="alert" className="alert" style={{ marginTop: 12 }}>{nominationError}</p>}
+                            <ActionChoices
+                              actions={nominationActions}
+                              players={publicView?.players ?? []}
+                              onAction={(action) => void sendAction(action)}
+                              busy={Boolean(actionId)}
+                              label="Nominate a player"
+                            />
+                            {nominationError && (
+                              <p
+                                role="alert"
+                                className="alert"
+                                style={{ marginTop: 12 }}
+                              >
+                                {nominationError}
+                              </p>
+                            )}
                           </div>
                         )}
                         {hostDayActions.length > 0 && (
@@ -996,8 +1294,14 @@ export default function PlayPage({
                             <p className="eyebrow">Room host controls</p>
                             <div className="stack" style={{ marginTop: 10 }}>
                               {hostDayActions.map((action) => (
-                                <button key={action.id} onClick={() => void sendAction(action)}
-                                  disabled={Boolean(actionId)} className="btn btn--secondary btn--full">{action.label}</button>
+                                <button
+                                  key={action.id}
+                                  onClick={() => void sendAction(action)}
+                                  disabled={Boolean(actionId)}
+                                  className="btn btn--secondary btn--full"
+                                >
+                                  {action.label}
+                                </button>
                               ))}
                             </div>
                           </div>
@@ -1007,91 +1311,201 @@ export default function PlayPage({
 
                     {publicView?.executionBlock && (
                       <section className="panel">
-                        <span className="status status--accent">On the block</span>
-                        <h2 className="section-title" style={{ marginTop: 10 }}>{publicView.executionBlock.nomineeName}</h2>
-                        <p className="muted">{publicView.executionBlock.votes} votes · a later nominee needs more.</p>
+                        <span className="status status--accent">
+                          On the block
+                        </span>
+                        <h2 className="section-title" style={{ marginTop: 10 }}>
+                          {publicView.executionBlock.nomineeName}
+                        </h2>
+                        <p className="muted">
+                          {publicView.executionBlock.votes} votes · a later
+                          nominee needs more.
+                        </p>
                       </section>
                     )}
                     {publicView?.executionBlockTied && (
-                      <p role="status" className="panel">Vote tied. No one on the block.</p>
+                      <p role="status" className="panel">
+                        Vote tied. No one on the block.
+                      </p>
                     )}
 
                     {publicView?.nominationStage !== "voting" && (
                       <section className="panel table-panel">
                         <h2 className="section-title">Around the table</h2>
-                        <p className="section-subtitle">Seats run clockwise from the top.</p>
-                        <RoundTable players={publicView?.players ?? []} currentPlayerId={gameRead?.currentPlayerId}
-                          highlightedPlayerId={publicView?.highlightedPlayerId} />
+                        <p className="section-subtitle">
+                          Seats run clockwise from the top.
+                        </p>
+                        <RoundTable
+                          players={publicView?.players ?? []}
+                          currentPlayerId={gameRead?.currentPlayerId}
+                          highlightedPlayerId={publicView?.highlightedPlayerId}
+                        />
                       </section>
                     )}
                   </div>
                 ) : (
-                  <div role="tabpanel" id="role-panel" aria-labelledby="role-tab">
+                  <div
+                    role="tabpanel"
+                    id="role-panel"
+                    aria-labelledby="role-tab"
+                  >
                     <section className="panel">
                       <span className="ribbon">Private role</span>
                       {!privateView ? (
                         <>
-                          <h2 className="section-title">Waiting for your information</h2>
-                          <p className="muted">Your private role appears here when the game is ready.</p>
+                          <h2 className="section-title">
+                            Waiting for your information
+                          </h2>
+                          <p className="muted">
+                            Your private role appears here when the game is
+                            ready.
+                          </p>
                         </>
                       ) : !canShowRole ? (
                         <>
                           <h2 className="section-title">Only for your eyes</h2>
-                          <p className="muted">Turn your screen away before revealing.</p>
-                          <button className="btn btn--full" style={{ marginTop: 18 }}
-                            onClick={revealRole}>Reveal private view</button>
+                          <p className="muted">
+                            Turn your screen away before revealing.
+                          </p>
+                          <button
+                            className="btn btn--full"
+                            style={{ marginTop: 18 }}
+                            onClick={revealRole}
+                          >
+                            Reveal private view
+                          </button>
                         </>
                       ) : (
                         <>
                           <div className="icon-frame icon-frame--large">
-                            <RoleSprite roleName={privateView.role.name} size={88} />
+                            <RoleSprite
+                              roleName={privateView.role.name}
+                              size={88}
+                            />
                           </div>
-                          <h2 className={
-                            "private-role-name" +
-                            (longestRoleWord >= 12 ? " private-role-name--very-long" :
-                              longestRoleWord >= 10 ? " private-role-name--long" : "")
-                          }>{privateView.role.name}</h2>
-                          <p className={"team-tag team-tag--" + privateView.role.team.toLowerCase()}>{privateView.role.team}</p>
-                          {game.phase === "night" && roleActions.some((action) => action.command.type === "NIGHT_CHOOSE") && (
-                            <p className="status status--accent" style={{ marginTop: 14 }}>Action needed now</p>
-                          )}
+                          <h2
+                            className={
+                              "private-role-name" +
+                              (longestRoleWord >= 12
+                                ? " private-role-name--very-long"
+                                : longestRoleWord >= 10
+                                  ? " private-role-name--long"
+                                  : "")
+                            }
+                          >
+                            {privateView.role.name}
+                          </h2>
+                          <p
+                            className={
+                              "team-tag team-tag--" +
+                              privateView.role.team.toLowerCase()
+                            }
+                          >
+                            {privateView.role.team}
+                          </p>
+                          {game.phase === "night" &&
+                            roleActions.some(
+                              (action) =>
+                                action.command.type === "NIGHT_CHOOSE",
+                            ) && (
+                              <p
+                                className="status status--accent"
+                                style={{ marginTop: 14 }}
+                              >
+                                Action needed now
+                              </p>
+                            )}
                           <div className="divider" />
-                          <p className="ability-text">{privateView.role.ability}</p>
+                          <p className="ability-text">
+                            {privateView.role.ability}
+                          </p>
                           {game.phase === "night" && privateView.prompt && (
-                            <div className="panel panel--now" style={{ marginTop: 22 }}>
+                            <div
+                              className="panel panel--now"
+                              style={{ marginTop: 22 }}
+                            >
                               <p className="eyebrow">What to do now</p>
-                              <p style={{ margin: "8px 0 0" }}>{privateView.prompt}</p>
+                              <p style={{ margin: "8px 0 0" }}>
+                                {privateView.prompt}
+                              </p>
                             </div>
                           )}
                           {roleActions.length > 0 && (
-                            <div className={game.phase === "night" ? "panel panel--now" : ""} style={{ marginTop: 22 }}>
-                              {game.phase === "night" && <h3 className="section-title" style={{ fontSize: 21, marginBottom: 12 }}>Make your choice</h3>}
-                              <ActionChoices actions={roleActions} players={publicView?.players ?? []}
-                                onAction={(action) => void sendAction(action)} busy={Boolean(actionId)}
+                            <div
+                              className={
+                                game.phase === "night" ? "panel panel--now" : ""
+                              }
+                              style={{ marginTop: 22 }}
+                            >
+                              {game.phase === "night" && (
+                                <h3
+                                  className="section-title"
+                                  style={{ fontSize: 21, marginBottom: 12 }}
+                                >
+                                  Make your choice
+                                </h3>
+                              )}
+                              <ActionChoices
+                                actions={roleActions}
+                                players={publicView?.players ?? []}
+                                onAction={(action) => void sendAction(action)}
+                                busy={Boolean(actionId)}
                                 label="Choose a player"
                                 selfId={gameRead?.currentPlayerId}
-                                selfTargetWarning={privateView.role.name === "Imp"
-                                  ? "Choosing yourself kills you tonight. If an eligible Minion is alive, they become the Imp."
-                                  : undefined} />
+                                selfTargetWarning={
+                                  privateView.role.name === "Imp"
+                                    ? "Choosing yourself kills you tonight. If an eligible Minion is alive, they become the Imp."
+                                    : undefined
+                                }
+                              />
                             </div>
                           )}
                           {slayerClaimActions.length > 0 && (
-                            <details className="panel" style={{ marginTop: 22 }}>
-                              <summary className="event-summary">Claim Slayer (optional)</summary>
-                              <p className="section-subtitle">Anyone can claim Slayer during the day. Your shot is announced to the table; only a real Slayer can kill.</p>
+                            <details
+                              className="panel"
+                              style={{ marginTop: 22 }}
+                            >
+                              <summary className="event-summary">
+                                Claim Slayer (optional)
+                              </summary>
+                              <p className="section-subtitle">
+                                Anyone can claim Slayer during the day. Your
+                                shot is announced to the table; only a real
+                                Slayer can kill.
+                              </p>
                               <div style={{ marginTop: 16 }}>
-                                <ActionChoices actions={slayerClaimActions} players={publicView?.players ?? []}
-                                  onAction={(action) => void sendAction(action)} busy={Boolean(actionId)}
-                                  label="Choose a target" />
+                                <ActionChoices
+                                  actions={slayerClaimActions}
+                                  players={publicView?.players ?? []}
+                                  onAction={(action) => void sendAction(action)}
+                                  busy={Boolean(actionId)}
+                                  label="Choose a target"
+                                />
                               </div>
                             </details>
                           )}
                           {privateView.information.length > 0 && (
-                            <section className="panel panel--now" style={{ marginTop: 22 }}>
-                              <h3 className="section-title" style={{ fontSize: 21 }}>Information received</h3>
-                              <ul className="notice-list" style={{ marginTop: 12 }}>
-                                {[...privateView.information].reverse().map((info, index) =>
-                                  <li key={index + "-" + info}><PrivateInformation value={info} /></li>)}
+                            <section
+                              className="panel panel--now"
+                              style={{ marginTop: 22 }}
+                            >
+                              <h3
+                                className="section-title"
+                                style={{ fontSize: 21 }}
+                              >
+                                Information received
+                              </h3>
+                              <ul
+                                className="notice-list"
+                                style={{ marginTop: 12 }}
+                              >
+                                {[...privateView.information]
+                                  .reverse()
+                                  .map((info, index) => (
+                                    <li key={index + "-" + info}>
+                                      <PrivateInformation value={info} />
+                                    </li>
+                                  ))}
                               </ul>
                             </section>
                           )}
@@ -1102,18 +1516,29 @@ export default function PlayPage({
                 )}
               </>
             )}
-            {error && <p role="alert" className="alert" style={{ marginTop: 16 }}>{error}</p>}
+            {error && (
+              <p role="alert" className="alert" style={{ marginTop: 16 }}>
+                {error}
+              </p>
+            )}
           </>
         ) : (
           <section className="panel">
             <h2 className="section-title">No game has started</h2>
-            <p className="muted">{error || "Return to the lobby to wait for the room host."}</p>
-            <Link href={"/room/" + code} className="btn btn--full">Return to lobby</Link>
+            <p className="muted">
+              {error || "Return to the lobby to wait for the room host."}
+            </p>
+            <Link href={"/room/" + code} className="btn btn--full">
+              Return to lobby
+            </Link>
           </section>
         )}
       </div>
       {isRoleIntroductionVisible && privateView && (
-        <PrivateRolePanel privateView={privateView} onAcknowledgeRole={acknowledgeRole} />
+        <PrivateRolePanel
+          privateView={privateView}
+          onAcknowledgeRole={acknowledgeRole}
+        />
       )}
     </main>
   );

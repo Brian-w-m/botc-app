@@ -21,8 +21,8 @@ describe("ActionChoices", () => {
       }),
     );
     expect(html).toContain("<select");
-    expect(html).toContain("<option value=\"a\">Alex</option>");
-    expect(html).toContain("<option value=\"b\">Bea</option>");
+    expect(html).toContain('<option value="a">Alex</option>');
+    expect(html).toContain('<option value="b">Bea</option>');
     expect(html).not.toContain("Nominate Alex</button>");
   });
 });
