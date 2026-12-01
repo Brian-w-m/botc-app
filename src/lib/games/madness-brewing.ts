@@ -148,11 +148,15 @@ export function generateMadnessBrewingLineupCandidates(
   const townsfolkRoles = byTeam("Townsfolk");
   const outsiderRoles = byTeam("Outsider");
   const minionRoles = byTeam("Minion");
+  const demonRoles = shuffle(byTeam("Demon"), random);
   let attempts = 0;
   while (candidates.size < desiredCount && attempts < desiredCount * 100) {
     attempts++;
     const minions = shuffle(minionRoles, random).slice(0, minionCount);
-    const demons = shuffle(byTeam("Demon"), random).slice(0, 1);
+    const includedDemons = new Set([...candidates.values()].map((lineup) => lineup.find((id) => roleMap[id].team === "Demon")));
+    const missingDemons = demonRoles.filter((id) => !includedDemons.has(id));
+    const demonId = missingDemons.length ? missingDemons[0] : shuffle(demonRoles, random)[0];
+    const demons = [demonId];
     const modifier = sharedOutsiderSetupModifier({
       minionRoleIds: minions,
       demonRoleId: demons[0],
@@ -166,6 +170,30 @@ export function generateMadnessBrewingLineupCandidates(
   }
 
   return [...candidates.values()];
+}
+
+export function extractRecentMadnessBrewingLineups(
+  games: Array<{ publicState?: unknown; secretState?: unknown }>,
+) {
+  const roleIdByName = new Map(roles.map((role) => [role.name, role.id]));
+  const lineups = games.flatMap((game) => {
+    const secret = game.secretState as { players?: Array<{ realRole?: unknown }> } | undefined;
+    const actualRoles = secret?.players?.map((player) => player.realRole);
+    if (actualRoles?.length && actualRoles.every((id): id is string => typeof id === "string" && Boolean(roleCountById(id)))) {
+      return isValidMadnessBrewingLineup(actualRoles.length, actualRoles) ? [actualRoles] : [];
+    }
+    const publicState = game.publicState as { revealedRoles?: Array<{ roleName?: unknown }> } | undefined;
+    const revealed = publicState?.revealedRoles?.map((player) =>
+      typeof player.roleName === "string" ? roleIdByName.get(player.roleName) : undefined,
+    );
+    return revealed?.length && revealed.every((id): id is string => Boolean(id)) &&
+      isValidMadnessBrewingLineup(revealed.length, revealed) ? [revealed] : [];
+  });
+  return [...new Map(lineups.map((lineup) => [canonicalMadnessBrewingLineup(lineup), lineup])).values()];
+}
+
+function roleCountById(id: string) {
+  return Object.hasOwn(roleMap, id);
 }
 
 type P = {

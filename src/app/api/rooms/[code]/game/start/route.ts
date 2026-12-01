@@ -8,9 +8,10 @@ import { getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 import { createGameRandomSeed, createSeededRandom } from "@/lib/games/random";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { scheduleBotAction } from "@/lib/games/bots";
-import { selectTroubleBrewingLineup } from "@/lib/games/storyteller-setup";
+import { extractRecentTroubleBrewingLineups, selectTroubleBrewingLineup } from "@/lib/games/storyteller-setup";
 import { chooseStorytellerSetupDecisions } from "@/lib/games/storyteller-decisions";
 import { chooseMadnessBrewingSetup, selectMadnessBrewingLineup } from "@/lib/games/madness-brewing-setup";
+import { extractRecentMadnessBrewingLineups } from "@/lib/games/madness-brewing";
 
 const startSchema = z.object({ commandId: z.string().uuid(), rulesetId: z.string().optional() });
 
@@ -97,9 +98,21 @@ export async function POST(
   }
 
   const seed = createGameRandomSeed();
+  const { data: history, error: historyError } = await supabase
+    .from("game_history")
+    .select("public_state")
+    .eq("room_id", room.id)
+    .eq("ruleset_id", ruleset.id)
+    .order("game_number", { ascending: false })
+    .limit(20);
+  if (historyError) logSupabaseError("Recent game setups lookup failed", historyError);
+  const historyGames = (history ?? []).map((game) => ({ publicState: game.public_state }));
+  const recentLineups = ruleset.id === TROUBLE_BREWING_RULESET_ID
+    ? extractRecentTroubleBrewingLineups(historyGames)
+    : extractRecentMadnessBrewingLineups(historyGames);
   const lineupSelection = ruleset.id === TROUBLE_BREWING_RULESET_ID
-    ? await selectTroubleBrewingLineup({ playerCount: activePlayers.length, random: createSeededRandom(`${seed}:opening-lineup`) })
-    : await selectMadnessBrewingLineup({ playerCount: activePlayers.length, random: createSeededRandom(`${seed}:opening-lineup`) });
+    ? await selectTroubleBrewingLineup({ playerCount: activePlayers.length, random: createSeededRandom(`${seed}:opening-lineup`), recentLineups })
+    : await selectMadnessBrewingLineup({ playerCount: activePlayers.length, random: createSeededRandom(`${seed}:opening-lineup`), recentLineups });
   const gameParticipants = activePlayers.map((player) => ({
     id: player.id,
     displayName: player.display_name,

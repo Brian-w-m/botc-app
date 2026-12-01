@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { chooseBalancedLineup } from "@/lib/games/lineup-selection";
 import {
   canonicalTroubleBrewingLineup,
   generateTroubleBrewingLineupCandidates,
@@ -40,10 +41,6 @@ const responseJsonSchema = {
 };
 
 const GEMINI_REQUEST_TIMEOUT_MS = 20_000;
-
-function pick<T>(values: T[], random: () => number) {
-  return values[Math.floor(random() * values.length)];
-}
 
 async function scoreCandidates(playerCount: number, candidates: string[][]) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -188,12 +185,13 @@ export async function selectTroubleBrewingLineup({
 
   try {
     const scores = await scoreCandidates(playerCount, selectionPool);
-    const ranked = scores
-      .map((item) => ({ ...item, lineup: selectionPool[item.candidateIndex] }))
-      .sort((a, b) => b.score - a.score);
-    const shortlistSize = Math.max(1, Math.ceil(ranked.length / 3));
     return {
-      roleLineup: pick(ranked.slice(0, shortlistSize), random).lineup,
+      roleLineup: chooseBalancedLineup({
+        scoredLineups: scores.map((item) => ({ ...item, lineup: selectionPool[item.candidateIndex] })),
+        roles: troubleBrewingRoles,
+        recentLineups,
+        random,
+      }),
       source: "gemini",
     };
   } catch (error) {
@@ -202,7 +200,12 @@ export async function selectTroubleBrewingLineup({
       reason: error instanceof Error ? error.message : "Unknown Gemini error.",
     });
     return {
-      roleLineup: pick(selectionPool, random),
+      roleLineup: chooseBalancedLineup({
+        scoredLineups: selectionPool.map((lineup) => ({ score: 0, lineup })),
+        roles: troubleBrewingRoles,
+        recentLineups,
+        random,
+      }),
       source: "seeded-random-fallback",
     };
   }

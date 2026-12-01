@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { GameInitializationOptions } from "@/domain/game/types";
+import { chooseBalancedLineup } from "@/lib/games/lineup-selection";
 import {
   generateMadnessBrewingLineupCandidates,
   madnessBrewingRoles,
@@ -20,10 +21,12 @@ function pick<T>(items: T[], random: () => number) {
   return items[Math.floor(random() * items.length)];
 }
 
-async function requestJson<T>(prompt: string, schema: unknown, parse: (value: unknown) => T) {
+async function requestJson<T>(kind: "lineup" | "setup", prompt: string, schema: unknown, parse: (value: unknown) => T) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+  const startedAt = Date.now();
+  console.info(`Gemini Madness Brewing ${kind} request`, { model, input: prompt });
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
@@ -44,36 +47,54 @@ async function requestJson<T>(prompt: string, schema: unknown, parse: (value: un
   if (!response.ok) throw new Error(`Gemini returned HTTP ${response.status}: ${body?.error?.message ?? "Request failed."}`);
   const text = body?.candidates?.[0]?.content?.parts?.find((part) => part.text)?.text;
   if (!text) throw new Error("Gemini returned no decision.");
+  console.info(`Gemini Madness Brewing ${kind} response`, {
+    model,
+    elapsedMs: Date.now() - startedAt,
+    output: text,
+  });
   return parse(JSON.parse(text));
 }
 
-export async function selectMadnessBrewingLineup({ playerCount, random }: { playerCount: number; random: () => number }): Promise<MadnessLineupSelection> {
-  const candidates = generateMadnessBrewingLineupCandidates(playerCount, random, 32);
-  if (!candidates.length) throw new Error("No legal Madness Brewing lineups are available.");
+export async function selectMadnessBrewingLineup({ playerCount, random, recentLineups = [] }: { playerCount: number; random: () => number; recentLineups?: string[][] }): Promise<MadnessLineupSelection> {
+  const candidates = generateMadnessBrewingLineupCandidates(playerCount, random, 32, recentLineups);
+  const availableCandidates = candidates.length
+    ? candidates
+    : generateMadnessBrewingLineupCandidates(playerCount, random, 32);
+  if (!availableCandidates.length) throw new Error("No legal Madness Brewing lineups are available.");
   const prompt = [
     `Score each legal Madness Brewing role lineup from 0 to 100 for expected balance and an engaging game with ${playerCount} players.`,
     "Favor useful information, meaningful evil counterplay, role interactions, and a plausible path for either team to win. Consider the different Demon abilities and legal Outsider modifiers. Do not modify candidates or claim a lineup guarantees equal win rates.",
     "Madness Brewing is a custom script. Score only the supplied candidates and return one score for every candidateIndex.",
-    JSON.stringify({ roleCatalog: madnessBrewingRoles.map(({ id, name, team, ability }) => ({ id, name, team, ability })), candidates: candidates.map((roleIds, candidateIndex) => ({ candidateIndex, roleIds })) }),
+    JSON.stringify({ roleCatalog: madnessBrewingRoles.map(({ id, name, team, ability }) => ({ id, name, team, ability })), recentLineups, candidates: availableCandidates.map((roleIds, candidateIndex) => ({ candidateIndex, roleIds })) }),
   ].join("\n\n");
   try {
-    const parsed = await requestJson(prompt, {
+    const parsed = await requestJson("lineup", prompt, {
       type: "OBJECT", properties: { scores: { type: "ARRAY", items: { type: "OBJECT", properties: { candidateIndex: { type: "INTEGER" }, score: { type: "INTEGER" } }, required: ["candidateIndex", "score"] } } }, required: ["scores"],
     }, (value) => scoreSchema.parse(value));
     const seen = new Set<number>();
     for (const score of parsed.scores) {
-      if (score.candidateIndex >= candidates.length || seen.has(score.candidateIndex)) throw new Error("Gemini returned invalid scores.");
+      if (score.candidateIndex >= availableCandidates.length || seen.has(score.candidateIndex)) throw new Error("Gemini returned invalid scores.");
       seen.add(score.candidateIndex);
     }
-    if (seen.size !== candidates.length) throw new Error("Gemini did not score every candidate.");
-    const ranked = parsed.scores.map((item) => ({ ...item, lineup: candidates[item.candidateIndex] })).sort((a, b) => b.score - a.score);
-    const shortlist = ranked.slice(0, Math.max(1, Math.ceil(ranked.length / 3)));
-    return { roleLineup: pick(shortlist, random).lineup, source: "gemini" };
+    if (seen.size !== availableCandidates.length) throw new Error("Gemini did not score every candidate.");
+    const scored = parsed.scores.map((item) => ({ ...item, lineup: availableCandidates[item.candidateIndex] }));
+    return {
+      roleLineup: chooseBalancedLineup({ scoredLineups: scored, roles: madnessBrewingRoles, recentLineups, random }),
+      source: "gemini",
+    };
   } catch (error) {
     console.warn("Gemini Madness Brewing lineup selection unavailable; using a seeded-random legal lineup.", {
       reason: error instanceof Error ? error.message : String(error),
     });
-    return { roleLineup: pick(candidates, random), source: "seeded-random-fallback" };
+    return {
+      roleLineup: chooseBalancedLineup({
+        scoredLineups: availableCandidates.map((lineup) => ({ score: 0, lineup })),
+        roles: madnessBrewingRoles,
+        recentLineups,
+        random,
+      }),
+      source: "seeded-random-fallback",
+    };
   }
 }
 
@@ -106,7 +127,7 @@ export async function chooseMadnessBrewingSetup({ secretState, random }: { secre
     demonBluffs: shuffle(legalBluffs, random).slice(0, 3).map((role) => role.id),
   });
   try {
-    const choices = await requestJson([
+    const choices = await requestJson("setup", [
       "Choose legal Madness Brewing setup information: a Drunk Townsfolk disguise if present, the Lunatic's believed Demon if present, the Marionette's believed Townsfolk if present, and three distinct out-of-play Townsfolk Demon bluffs.",
       "Keep the role assignments and rules unchanged. Use only supplied seats and role IDs. Return an empty role string when that character is absent.",
       JSON.stringify({ players: players.map((player) => ({ seat: seatById.get(player.id), role: player.realRole, believedRole: player.role, team: player.team })), legalDrunkBeliefs: drunk ? legalDrunk.map((role) => role.id) : [], legalLunaticDemons: lunatic ? demonRoles.filter((role) => played.has(role.id)).map((role) => role.id) : [], legalMarionetteBeliefs: marionette ? townsfolk.map((role) => role.id) : [], legalBluffs: legalBluffs.map((role) => role.id) }),

@@ -11,6 +11,7 @@ import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { selectTroubleBrewingLineup, extractRecentTroubleBrewingLineups } from "@/lib/games/storyteller-setup";
 import { chooseStorytellerSetupDecisions } from "@/lib/games/storyteller-decisions";
 import { chooseMadnessBrewingSetup, selectMadnessBrewingLineup } from "@/lib/games/madness-brewing-setup";
+import { extractRecentMadnessBrewingLineups } from "@/lib/games/madness-brewing";
 
 const restartSchema = z.object({ commandId: z.string().uuid(), rulesetId: z.string().optional() });
 
@@ -129,7 +130,7 @@ export async function POST(
     isBot: player.is_bot,
   }));
   if (ruleset.id === TROUBLE_BREWING_RULESET_ID) {
-    const { data: history, error: historyError } = await supabase.from("game_history").select("public_state").eq("room_id", room.id).order("game_number", { ascending: false }).limit(10);
+    const { data: history, error: historyError } = await supabase.from("game_history").select("public_state").eq("room_id", room.id).eq("ruleset_id", ruleset.id).order("game_number", { ascending: false }).limit(20);
     if (historyError) logSupabaseError("Recent game setups lookup failed", historyError);
     const recentLineups = previousGame.ruleset_id === TROUBLE_BREWING_RULESET_ID
       ? extractRecentTroubleBrewingLineups([{ publicState: previousGame.public_state, secretState: previousGame.secret_state }, ...(history ?? []).map((game) => ({ publicState: game.public_state }))])
@@ -138,7 +139,21 @@ export async function POST(
     lineupSource = selection.source;
     setupOptions = { roleLineup: selection.roleLineup };
   } else {
-    const selection = await selectMadnessBrewingLineup({ playerCount: players.length, random: createSeededRandom(`${seed}:opening-lineup`) });
+    const { data: history, error: historyError } = await supabase
+      .from("game_history")
+      .select("public_state")
+      .eq("room_id", room.id)
+      .eq("ruleset_id", ruleset.id)
+      .order("game_number", { ascending: false })
+      .limit(20);
+    if (historyError) logSupabaseError("Recent Madness Brewing setups lookup failed", historyError);
+    const recentLineups = extractRecentMadnessBrewingLineups([
+      ...(previousGame.ruleset_id === ruleset.id
+        ? [{ publicState: previousGame.public_state, secretState: previousGame.secret_state }]
+        : []),
+      ...(history ?? []).map((game) => ({ publicState: game.public_state })),
+    ]);
+    const selection = await selectMadnessBrewingLineup({ playerCount: players.length, random: createSeededRandom(`${seed}:opening-lineup`), recentLineups });
     lineupSource = selection.source;
     setupOptions = { roleLineup: selection.roleLineup };
   }
