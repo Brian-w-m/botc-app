@@ -24,7 +24,10 @@ export function rememberPlayerSession(
       namedSessionKey(normalizedCode, displayName),
       token,
     );
-    window.localStorage.setItem(seatLabelKey(normalizedCode, displayName), displayName.trim());
+    window.localStorage.setItem(
+      seatLabelKey(normalizedCode, displayName),
+      displayName.trim(),
+    );
     // Older versions stored an unlabelled latest seat. It must not be used for
     // automatic recovery on a device shared by multiple players.
     window.localStorage.removeItem(latestSessionKey(normalizedCode));
@@ -49,21 +52,25 @@ export function listSavedPlayerSessions(code?: string): SavedPlayerSession[] {
   for (let index = 0; index < window.localStorage.length; index++) {
     const key = window.localStorage.key(index);
     const match = key?.match(/^nightfall:reconnect:([A-HJ-NP-Z2-9]{6}):(.+)$/);
-    if (!key || !match || (normalizedCode && match[1] !== normalizedCode)) continue;
+    if (!key || !match || (normalizedCode && match[1] !== normalizedCode))
+      continue;
     if (!window.localStorage.getItem(key)) continue;
     try {
       saved.push({
         code: match[1],
         displayName:
-          window.localStorage.getItem(seatLabelKey(match[1], decodeURIComponent(match[2])))
-          ?? decodeURIComponent(match[2]),
+          window.localStorage.getItem(
+            seatLabelKey(match[1], decodeURIComponent(match[2])),
+          ) ?? decodeURIComponent(match[2]),
       });
     } catch {
       // Ignore malformed keys left by old or unrelated browser data.
     }
   }
-  return saved.sort((a, b) =>
-    a.code.localeCompare(b.code) || a.displayName.localeCompare(b.displayName),
+  return saved.sort(
+    (a, b) =>
+      a.code.localeCompare(b.code) ||
+      a.displayName.localeCompare(b.displayName),
   );
 }
 
@@ -83,7 +90,10 @@ export function forgetSavedPlayerSession(code: string, displayName: string) {
   if (token && getPlayerSession(normalizedCode) === token) {
     window.sessionStorage.removeItem(tabSessionKey(normalizedCode));
   }
-  if (token && window.localStorage.getItem(latestSessionKey(normalizedCode)) === token) {
+  if (
+    token &&
+    window.localStorage.getItem(latestSessionKey(normalizedCode)) === token
+  ) {
     window.localStorage.removeItem(latestSessionKey(normalizedCode));
   }
 }

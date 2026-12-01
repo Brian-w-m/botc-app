@@ -22,12 +22,15 @@ export function getActionAttention({
     Boolean(playerId) &&
     publicView.currentVoter?.playerId === playerId &&
     actions.some((action) => action.command.type === "VOTE")
-  ) return "vote";
+  )
+    return "vote";
 
   if (
     hasUnreadInformation ||
-    (phase === "night" && actions.some((action) => action.command.type === "NIGHT_CHOOSE"))
-  ) return "private";
+    (phase === "night" &&
+      actions.some((action) => action.command.type === "NIGHT_CHOOSE"))
+  )
+    return "private";
 
   return null;
 }

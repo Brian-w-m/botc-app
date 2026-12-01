@@ -21,23 +21,33 @@ const votingView = (currentVoterId: string): PublicGameView => ({
 
 describe("action attention", () => {
   it("signals a private night choice without using the role or action name", () => {
-    expect(getActionAttention({
-      phase: "night", privateView: privateView("NIGHT_CHOOSE"),
-      playerId: "player-1", hasUnreadInformation: false,
-    })).toBe("private");
+    expect(
+      getActionAttention({
+        phase: "night",
+        privateView: privateView("NIGHT_CHOOSE"),
+        playerId: "player-1",
+        hasUnreadInformation: false,
+      }),
+    ).toBe("private");
   });
 
   it("does not treat an optional day ability as an urgent action", () => {
-    expect(getActionAttention({
-      phase: "day", privateView: privateView("SLAYER_SHOT"),
-      playerId: "player-1", hasUnreadInformation: false,
-    })).toBeNull();
+    expect(
+      getActionAttention({
+        phase: "day",
+        privateView: privateView("SLAYER_SHOT"),
+        playerId: "player-1",
+        hasUnreadInformation: false,
+      }),
+    ).toBeNull();
   });
 
   it("signals only the current voter and prioritizes a short vote window", () => {
     const common = {
-      phase: "day", privateView: privateView("VOTE"),
-      publicView: votingView("player-1"), hasUnreadInformation: true,
+      phase: "day",
+      privateView: privateView("VOTE"),
+      publicView: votingView("player-1"),
+      hasUnreadInformation: true,
     };
     expect(getActionAttention({ ...common, playerId: "player-1" })).toBe("vote");
     expect(getActionAttention({ ...common, playerId: "player-2" })).toBe("private");

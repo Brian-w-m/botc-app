@@ -54,7 +54,13 @@ export async function POST(
     logLabel: "Game start",
   });
   if (!loaded.ok) return loaded.response;
-  const { room, player: actor, game: existingGame, commandSeen, players: activePlayers } = loaded.context;
+  const {
+    room,
+    player: actor,
+    game: existingGame,
+    commandSeen,
+    players: activePlayers,
+  } = loaded.context;
   if (!actor.is_host)
     return NextResponse.json(
       { error: "Only the room creator can start this game." },
@@ -63,9 +69,16 @@ export async function POST(
 
   if (existingGame) {
     if (commandSeen) {
-      return NextResponse.json({ gameId: existingGame.id, version: existingGame.version, duplicate: true });
+      return NextResponse.json({
+        gameId: existingGame.id,
+        version: existingGame.version,
+        duplicate: true,
+      });
     }
-    return NextResponse.json({ error: "A game has already started in this room." }, { status: 409 });
+    return NextResponse.json(
+      { error: "A game has already started in this room." },
+      { status: 409 },
+    );
   }
 
   const ruleset = getRuleset(TROUBLE_BREWING_RULESET_ID);
@@ -105,7 +118,9 @@ export async function POST(
     isHost: player.is_host,
     isBot: player.is_bot,
   }));
-  let storytellerSetupChoices: Awaited<ReturnType<typeof chooseStorytellerSetupDecisions>>;
+  let storytellerSetupChoices: Awaited<
+    ReturnType<typeof chooseStorytellerSetupDecisions>
+  >;
   try {
     const previewState = ruleset.createInitialState(
       gameParticipants,
@@ -128,15 +143,26 @@ export async function POST(
     .gt("session_expires_at", new Date().toISOString())
     .order("joined_at", { ascending: true });
   if (latestPlayersError) {
-    logSupabaseError("Lobby recheck after lineup selection failed", latestPlayersError);
-    return NextResponse.json({ error: "Could not confirm the lobby is unchanged." }, { status: 500 });
+    logSupabaseError(
+      "Lobby recheck after lineup selection failed",
+      latestPlayersError,
+    );
+    return NextResponse.json(
+      { error: "Could not confirm the lobby is unchanged." },
+      { status: 500 },
+    );
   }
   if (
     (latestPlayers ?? []).length !== activePlayers.length ||
-    (latestPlayers ?? []).some((player, index) => player.id !== activePlayers[index]?.id)
+    (latestPlayers ?? []).some(
+      (player, index) => player.id !== activePlayers[index]?.id,
+    )
   ) {
     return NextResponse.json(
-      { error: "The lobby changed while the opening lineup was being selected. Try starting again." },
+      {
+        error:
+          "The lobby changed while the opening lineup was being selected. Try starting again.",
+      },
       { status: 409 },
     );
   }
@@ -147,7 +173,11 @@ export async function POST(
       createSeededRandom(seed),
       {
         roleLineup: lineupSelection.roleLineup,
-        aiEnabled: lineupSelection.source === "gemini" && Boolean(process.env.GEMINI_API_KEY?.trim()) && Boolean(storytellerSetupChoices) && !storytellerSetupChoices?.storytellerDecisions?.aiFailed,
+        aiEnabled:
+          lineupSelection.source === "gemini" &&
+          Boolean(process.env.GEMINI_API_KEY?.trim()) &&
+          Boolean(storytellerSetupChoices) &&
+          !storytellerSetupChoices?.storytellerDecisions?.aiFailed,
         ...storytellerSetupChoices,
       },
     );

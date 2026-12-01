@@ -10,12 +10,24 @@ import {
 class MemoryStorage implements Storage {
   private entries = new Map<string, string>();
 
-  get length() { return this.entries.size; }
-  clear() { this.entries.clear(); }
-  getItem(key: string) { return this.entries.get(key) ?? null; }
-  key(index: number) { return [...this.entries.keys()][index] ?? null; }
-  removeItem(key: string) { this.entries.delete(key); }
-  setItem(key: string, value: string) { this.entries.set(key, value); }
+  get length() {
+    return this.entries.size;
+  }
+  clear() {
+    this.entries.clear();
+  }
+  getItem(key: string) {
+    return this.entries.get(key) ?? null;
+  }
+  key(index: number) {
+    return [...this.entries.keys()][index] ?? null;
+  }
+  removeItem(key: string) {
+    this.entries.delete(key);
+  }
+  setItem(key: string, value: string) {
+    this.entries.set(key, value);
+  }
 }
 
 describe("local player seats", () => {
@@ -51,8 +63,6 @@ describe("local player seats", () => {
     forgetSavedPlayerSession("7KQ2MP", "Alex");
 
     expect(getPlayerSession("7KQ2MP")).toBe("blair-token");
-    expect(listSavedPlayerSessions("7KQ2MP")).toEqual([
-      { code: "7KQ2MP", displayName: "Blair" },
-    ]);
+    expect(listSavedPlayerSessions("7KQ2MP")).toEqual([{ code: "7KQ2MP", displayName: "Blair" }]);
   });
 });

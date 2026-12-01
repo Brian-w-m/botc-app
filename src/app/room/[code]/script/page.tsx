@@ -19,14 +19,23 @@ export default async function TroubleBrewingScriptPage({
       <header className="page-header">
         <div className="header-inner">
           <div className="header-top">
-            <Link href={gameHref} className="text-link">← Game</Link>
+            <Link href={gameHref} className="text-link">
+              ← Game
+            </Link>
           </div>
-          <p className="eyebrow" style={{ marginTop: 20 }}>The script</p>
+          <p className="eyebrow" style={{ marginTop: 20 }}>
+            The script
+          </p>
           <h1 className="page-title page-title--display">Trouble Brewing</h1>
         </div>
       </header>
       <div className="app-container">
-        <ScriptGuide roles={troubleBrewingRoles} counts={troubleBrewingSetupCounts} gameHref={gameHref} roomCode={code} />
+        <ScriptGuide
+          roles={troubleBrewingRoles}
+          counts={troubleBrewingSetupCounts}
+          gameHref={gameHref}
+          roomCode={code}
+        />
       </div>
     </main>
   );

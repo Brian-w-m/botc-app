@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSeededRandom } from "@/lib/games/random-core";
-import {
-  isValidTroubleBrewingLineup,
-} from "@/lib/games/trouble-brewing";
+import { isValidTroubleBrewingLineup } from "@/lib/games/trouble-brewing";
 
 vi.mock("server-only", () => ({}));
 
@@ -22,7 +20,8 @@ describe("Gemini opening lineup selection", () => {
       candidateIndex,
       score: candidateIndex,
     }));
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ error: { message: "Service unavailable" } }), {
           status: 503,
@@ -30,12 +29,15 @@ describe("Gemini opening lineup selection", () => {
         }),
       )
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({
-          candidates: [{ content: { parts: [{ text: JSON.stringify({ scores }) }] } }],
-        }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
+        new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: JSON.stringify({ scores }) }] } }],
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
       );
     vi.stubGlobal("fetch", fetchMock);
 

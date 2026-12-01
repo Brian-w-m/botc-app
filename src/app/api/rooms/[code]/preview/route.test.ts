@@ -48,9 +48,7 @@ describe("public room preview", () => {
       status: "in_progress",
     });
     expect(roomQuery.select).toHaveBeenCalledWith("id, status, host_display_name");
-    expect(consumeRateLimit).toHaveBeenCalledWith(
-      expect.any(Request), expect.anything(), "room-preview", 30, 600,
-    );
+    expect(consumeRateLimit).toHaveBeenCalledWith(expect.any(Request), expect.anything(), "room-preview", 30, 600);
   });
 
   it("does not reveal room details after the lookup limit", async () => {
@@ -60,7 +58,9 @@ describe("public room preview", () => {
       retryAfterSeconds: 42,
     });
     const from = vi.fn();
-    vi.mocked(createAdminClient).mockReturnValue({ from } as unknown as NonNullable<ReturnType<typeof createAdminClient>>);
+    vi.mocked(createAdminClient).mockReturnValue({ from } as unknown as NonNullable<
+      ReturnType<typeof createAdminClient>
+    >);
 
     const response = await GET(new Request("http://localhost/api/rooms/7KQ2MP/preview"), {
       params: Promise.resolve({ code: "7KQ2MP" }),

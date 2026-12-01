@@ -15,10 +15,17 @@ export default function ScriptSetup({
   const manuallyChosen = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`/api/rooms/${roomCode}/preview`, { signal: controller.signal, cache: "no-store" })
-      .then((response) => response.ok ? response.json() : null)
+    void fetch(`/api/rooms/${roomCode}/preview`, {
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then((response) => (response.ok ? response.json() : null))
       .then((preview: { playerCount?: number } | null) => {
-        if (!manuallyChosen.current && preview?.playerCount && counts[preview.playerCount])
+        if (
+          !manuallyChosen.current &&
+          preview?.playerCount &&
+          counts[preview.playerCount]
+        )
           setPlayerCount(preview.playerCount);
       })
       .catch(() => undefined);
@@ -29,17 +36,30 @@ export default function ScriptSetup({
   return (
     <section className="panel" aria-labelledby="setup-heading">
       <span className="ribbon">Player setup</span>
-      <h2 id="setup-heading" className="section-title">Seats at the table</h2>
-      <p className="section-subtitle">Choose a player count to see the base team mix, before character effects. These counts do not reveal the characters in your game.</p>
+      <h2 id="setup-heading" className="section-title">
+        Seats at the table
+      </h2>
+      <p className="section-subtitle">
+        Choose a player count to see the base team mix, before character
+        effects. These counts do not reveal the characters in your game.
+      </p>
       <div className="field-group" style={{ marginTop: 18 }}>
-        <label className="field-label" htmlFor="setup-count">Number of players</label>
-        <select id="setup-count" className="field" value={playerCount}
+        <label className="field-label" htmlFor="setup-count">
+          Number of players
+        </label>
+        <select
+          id="setup-count"
+          className="field"
+          value={playerCount}
           onChange={(event) => {
             manuallyChosen.current = true;
             setPlayerCount(Number(event.target.value));
-          }}>
+          }}
+        >
           {Object.keys(counts).map((count) => (
-            <option value={count} key={count}>{count} players</option>
+            <option value={count} key={count}>
+              {count} players
+            </option>
           ))}
         </select>
       </div>
@@ -51,7 +71,10 @@ export default function ScriptSetup({
           </li>
         ))}
       </ul>
-      <p className="muted small">If the Baron is in play, two Outsiders replace two Townsfolk. This guide does not show whether the Baron is in play.</p>
+      <p className="muted small">
+        If the Baron is in play, two Outsiders replace two Townsfolk. This guide
+        does not show whether the Baron is in play.
+      </p>
     </section>
   );
 }

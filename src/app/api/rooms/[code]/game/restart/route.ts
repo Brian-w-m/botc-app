@@ -8,7 +8,10 @@ import { createGameRandomSeed, createSeededRandom } from "@/lib/games/random";
 import { getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 import { scheduleBotAction } from "@/lib/games/bots";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
-import { selectTroubleBrewingLineup, extractRecentTroubleBrewingLineups } from "@/lib/games/storyteller-setup";
+import {
+  selectTroubleBrewingLineup,
+  extractRecentTroubleBrewingLineups,
+} from "@/lib/games/storyteller-setup";
 import { chooseStorytellerSetupDecisions } from "@/lib/games/storyteller-decisions";
 
 const restartSchema = z.object({ commandId: z.string().uuid() });
@@ -69,7 +72,10 @@ export async function POST(
     .eq("command_id", parsed.data.commandId)
     .maybeSingle();
   if (priorRestartError) {
-    logSupabaseError("Game restart idempotency lookup failed", priorRestartError);
+    logSupabaseError(
+      "Game restart idempotency lookup failed",
+      priorRestartError,
+    );
     return NextResponse.json(
       { error: "Could not verify the previous restart request." },
       { status: 500 },
@@ -132,9 +138,13 @@ export async function POST(
       .eq("room_id", room.id)
       .order("game_number", { ascending: false })
       .limit(10);
-    if (historyError) logSupabaseError("Recent game setups lookup failed", historyError);
+    if (historyError)
+      logSupabaseError("Recent game setups lookup failed", historyError);
     const recentLineups = extractRecentTroubleBrewingLineups([
-      { publicState: previousGame.public_state, secretState: previousGame.secret_state },
+      {
+        publicState: previousGame.public_state,
+        secretState: previousGame.secret_state,
+      },
       ...(history ?? []).map((game) => ({ publicState: game.public_state })),
     ]);
     const selection = await selectTroubleBrewingLineup({
@@ -154,7 +164,11 @@ export async function POST(
       secretState: previewState.secretState,
     });
     setupOptions = { ...setupOptions, ...storytellerChoices };
-    setupOptions.aiEnabled = selection.source === "gemini" && Boolean(process.env.GEMINI_API_KEY?.trim()) && Boolean(storytellerChoices) && !storytellerChoices?.storytellerDecisions?.aiFailed;
+    setupOptions.aiEnabled =
+      selection.source === "gemini" &&
+      Boolean(process.env.GEMINI_API_KEY?.trim()) &&
+      Boolean(storytellerChoices) &&
+      !storytellerChoices?.storytellerDecisions?.aiFailed;
   }
   const { data: latestPlayers, error: latestPlayersError } = await supabase
     .from("players")
@@ -164,15 +178,26 @@ export async function POST(
     .gt("session_expires_at", new Date().toISOString())
     .order("joined_at", { ascending: true });
   if (latestPlayersError) {
-    logSupabaseError("Lobby recheck after lineup selection failed", latestPlayersError);
-    return NextResponse.json({ error: "Could not confirm the lobby is unchanged." }, { status: 500 });
+    logSupabaseError(
+      "Lobby recheck after lineup selection failed",
+      latestPlayersError,
+    );
+    return NextResponse.json(
+      { error: "Could not confirm the lobby is unchanged." },
+      { status: 500 },
+    );
   }
   if (
     (latestPlayers ?? []).length !== players.length ||
-    (latestPlayers ?? []).some((player, index) => player.id !== players[index]?.id)
+    (latestPlayers ?? []).some(
+      (player, index) => player.id !== players[index]?.id,
+    )
   ) {
     return NextResponse.json(
-      { error: "The player list changed while the opening lineup was being selected. Try starting again." },
+      {
+        error:
+          "The player list changed while the opening lineup was being selected. Try starting again.",
+      },
       { status: 409 },
     );
   }
