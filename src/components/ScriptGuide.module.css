@@ -1,8 +1,24 @@
-.guideSection { margin-bottom: 24px; }
-.teamStack { margin-top: 20px; }
-.teamStack > * + * { margin-top: 22px; }
-.teamHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
-.teamToggle {
+.guide-section {
+  margin-bottom: 24px;
+}
+
+.team-stack {
+  margin-top: 20px;
+}
+
+.team-stack > * + * {
+  margin-top: 22px;
+}
+
+.team-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.team-toggle {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -14,11 +30,26 @@
   background: transparent;
   color: inherit;
 }
-.teamToggle:hover { background: rgb(29 20 8 / 12%); }
-.teamToggleIcon { display: inline-block; font-size: 18px; transform: rotate(180deg); }
-.teamToggle[aria-expanded="false"] .teamToggleIcon { transform: none; }
-.anchorTarget { scroll-margin-top: 24px; }
-.roleList {
+
+.team-toggle:hover {
+  background: rgb(29 20 8 / 12%);
+}
+
+.team-toggle-icon {
+  display: inline-block;
+  font-size: 18px;
+  transform: rotate(180deg);
+}
+
+.team-toggle[aria-expanded="false"] .team-toggle-icon {
+  transform: none;
+}
+
+.anchor-target {
+  scroll-margin-top: 24px;
+}
+
+.role-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
@@ -26,10 +57,21 @@
   padding: 0;
   list-style: none;
 }
-.roleList[hidden] { display: none; }
-.roleCard { border: 3px solid var(--frame); background: var(--panel); }
-.roleCard[open] { border-color: var(--accent); }
-.roleSummary {
+
+.role-list[hidden] {
+  display: none;
+}
+
+.role-card {
+  border: 3px solid var(--frame);
+  background: var(--panel);
+}
+
+.role-card[open] {
+  border-color: var(--accent);
+}
+
+.role-summary {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -38,29 +80,83 @@
   cursor: pointer;
   list-style: none;
 }
-.roleSummary::-webkit-details-marker { display: none; }
-.roleName {
+
+.role-summary::-webkit-details-marker {
+  display: none;
+}
+
+.role-name {
   min-width: 0;
   flex: 1;
   overflow-wrap: anywhere;
   font-size: 20px;
   line-height: 1.35;
 }
-.expandLabel { flex: none; color: var(--accent); font-size: 14px; }
-.roleCard[open] .expandLabel { transform: rotate(180deg); }
-.roleDetails {
+
+.expand-label {
+  flex: none;
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.role-card[open] .expand-label {
+  transform: rotate(180deg);
+}
+
+.role-details {
   margin: 0 10px 12px 74px;
   padding-top: 8px;
   border-top: 2px solid var(--frame);
 }
-.roleDetails p { margin: 0; font-size: 18px; line-height: 1.5; }
-.helpSection { margin: 0 0 24px; }
-.helpSummary { min-height: 44px; cursor: pointer; list-style: none; font-size: 20px; }
-.helpSummary::-webkit-details-marker { display: none; }
-.helpSummary span { color: var(--accent); }
-.helpSection details[open] .helpSummary span { display: inline-block; transform: rotate(180deg); }
-.glossary { margin: 16px 0 0; }
-.glossary > div + div { margin-top: 14px; padding-top: 14px; border-top: 2px solid var(--frame); }
-.glossary dt { color: var(--accent); }
-.glossary dd { margin: 3px 0 0; }
-.anchorTarget + a { margin-top: 24px; }
+
+.role-details p {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.help-section {
+  margin: 0 0 24px;
+}
+
+.help-summary {
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 20px;
+}
+
+.help-summary::-webkit-details-marker {
+  display: none;
+}
+
+.help-summary span {
+  color: var(--accent);
+}
+
+.help-section details[open] .help-summary span {
+  display: inline-block;
+  transform: rotate(180deg);
+}
+
+.glossary {
+  margin: 16px 0 0;
+}
+
+.glossary > div + div {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 2px solid var(--frame);
+}
+
+.glossary dt {
+  color: var(--accent);
+}
+
+.glossary dd {
+  margin: 3px 0 0;
+}
+
+.anchor-target + a {
+  margin-top: 24px;
+}

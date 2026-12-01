@@ -10,22 +10,40 @@ export async function GET(
   const { code: rawCode } = await params;
   const code = rawCode.toUpperCase();
   if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
-    return NextResponse.json({ error: "Check the six-character room code." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Check the six-character room code." },
+      { status: 400 },
+    );
   }
 
   const supabase = createAdminClient();
   if (!supabase) {
-    return NextResponse.json({ error: "Table details are unavailable right now." }, { status: 503 });
+    return NextResponse.json(
+      { error: "Table details are unavailable right now." },
+      { status: 503 },
+    );
   }
 
-  const rateLimit = await consumeRateLimit(request, supabase, "room-preview", 30, 10 * 60);
+  const rateLimit = await consumeRateLimit(
+    request,
+    supabase,
+    "room-preview",
+    30,
+    10 * 60,
+  );
   if (rateLimit.unavailable) {
-    return NextResponse.json({ error: "Table details are unavailable right now." }, { status: 503 });
+    return NextResponse.json(
+      { error: "Table details are unavailable right now." },
+      { status: 503 },
+    );
   }
   if (!rateLimit.allowed) {
     return NextResponse.json(
       { error: "Too many table lookups. Try again later." },
-      { status: 429, headers: { "Retry-After": String(rateLimit.retryAfterSeconds) } },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+      },
     );
   }
 
@@ -36,10 +54,16 @@ export async function GET(
     .maybeSingle();
   if (roomError) {
     logSupabaseError("Public room preview failed", roomError);
-    return NextResponse.json({ error: "Table details are unavailable right now." }, { status: 503 });
+    return NextResponse.json(
+      { error: "Table details are unavailable right now." },
+      { status: 503 },
+    );
   }
   if (!room) {
-    return NextResponse.json({ error: "No table has that code. Check with your group." }, { status: 404 });
+    return NextResponse.json(
+      { error: "No table has that code. Check with your group." },
+      { status: 404 },
+    );
   }
 
   const { count, error: countError } = await supabase
@@ -50,7 +74,10 @@ export async function GET(
     .gt("session_expires_at", new Date().toISOString());
   if (countError) {
     logSupabaseError("Public room count failed", countError);
-    return NextResponse.json({ error: "Table details are unavailable right now." }, { status: 503 });
+    return NextResponse.json(
+      { error: "Table details are unavailable right now." },
+      { status: 503 },
+    );
   }
 
   return NextResponse.json(
@@ -58,11 +85,12 @@ export async function GET(
       script: "Trouble Brewing",
       hostName: room.host_display_name,
       playerCount: count ?? 0,
-      status: room.status === "in_progress"
-        ? "in_progress"
-        : room.status === "finished"
-          ? "finished"
-          : "gathering",
+      status:
+        room.status === "in_progress"
+          ? "in_progress"
+          : room.status === "finished"
+            ? "finished"
+            : "gathering",
     },
     { headers: { "Cache-Control": "no-store" } },
   );

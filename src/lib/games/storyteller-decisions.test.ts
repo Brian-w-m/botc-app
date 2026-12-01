@@ -18,13 +18,28 @@ describe("Gemini Storyteller decisions", () => {
   it("selects a legal Mayor redirection using anonymized game state", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
     vi.stubEnv("GEMINI_MODEL", "test-model");
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      candidates: [{ content: { parts: [{ text: JSON.stringify({
-        decisionType: "mayor_redirect",
-        selectedOption: "seat-2",
-        roleId: "",
-      }) }] } }],
-    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      decisionType: "mayor_redirect",
+                      selectedOption: "seat-2",
+                      roleId: "",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await chooseStorytellerNightDecision({
@@ -55,16 +70,35 @@ describe("Gemini Storyteller decisions", () => {
   it("selects a legal false count for an impaired Empath due to wake next", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
     vi.stubEnv("GEMINI_MODEL", "test-model");
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      candidates: [{ content: { parts: [{ text: JSON.stringify({ decisions: [{
-        playerSeat: 1,
-        kind: "empath",
-        count: 2,
-        firstTargetSeat: -1,
-        secondTargetSeat: -1,
-        roleId: "",
-      }] }) }] } }],
-    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      decisions: [
+                        {
+                          playerSeat: 1,
+                          kind: "empath",
+                          count: 2,
+                          firstTargetSeat: -1,
+                          secondTargetSeat: -1,
+                          roleId: "",
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await chooseStorytellerInformationDecisions({
@@ -92,17 +126,32 @@ describe("Gemini Storyteller decisions", () => {
   it("selects legal Drunk, red herring, and Demon bluff setup choices", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
     vi.stubEnv("GEMINI_MODEL", "test-model");
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      candidates: [{ content: { parts: [{ text: JSON.stringify({
-        drunkBelievedRole: "librarian",
-        redHerringSeat: 0,
-        demonBluffs: ["investigator", "monk", "soldier"],
-        initialInfoCount: -1,
-        initialInfoFirstTargetSeat: -1,
-        initialInfoSecondTargetSeat: -1,
-        initialInfoRoleId: "",
-      }) }] } }],
-    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      drunkBelievedRole: "librarian",
+                      redHerringSeat: 0,
+                      demonBluffs: ["investigator", "monk", "soldier"],
+                      initialInfoCount: -1,
+                      initialInfoFirstTargetSeat: -1,
+                      initialInfoSecondTargetSeat: -1,
+                      initialInfoRoleId: "",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await chooseStorytellerSetupDecisions({
@@ -111,11 +160,32 @@ describe("Gemini Storyteller decisions", () => {
         players: [
           { id: "player-0", role: "chef", realRole: "chef", team: "Townsfolk", alive: true, poisoned: false },
           { id: "player-1", role: "empath", realRole: "empath", team: "Townsfolk", alive: true, poisoned: false },
-          { id: "player-2", role: "fortune-teller", realRole: "fortune-teller", team: "Townsfolk", alive: true, poisoned: false },
-          { id: "player-3", role: "undertaker", realRole: "undertaker", team: "Townsfolk", alive: true, poisoned: false },
+          {
+            id: "player-2",
+            role: "fortune-teller",
+            realRole: "fortune-teller",
+            team: "Townsfolk",
+            alive: true,
+            poisoned: false,
+          },
+          {
+            id: "player-3",
+            role: "undertaker",
+            realRole: "undertaker",
+            team: "Townsfolk",
+            alive: true,
+            poisoned: false,
+          },
           { id: "player-4", role: "virgin", realRole: "virgin", team: "Townsfolk", alive: true, poisoned: false },
           { id: "player-5", role: "chef", realRole: "drunk", team: "Outsider", alive: true, poisoned: false },
-          { id: "player-6", role: "scarlet-woman", realRole: "scarlet-woman", team: "Minion", alive: true, poisoned: false },
+          {
+            id: "player-6",
+            role: "scarlet-woman",
+            realRole: "scarlet-woman",
+            team: "Minion",
+            alive: true,
+            poisoned: false,
+          },
           { id: "player-7", role: "imp", realRole: "imp", team: "Demon", alive: true, poisoned: false },
         ],
       },

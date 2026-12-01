@@ -29,7 +29,9 @@ export default function ActionChoices({
 
   const playerName = (id: string) => {
     const player = players.find((item) => item.id === id);
-    return player ? player.displayName + (player.alive ? "" : " · dead") : "Player";
+    return player
+      ? player.displayName + (player.alive ? "" : " · dead")
+      : "Player";
   };
   const targetId = (action: Action) =>
     typeof action.command.targetPlayerId === "string"
@@ -39,7 +41,9 @@ export default function ActionChoices({
         : null;
   const targeted = actions.filter((action) => targetId(action) !== null);
   const direct = actions.filter((action) => targetId(action) === null);
-  const firstIds = [...new Set(targeted.map((action) => targetId(action) as string))];
+  const firstIds = [
+    ...new Set(targeted.map((action) => targetId(action) as string)),
+  ];
   const needsSecond = targeted.some(
     (action) => typeof action.command.secondTargetPlayerId === "string",
   );
@@ -63,7 +67,9 @@ export default function ActionChoices({
     <div className="stack">
       {targeted.length > 0 && (
         <div>
-          <label className="field-label" htmlFor={fieldId + "-target"}>{label}</label>
+          <label className="field-label" htmlFor={fieldId + "-target"}>
+            {label}
+          </label>
           <select
             className="field"
             id={fieldId + "-target"}
@@ -74,35 +80,67 @@ export default function ActionChoices({
             }}
           >
             <option value="">Choose a player</option>
-            {firstIds.map((id) => <option key={id} value={id}>{playerName(id)}</option>)}
+            {firstIds.map((id) => (
+              <option key={id} value={id}>
+                {playerName(id)}
+              </option>
+            ))}
           </select>
           {needsSecond && (
             <div className="field-group">
-              <label className="field-label" htmlFor={fieldId + "-second"}>Second player</label>
-              <select className="field" id={fieldId + "-second"} value={validSecond}
-                onChange={(event) => setSecond(event.target.value)} disabled={!validFirst}>
+              <label className="field-label" htmlFor={fieldId + "-second"}>
+                Second player
+              </label>
+              <select
+                className="field"
+                id={fieldId + "-second"}
+                value={validSecond}
+                onChange={(event) => setSecond(event.target.value)}
+                disabled={!validFirst}
+              >
                 <option value="">Choose a second player</option>
-                {secondIds.map((id) => <option key={id} value={id}>{playerName(id)}</option>)}
+                {secondIds.map((id) => (
+                  <option key={id} value={id}>
+                    {playerName(id)}
+                  </option>
+                ))}
               </select>
             </div>
           )}
           {selected && (
             <p className="field-help" style={{ marginTop: 12 }}>
-              Selected: {playerName(validFirst)}{needsSecond ? ` and ${playerName(validSecond)}` : ""}
+              Selected: {playerName(validFirst)}
+              {needsSecond ? ` and ${playerName(validSecond)}` : ""}
             </p>
           )}
           {selected && validFirst === selfId && selfTargetWarning && (
-            <p className="alert" role="status" style={{ marginTop: 10 }}>{selfTargetWarning}</p>
+            <p className="alert" role="status" style={{ marginTop: 10 }}>
+              {selfTargetWarning}
+            </p>
           )}
-          <button className="btn btn--full" style={{ marginTop: 16 }}
-            disabled={busy || !selected} onClick={() => selected && onAction(selected)}>
-            {selected ? needsSecond ? "Confirm both choices" : "Confirm choice" : "Choose a player"}
+          <button
+            className="btn btn--full"
+            style={{ marginTop: 16 }}
+            disabled={busy || !selected}
+            onClick={() => selected && onAction(selected)}
+          >
+            {selected
+              ? needsSecond
+                ? "Confirm both choices"
+                : "Confirm choice"
+              : "Choose a player"}
           </button>
         </div>
       )}
       {direct.map((action) => (
-        <button className="btn btn--secondary btn--full" key={action.id}
-          disabled={busy} onClick={() => onAction(action)}>{action.label}</button>
+        <button
+          className="btn btn--secondary btn--full"
+          key={action.id}
+          disabled={busy}
+          onClick={() => onAction(action)}
+        >
+          {action.label}
+        </button>
       ))}
     </div>
   );

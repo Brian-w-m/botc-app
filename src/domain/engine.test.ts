@@ -22,12 +22,9 @@ describe("game state transitions", () => {
       dayNumber: 1,
       version: 1,
     });
-    expect(() =>
-      transition(
-        { ...initial, players: initial.players.slice(0, 3) },
-        { type: "START_GAME" },
-      ),
-    ).toThrowError(EngineError);
+    expect(() => transition({ ...initial, players: initial.players.slice(0, 3) }, { type: "START_GAME" })).toThrowError(
+      EngineError,
+    );
   });
 
   it("moves between night and day and increments the day on each new night", () => {
@@ -51,13 +48,13 @@ describe("game state transitions", () => {
 
   it("rejects unknown and already-dead players", () => {
     const night = transition(initial, { type: "START_GAME" });
-    expect(() =>
-      transition(night, { type: "PLAYER_DIED", playerId: "missing" }),
-    ).toThrowError(expect.objectContaining({ code: "PLAYER_NOT_FOUND" }));
+    expect(() => transition(night, { type: "PLAYER_DIED", playerId: "missing" })).toThrowError(
+      expect.objectContaining({ code: "PLAYER_NOT_FOUND" }),
+    );
     const dead = transition(night, { type: "PLAYER_DIED", playerId: "p1" });
-    expect(() =>
-      transition(dead, { type: "PLAYER_DIED", playerId: "p1" }),
-    ).toThrowError(expect.objectContaining({ code: "PLAYER_ALREADY_DEAD" }));
+    expect(() => transition(dead, { type: "PLAYER_DIED", playerId: "p1" })).toThrowError(
+      expect.objectContaining({ code: "PLAYER_ALREADY_DEAD" }),
+    );
   });
 
   it("does not allow day to begin from lobby", () => {

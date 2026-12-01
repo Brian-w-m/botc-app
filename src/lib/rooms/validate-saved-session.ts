@@ -11,18 +11,26 @@ export async function inspectSavedPlayerSession(
   });
   if (response.status === 401 || response.status === 404)
     return { valid: false, gameInProgress: false };
-  if (!response.ok) throw new Error("Could not check your saved seat. Try again.");
+  if (!response.ok)
+    throw new Error("Could not check your saved seat. Try again.");
 
-  const room = await response.json() as {
+  const room = (await response.json()) as {
     currentPlayerId?: string;
     players?: Array<{ id: string; display_name: string }>;
     game?: { phase: string } | null;
   };
-  const valid = room.players?.some((player) =>
-    player.id === room.currentPlayerId
-    && player.display_name.toLocaleLowerCase() === displayName.trim().toLocaleLowerCase(),
-  ) ?? false;
-  return { valid, gameInProgress: valid && Boolean(room.game && room.game.phase !== "finished") };
+  const valid =
+    room.players?.some(
+      (player) =>
+        player.id === room.currentPlayerId &&
+        player.display_name.toLocaleLowerCase() ===
+          displayName.trim().toLocaleLowerCase(),
+    ) ?? false;
+  return {
+    valid,
+    gameInProgress:
+      valid && Boolean(room.game && room.game.phase !== "finished"),
+  };
 }
 
 export async function validateSavedPlayerSession(
@@ -31,5 +39,6 @@ export async function validateSavedPlayerSession(
   token: string,
   signal?: AbortSignal,
 ): Promise<boolean> {
-  return (await inspectSavedPlayerSession(code, displayName, token, signal)).valid;
+  return (await inspectSavedPlayerSession(code, displayName, token, signal))
+    .valid;
 }

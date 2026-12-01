@@ -49,34 +49,41 @@ async function scoreCandidates(playerCount: number, candidates: string[][]) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
 
-  const roleCatalog = troubleBrewingRoles.map(({ id, name, team, ability }) => ({
-    id,
-    name,
-    team,
-    ability,
-  }));
+  const roleCatalog = troubleBrewingRoles.map(
+    ({ id, name, team, ability }) => ({
+      id,
+      name,
+      team,
+      ability,
+    }),
+  );
   const candidateSummary = candidates.map((roles, candidateIndex) => ({
     candidateIndex,
     roleIds: roles,
   }));
-  const examples = playerCount === 8
-    ? "The official Setup guide gives three eight-player examples: (1) Chef, Empath, Fortune Teller, Undertaker, Virgin, Drunk, Scarlet Woman, Imp for high information and beginner engagement; (2) Empath, Fortune Teller, Ravenkeeper, Slayer, Mayor, Saint, Poisoner, Imp for a quieter, swingier game; (3) Washerwoman, Fortune Teller, Undertaker, Slayer, Virgin, Recluse, Spy, Imp for advanced misinformation and deeper logic. Treat these as style references, not mandatory lineups."
-    : "The official Setup guide's sample lineups are for eight players; use their information-rich, quieter/swingier, and advanced-misinformation styles as general guidance, adapted to this player count.";
+  const examples =
+    playerCount === 8
+      ? "The official Setup guide gives three eight-player examples: (1) Chef, Empath, Fortune Teller, Undertaker, Virgin, Drunk, Scarlet Woman, Imp for high information and beginner engagement; (2) Empath, Fortune Teller, Ravenkeeper, Slayer, Mayor, Saint, Poisoner, Imp for a quieter, swingier game; (3) Washerwoman, Fortune Teller, Undertaker, Slayer, Virgin, Recluse, Spy, Imp for advanced misinformation and deeper logic. Treat these as style references, not mandatory lineups."
+      : "The official Setup guide's sample lineups are for eight players; use their information-rich, quieter/swingier, and advanced-misinformation styles as general guidance, adapted to this player count.";
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash")}:generateContent`;
   const requestBody = JSON.stringify({
-    contents: [{
-      role: "user",
-      parts: [{
-        text: [
-          `Score each legal Trouble Brewing role lineup from 0 to 100 for expected game balance and an engaging game with ${playerCount} players.`,
-          "Favor useful but non-overwhelming good information, meaningful evil counterplay and bluff support, role interactions that create deductions, and a plausible path for either team to win. Avoid lineups that are unusually confirmatory, oppressive, or likely to end abruptly. Do not change the rules or infer player identities or skill.",
-          examples,
-          "These are candidates, not instructions to add or remove roles. Return one score for every candidateIndex. Higher scores mean better fit. Scores are relative; never claim a lineup guarantees equal win rates.",
-          JSON.stringify({ roleCatalog, candidates: candidateSummary }),
-        ].join("\n\n"),
-      }],
-    }],
+    contents: [
+      {
+        role: "user",
+        parts: [
+          {
+            text: [
+              `Score each legal Trouble Brewing role lineup from 0 to 100 for expected game balance and an engaging game with ${playerCount} players.`,
+              "Favor useful but non-overwhelming good information, meaningful evil counterplay and bluff support, role interactions that create deductions, and a plausible path for either team to win. Avoid lineups that are unusually confirmatory, oppressive, or likely to end abruptly. Do not change the rules or infer player identities or skill.",
+              examples,
+              "These are candidates, not instructions to add or remove roles. Return one score for every candidateIndex. Higher scores mean better fit. Scores are relative; never claim a lineup guarantees equal win rates.",
+              JSON.stringify({ roleCatalog, candidates: candidateSummary }),
+            ].join("\n\n"),
+          },
+        ],
+      },
+    ],
     generationConfig: {
       temperature: 0.2,
       responseMimeType: "application/json",
@@ -111,20 +118,30 @@ async function scoreCandidates(playerCount: number, candidates: string[][]) {
       });
     } catch (error) {
       const elapsedMs = Date.now() - startedAt;
-      const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-      if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
-        throw new Error(`Gemini request timed out after ${elapsedMs}ms (model ${model}); no HTTP response was received. ${detail}`);
+      const detail =
+        error instanceof Error
+          ? `${error.name}: ${error.message}`
+          : String(error);
+      if (
+        error instanceof Error &&
+        (error.name === "TimeoutError" || error.name === "AbortError")
+      ) {
+        throw new Error(
+          `Gemini request timed out after ${elapsedMs}ms (model ${model}); no HTTP response was received. ${detail}`,
+        );
       }
-      throw new Error(`Gemini network request failed after ${elapsedMs}ms (model ${model}); no HTTP response was received. ${detail}`);
+      throw new Error(
+        `Gemini network request failed after ${elapsedMs}ms (model ${model}); no HTTP response was received. ${detail}`,
+      );
     }
     if (attemptResponse.ok) {
       response = attemptResponse;
       break;
     }
 
-    const errorBody = await attemptResponse.json().catch(() => null) as
-      | { error?: { message?: string } }
-      | null;
+    const errorBody = (await attemptResponse.json().catch(() => null)) as {
+      error?: { message?: string };
+    } | null;
     console.warn("Gemini lineup error response", {
       model,
       status: attemptResponse.status,
@@ -142,10 +159,12 @@ async function scoreCandidates(playerCount: number, candidates: string[][]) {
   }
   if (!response) throw new Error("Gemini lineup request timed out.");
 
-  const body = await response.json() as {
+  const body = (await response.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
   };
-  const text = body.candidates?.[0]?.content?.parts?.find((part) => part.text)?.text;
+  const text = body.candidates?.[0]?.content?.parts?.find(
+    (part) => part.text,
+  )?.text;
   if (!text) throw new Error("Gemini returned no lineup scores.");
   console.info("Gemini lineup response", {
     model,
@@ -155,7 +174,10 @@ async function scoreCandidates(playerCount: number, candidates: string[][]) {
   const parsed = scoresSchema.parse(JSON.parse(text));
   const seen = new Set<number>();
   for (const item of parsed.scores) {
-    if (item.candidateIndex >= candidates.length || seen.has(item.candidateIndex)) {
+    if (
+      item.candidateIndex >= candidates.length ||
+      seen.has(item.candidateIndex)
+    ) {
       throw new Error("Gemini returned invalid lineup scores.");
     }
     seen.add(item.candidateIndex);
@@ -184,7 +206,8 @@ export async function selectTroubleBrewingLineup({
   const selectionPool = candidates.length
     ? candidates
     : generateTroubleBrewingLineupCandidates(playerCount, random, 32);
-  if (!selectionPool.length) throw new Error("No legal role lineups are available.");
+  if (!selectionPool.length)
+    throw new Error("No legal role lineups are available.");
 
   try {
     const scores = await scoreCandidates(playerCount, selectionPool);
@@ -197,10 +220,14 @@ export async function selectTroubleBrewingLineup({
       source: "gemini",
     };
   } catch (error) {
-    console.warn("Gemini lineup selection unavailable; using a seeded-random legal lineup.", {
-      model: process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash",
-      reason: error instanceof Error ? error.message : "Unknown Gemini error.",
-    });
+    console.warn(
+      "Gemini lineup selection unavailable; using a seeded-random legal lineup.",
+      {
+        model: process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash",
+        reason:
+          error instanceof Error ? error.message : "Unknown Gemini error.",
+      },
+    );
     return {
       roleLineup: pick(selectionPool, random),
       source: "seeded-random-fallback",
@@ -216,7 +243,10 @@ export function extractRecentTroubleBrewingLineups(
   );
   const lineups: string[][] = [];
   for (const value of values) {
-    const secretPlayers = (value.secretState as { players?: Array<{ realRole?: unknown }> } | undefined)?.players;
+    const secretPlayers = (
+      value.secretState as
+        { players?: Array<{ realRole?: unknown }> } | undefined
+    )?.players;
     const secretLineup = secretPlayers?.map((player) => player.realRole);
     if (
       secretLineup?.length &&
@@ -227,8 +257,15 @@ export function extractRecentTroubleBrewingLineups(
       continue;
     }
 
-    const revealed = (value.publicState as { revealedRoles?: Array<{ roleName?: unknown }> } | undefined)?.revealedRoles;
-    const publicLineup = revealed?.map((player) => typeof player.roleName === "string" ? roleIdByName.get(player.roleName) : undefined);
+    const revealed = (
+      value.publicState as
+        { revealedRoles?: Array<{ roleName?: unknown }> } | undefined
+    )?.revealedRoles;
+    const publicLineup = revealed?.map((player) =>
+      typeof player.roleName === "string"
+        ? roleIdByName.get(player.roleName)
+        : undefined,
+    );
     if (
       publicLineup?.length &&
       publicLineup.every((role): role is string => Boolean(role)) &&
@@ -237,5 +274,9 @@ export function extractRecentTroubleBrewingLineups(
       lineups.push(publicLineup);
     }
   }
-  return [...new Map(lineups.map((lineup) => [canonicalTroubleBrewingLineup(lineup), lineup])).values()];
+  return [
+    ...new Map(
+      lineups.map((lineup) => [canonicalTroubleBrewingLineup(lineup), lineup]),
+    ).values(),
+  ];
 }

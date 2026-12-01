@@ -41,29 +41,55 @@ export default function SavedSeatPicker({
     setBusy(key);
     setError("");
     try {
-      const result = await inspectSavedPlayerSession(seat.code, seat.displayName, token);
+      const result = await inspectSavedPlayerSession(
+        seat.code,
+        seat.displayName,
+        token,
+      );
       if (!result.valid) {
-        setError(`The saved seat for ${seat.displayName} no longer works. Ask your group before joining again.`);
+        setError(
+          `The saved seat for ${seat.displayName} no longer works. Ask your group before joining again.`,
+        );
         return;
       }
       selectPlayerSession(seat.code, seat.displayName);
       if (onSelected) onSelected(seat.code, result.gameInProgress);
-      else window.location.assign(`/room/${seat.code}${result.gameInProgress ? "/play" : ""}`);
+      else
+        window.location.assign(
+          `/room/${seat.code}${result.gameInProgress ? "/play" : ""}`,
+        );
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not check this seat. Try again.");
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not check this seat. Try again.",
+      );
     } finally {
       setBusy("");
     }
   }
 
   return (
-    <section className={embedded ? "" : "panel"} aria-label="Saved seats on this device">
+    <section
+      className={embedded ? "" : "panel"}
+      aria-label="Saved seats on this device"
+    >
       {!embedded && <span className="ribbon">Return to your table</span>}
-      <h3 className="section-title" style={{ fontSize: 20, marginTop: embedded ? 0 : 14 }}>Continue a saved seat</h3>
-      <p className="field-help">Choose your own seat on this device. Each player’s role is private.</p>
+      <h3
+        className="section-title"
+        style={{ fontSize: 20, marginTop: embedded ? 0 : 14 }}
+      >
+        Continue a saved seat
+      </h3>
+      <p className="field-help">
+        Choose your own seat on this device. Each player’s role is private.
+      </p>
       <ul className="list" style={{ marginTop: 12 }}>
         {saved.map((seat) => (
-          <li key={`${seat.code}:${seat.displayName}`} className="list-row row--wrap">
+          <li
+            key={`${seat.code}:${seat.displayName}`}
+            className="list-row row--wrap"
+          >
             <div className="list-row__main">
               <span className="list-row__name">{seat.displayName}</span>
               <span className="muted">Room {seat.code}</span>
@@ -74,12 +100,18 @@ export default function SavedSeatPicker({
               disabled={Boolean(busy)}
               onClick={() => void chooseSeat(seat)}
             >
-              {busy === `${seat.code}:${seat.displayName}` ? "Checking…" : "Continue"}
+              {busy === `${seat.code}:${seat.displayName}`
+                ? "Checking…"
+                : "Continue"}
             </button>
           </li>
         ))}
       </ul>
-      {error && <p role="alert" className="alert" style={{ marginTop: 12 }}>{error}</p>}
+      {error && (
+        <p role="alert" className="alert" style={{ marginTop: 12 }}>
+          {error}
+        </p>
+      )}
     </section>
   );
 }
