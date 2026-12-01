@@ -10,17 +10,28 @@ import type {
   StorytellerDecisionOverrides,
 } from "@/domain/game/types";
 import { GameCommandError } from "@/domain/game/types";
+import {
+  sharedAbilityWorks,
+  sharedApplyPoisonerPick,
+  sharedEmpathCount,
+  sharedEvilRegistrationChoices,
+  sharedFortuneTellerResult,
+  sharedMayorWinsAtThree,
+  sharedOutsiderSetupModifier,
+  sharedProtectedFromDemon,
+  sharedPromoteToImp,
+  sharedRavenkeeperRevealRole,
+  sharedRegistersAs,
+  sharedRegistersAsEvil,
+  sharedSaintWinsEvilOnExecution,
+  sharedSlayerTargetIsDemon,
+  sharedStartingInformation,
+} from "@/lib/games/shared-role-mechanics";
+import { sharedRoleDefinition } from "@/lib/games/shared-role-definitions";
+import type { SharedRoleDefinition } from "@/lib/games/shared-role-definitions";
 
 type Team = "Townsfolk" | "Outsider" | "Minion" | "Demon";
-export type TroubleBrewingRole = {
-  id: string;
-  name: string;
-  team: Team;
-  ability: string;
-  first?: boolean;
-  repeat?: boolean;
-  once?: boolean;
-};
+export type TroubleBrewingRole = SharedRoleDefinition;
 const roles: TroubleBrewingRole[] = [
   {
     id: "washerwoman",
@@ -29,14 +40,7 @@ const roles: TroubleBrewingRole[] = [
     ability: "At the start, learn two players; one is a named Townsfolk.",
     first: true,
   },
-  {
-    id: "librarian",
-    name: "Librarian",
-    team: "Townsfolk",
-    ability:
-      "At the start, learn two players; one is a named Outsider (or learn that none are in play).",
-    first: true,
-  },
+  sharedRoleDefinition("librarian", "trouble-brewing"),
   {
     id: "investigator",
     name: "Investigator",
@@ -52,21 +56,8 @@ const roles: TroubleBrewingRole[] = [
       "At the start, learn how many neighboring pairs of evil players there are.",
     first: true,
   },
-  {
-    id: "empath",
-    name: "Empath",
-    team: "Townsfolk",
-    ability: "Each night, learn how many alive neighbors are evil.",
-    repeat: true,
-  },
-  {
-    id: "fortune-teller",
-    name: "Fortune Teller",
-    team: "Townsfolk",
-    ability:
-      "Each night, choose two players; learn whether either is the Demon or your red herring.",
-    repeat: true,
-  },
+  sharedRoleDefinition("empath", "trouble-brewing"),
+  sharedRoleDefinition("fortune-teller", "trouble-brewing"),
   {
     id: "undertaker",
     name: "Undertaker",
@@ -74,20 +65,8 @@ const roles: TroubleBrewingRole[] = [
     ability: "After an execution, learn that player's character that night.",
     repeat: true,
   },
-  {
-    id: "monk",
-    name: "Monk",
-    team: "Townsfolk",
-    ability: "Each night after the first, protect a player from the Demon.",
-    repeat: true,
-  },
-  {
-    id: "ravenkeeper",
-    name: "Ravenkeeper",
-    team: "Townsfolk",
-    ability: "If killed at night, choose a player and learn their character.",
-    repeat: true,
-  },
+  sharedRoleDefinition("monk", "trouble-brewing"),
+  sharedRoleDefinition("ravenkeeper", "trouble-brewing"),
   {
     id: "virgin",
     name: "Virgin",
@@ -95,27 +74,9 @@ const roles: TroubleBrewingRole[] = [
     ability: "The first Townsfolk to nominate you is executed immediately.",
     once: true,
   },
-  {
-    id: "slayer",
-    name: "Slayer",
-    team: "Townsfolk",
-    ability:
-      "Once per game during the day, publicly choose a player; the Demon dies if chosen.",
-    once: true,
-  },
-  {
-    id: "soldier",
-    name: "Soldier",
-    team: "Townsfolk",
-    ability: "The Demon cannot kill you at night.",
-  },
-  {
-    id: "mayor",
-    name: "Mayor",
-    team: "Townsfolk",
-    ability:
-      "If only three live and no execution occurs, good may win; a Demon attack may redirect.",
-  },
+  sharedRoleDefinition("slayer", "trouble-brewing"),
+  sharedRoleDefinition("soldier", "trouble-brewing"),
+  sharedRoleDefinition("mayor", "trouble-brewing"),
   {
     id: "butler",
     name: "Butler",
@@ -123,61 +84,19 @@ const roles: TroubleBrewingRole[] = [
     ability: "Each night choose a player; you may vote only when they vote.",
     repeat: true,
   },
-  {
-    id: "drunk",
-    name: "Drunk",
-    team: "Outsider",
-    ability:
-      "You believe you are a Townsfolk character, but your ability does not work.",
-  },
-  {
-    id: "recluse",
-    name: "Recluse",
-    team: "Outsider",
-    ability:
-      "The game may treat you as evil or as a Minion or Demon for detection.",
-  },
-  {
-    id: "saint",
-    name: "Saint",
-    team: "Outsider",
-    ability: "If executed, evil wins.",
-  },
-  {
-    id: "poisoner",
-    name: "Poisoner",
-    team: "Minion",
-    ability:
-      "Each night choose a player; their ability fails until tomorrow night.",
-    repeat: true,
-  },
-  {
-    id: "spy",
-    name: "Spy",
-    team: "Minion",
-    ability:
-      "Each night see the full Grimoire; the game may treat you as good or as a Townsfolk/Outsider.",
-  },
-  {
-    id: "baron",
-    name: "Baron",
-    team: "Minion",
-    ability: "Two additional Outsiders replace two Townsfolk in setup.",
-  },
+  sharedRoleDefinition("drunk", "trouble-brewing"),
+  sharedRoleDefinition("recluse", "trouble-brewing"),
+  sharedRoleDefinition("saint", "trouble-brewing"),
+  sharedRoleDefinition("poisoner", "trouble-brewing"),
+  sharedRoleDefinition("spy", "trouble-brewing"),
+  sharedRoleDefinition("baron", "trouble-brewing"),
   {
     id: "scarlet-woman",
     name: "Scarlet Woman",
     team: "Minion",
     ability: "If the Demon dies with at least five alive, become the Demon.",
   },
-  {
-    id: "imp",
-    name: "Imp",
-    team: "Demon",
-    ability:
-      "Each night choose a player to kill. You may choose yourself to pass the Demon role to a Minion.",
-    repeat: true,
-  },
+  sharedRoleDefinition("imp", "trouble-brewing"),
 ];
 const roleMap = Object.fromEntries(roles.map((r) => [r.id, r])) as Record<
   string,
@@ -227,7 +146,7 @@ export function isValidTroubleBrewingLineup(
   if (lineup.some((id) => !roleMap[id])) return false;
 
   const [townsfolkCount, outsiderCount, minionCount, demonCount] = setup;
-  const hasBaron = lineup.includes("baron");
+  const outsiderModifier = sharedOutsiderSetupModifier({ minionRoleIds: lineup });
   const actualCounts = {
     Townsfolk: lineup.filter((id) => roleMap[id].team === "Townsfolk").length,
     Outsider: lineup.filter((id) => roleMap[id].team === "Outsider").length,
@@ -237,11 +156,11 @@ export function isValidTroubleBrewingLineup(
 
   return (
     lineup.filter((id) => roleMap[id].team === "Demon").every((id) => id === "imp") &&
-    actualCounts.Townsfolk === townsfolkCount - (hasBaron ? 2 : 0) &&
-    actualCounts.Outsider === outsiderCount + (hasBaron ? 2 : 0) &&
+    actualCounts.Townsfolk === townsfolkCount - outsiderModifier &&
+    actualCounts.Outsider === outsiderCount + outsiderModifier &&
     actualCounts.Minion === minionCount &&
     actualCounts.Demon === demonCount &&
-    (!hasBaron || actualCounts.Townsfolk >= 0)
+    actualCounts.Townsfolk >= 0
   );
 }
 
@@ -285,9 +204,9 @@ export function generateTroubleBrewingLineupCandidates(
   while (candidates.size < desiredCount && attempts < desiredCount * 100) {
     attempts++;
     const minions = shuffle(minionRoles, random).slice(0, minionCount);
-    const hasBaron = minions.includes("baron");
-    const townCount = baseTownsfolk - (hasBaron ? 2 : 0);
-    const outsiderCount = baseOutsiders + (hasBaron ? 2 : 0);
+    const modifier = sharedOutsiderSetupModifier({ minionRoleIds: minions });
+    const townCount = baseTownsfolk - modifier;
+    const outsiderCount = baseOutsiders + modifier;
     if (townCount < 0 || outsiderCount > outsiderRoles.length) continue;
     add([
       ...shuffle(townsfolkRoles, random).slice(0, townCount),
@@ -586,42 +505,19 @@ const neighbors = (s: S, p: P): [P, P] => {
   };
   return [find(-1), find(1)];
 };
-const eligibleEvil = (p: P) => p.team === "Minion" || p.team === "Demon";
 const apparentRole = (p: P) => (p.realRole === "drunk" ? p.role : p.realRole);
-const abilityWorks = (p: P) => p.realRole !== "drunk" && !p.poisoned;
-const registersAs = (p: P, team: Team, r: () => number) =>
-  p.realRole === "recluse" && !p.poisoned
-    ? team === "Minion" || team === "Demon"
-      ? r() < 0.5
-      : team === "Outsider"
-        ? r() >= 0.5
-        : false
-    : p.realRole === "spy" && !p.poisoned
-      ? team === "Minion"
-        ? r() >= 0.25
-        : (team === "Townsfolk" || team === "Outsider") && r() < 0.25
-      : p.team === team;
-const registersEvil = (p: P, r: () => number, decision?: boolean) =>
-  p.realRole === "recluse" && !p.poisoned
-    ? decision ?? r() < 0.5
-    : p.realRole === "spy" && !p.poisoned
-      ? decision ?? r() >= 0.25
-      : eligibleEvil(p);
+const abilityWorks = (p: P) => sharedAbilityWorks(p);
+const registersAs = sharedRegistersAs;
+const registersEvil = sharedRegistersAsEvil;
 function evilRegistrationChoices(s: S, focal: P, kind: "chef" | "empath", desiredCount: number) {
-  const ambiguous = s.players.filter((player) => player.realRole === "recluse" || player.realRole === "spy");
   const ring = s.order.map((id) => s.players.find((player) => player.id === id)!);
-  const [left, right] = neighbors(s, focal);
-  for (let mask = 0; mask < 2 ** ambiguous.length; mask++) {
-    const choices = new Map(ambiguous.map((player, index) => [player.id, Boolean(mask & (1 << index))]));
-    const isEvil = (player: P) => choices.get(player.id) ?? eligibleEvil(player);
-    const count = kind === "empath"
-      ? [left, right].filter(isEvil).length
-      : ring.reduce((total, player, index) => total + Number(
-          isEvil(player) && isEvil(ring[(index + 1) % ring.length]),
-        ), 0);
-    if (count === desiredCount) return Object.fromEntries(choices);
-  }
-  return undefined;
+  return sharedEvilRegistrationChoices({
+    players: s.players,
+    ring,
+    neighbors: neighbors(s, focal),
+    kind,
+    desiredCount,
+  });
 }
 function removeLastInfo(info: string[], matches: (value: string) => boolean) {
   for (let i = info.length - 1; i >= 0; i--)
@@ -634,92 +530,21 @@ const makeInfo = (
   s: S,
   p: P,
   kind: string,
-  r: () => number,
-  storytellerDecision?: StorytellerDecisionOverrides["playerInformation"] extends Record<string, infer T> | undefined ? T : never,
-) => {
-  const ring = s.order.map((id) => s.players.find((x) => x.id === id)!);
-  const evilOverrides = kind === "chef" && abilityWorks(p) && storytellerDecision?.count !== undefined
-    ? evilRegistrationChoices(s, p, "chef", storytellerDecision.count)
-    : undefined;
-  const evil = (x: P) => registersEvil(x, r, evilOverrides?.[x.id]);
-  if (!abilityWorks(p)) {
-    if (kind === "chef") {
-      const maxCount = s.players.filter(eligibleEvil).length;
-      const n = storytellerDecision?.count !== undefined && storytellerDecision.count >= 0 && storytellerDecision.count <= maxCount
-        ? storytellerDecision.count
-        : Math.floor(r() * (maxCount + 1));
-      return `You sense ${n} neighboring evil pair${n === 1 ? "" : "s"}.`;
-    }
-    const selectedTarget = s.players.find((player) => player.id === storytellerDecision?.firstTargetPlayerId && player.id !== p.id);
-    const selectedOther = s.players.find((player) => player.id === storytellerDecision?.secondTargetPlayerId && player.id !== p.id && player.id !== selectedTarget?.id);
-    const team: Team =
-      kind === "washerwoman"
-        ? "Townsfolk"
-        : kind === "librarian"
-          ? "Outsider"
-          : "Minion";
-    const selectedRole = storytellerDecision?.roleId
-      ? roleMap[storytellerDecision.roleId]
-      : undefined;
-    if (selectedTarget && selectedOther && selectedRole?.team === team) {
-      return `One of ${selectedTarget.name} or ${selectedOther.name} is the ${selectedRole.name}.`;
-    }
-    const candidates = s.players.filter((x) => x.id !== p.id);
-    const target = pick(candidates, r),
-      other = pick(
-        candidates.filter((x) => x.id !== target.id),
-        r,
-      );
-    const shown = pick(byTeam(team), r);
-    return `One of ${target.name} or ${other.name} is the ${roleMap[shown].name}.`;
-  }
-  if (abilityWorks(p) && ["washerwoman", "librarian", "investigator"].includes(kind)) {
-    const targetTeam: Team = kind === "washerwoman" ? "Townsfolk" : kind === "librarian" ? "Outsider" : "Minion";
-    const first = s.players.find((player) => player.id === storytellerDecision?.firstTargetPlayerId && player.id !== p.id);
-    const second = s.players.find((player) => player.id === storytellerDecision?.secondTargetPlayerId && player.id !== p.id && player.id !== first?.id);
-    const shownRole = storytellerDecision?.roleId ? roleMap[storytellerDecision.roleId] : undefined;
-    const canRegister = first?.realRole === "recluse" && !first.poisoned
-      ? targetTeam === "Outsider" || targetTeam === "Minion"
-      : first?.realRole === "spy" && !first.poisoned
-        ? true
-        : first?.team === targetTeam;
-    const legalShownRole = (first?.realRole === "recluse" || first?.realRole === "spy") && !first.poisoned
-      ? shownRole?.team === targetTeam
-      : shownRole?.id === first?.realRole;
-    if (first && second?.alive && shownRole && canRegister && legalShownRole) {
-      return `One of ${first.name} or ${second.name} is the ${shownRole.name}.`;
-    }
-  }
-  if (
-    kind === "washerwoman" ||
-    kind === "librarian" ||
-    kind === "investigator"
-  ) {
-    const targetTeam: Team =
-      kind === "washerwoman"
-        ? "Townsfolk"
-        : kind === "librarian"
-          ? "Outsider"
-          : "Minion";
-    const possibleTargets = s.players.filter((x) => x.id !== p.id);
-    const target = possibleTargets.find((x) => registersAs(x, targetTeam, r));
-    if (!target)
-      return `${kind === "librarian" ? "No Outsiders are in play." : "No information is available."}`;
-    const decoys = possibleTargets.filter((x) => x.id !== target.id && x.alive);
-    const other = decoys.length ? pick(decoys, r) : target;
-    let shown = target.realRole;
-    if (target.realRole === "recluse" && abilityWorks(target)) shown = pick(byTeam(targetTeam), r);
-    if (target.realRole === "spy" && abilityWorks(target)) shown = pick(byTeam(targetTeam), r);
-    return `One of ${target.name} or ${other.name} is the ${roleMap[shown].name}.`;
-  }
-  if (kind === "chef") {
-    let n = 0;
-    for (let i = 0; i < ring.length; i++)
-      if (evil(ring[i]) && evil(ring[(i + 1) % ring.length])) n++;
-    return `You sense ${n} neighboring evil pair${n === 1 ? "" : "s"}.`;
-  }
-  return "";
-};
+  random: () => number,
+  decision?: StorytellerDecisionOverrides["playerInformation"] extends Record<string, infer T> | undefined ? T : never,
+) => sharedStartingInformation({
+  players: s.players,
+  order: s.order,
+  actor: p,
+  kind: kind as "washerwoman" | "librarian" | "investigator" | "chef",
+  roles,
+  random,
+  decision,
+  abilityWorks: abilityWorks(p),
+  isEvil: (player, override) => registersEvil(player, random, override),
+  evilChoices: (count) => evilRegistrationChoices(s, p, "chef", count),
+  registersAs: (player, team) => registersAs(player, team, random),
+});
 function queueNight(
   s: S,
   r: () => number,
@@ -799,14 +624,7 @@ function kill(
   if (!p.alive) return;
   const aliveBefore = alive(s).length;
   const protectedFromDemon = (target: P) =>
-    (target.realRole === "soldier" && !target.poisoned) ||
-    s.players.some(
-      (x) =>
-        x.realRole === "monk" &&
-        x.alive &&
-        s.nightPicks[x.id]?.[0] === target.id &&
-        !x.poisoned,
-    );
+    sharedProtectedFromDemon(target, s.players, s.nightPicks);
   if (by === "demon" && protectedFromDemon(p)) return;
   if (by === "demon" && p.realRole === "mayor" && !p.poisoned) {
     const others = alive(s).filter((x) => x.id !== p.id);
@@ -832,7 +650,7 @@ function kill(
     )
       s.queue.unshift({ playerId: p.id, kind: "ravenkeeper" });
   }
-  if (p.realRole === "saint" && by === "execution" && !p.poisoned) {
+  if (sharedSaintWinsEvilOnExecution(p, by)) {
     s.winner = "Evil";
     s.phase = "finished";
   }
@@ -881,9 +699,7 @@ function advanceNight(
         ? evilRegistrationChoices(s, p, "empath", chosenCount)
         : undefined;
       const count = abilityWorks(p)
-        ? registrationChoices
-          ? [a, b].filter((x) => registersEvil(x, r, registrationChoices[x.id])).length
-          : [a, b].filter((x) => registersEvil(x, r)).length
+        ? sharedEmpathCount({ neighbors: [a, b], random: r, registrations: registrationChoices })
         : (chosenCount !== undefined && chosenCount >= 0 && chosenCount <= 2
           ? chosenCount
           : Math.floor(r() * 3));
@@ -951,11 +767,7 @@ function finishNight(s: S) {
 }
 function startNight(s: S, r: () => number) {
   if (s.phase === "finished") return;
-  if (
-    !s.executedToday &&
-    alive(s).length === 3 &&
-    s.players.some((p) => p.realRole === "mayor" && p.alive && !p.poisoned)
-  ) {
+  if (sharedMayorWinsAtThree({ players: s.players, executedToday: s.executedToday })) {
     s.winner = "Good";
     s.phase = "finished";
     s.notices.push("The Mayor's ability ends the game. Good wins.");
@@ -1257,10 +1069,9 @@ export const troubleBrewing: GameRuleset = {
           ),
         );
       chosen.push("imp");
-      if (chosen.includes("baron")) {
-        no += 2;
-        nt -= 2;
-      }
+      const modifier = sharedOutsiderSetupModifier({ minionRoleIds: chosen });
+      no += modifier;
+      nt -= modifier;
       for (let i = 0; i < nt; i++)
         chosen.push(
           pick(
@@ -1434,53 +1245,33 @@ export const troubleBrewing: GameRuleset = {
         );
         if (!second || second.id === target.id)
           fail("BAD_TARGET", "Choose two different players.");
-        const certainYes = [target, second].some(
-          (x) => x.realRole === "imp" || x.redHerring,
-        );
-        const hasRecluse = [target, second].some((x) => x.realRole === "recluse" && !x.poisoned);
-        let yes = certainYes || (hasRecluse &&
-          (storytellerDecisions?.fortuneTellerResult ?? random() < 0.5));
-        if (!abilityWorks(p)) {
-          yes = storytellerDecisions?.fortuneTellerResult ?? random() < 0.5;
-        }
+        const yes = sharedFortuneTellerResult({
+          targets: [target, second],
+          demonRoleIds: ["imp"],
+          redHerringIds: s.players.filter((player) => player.redHerring).map((player) => player.id),
+          impaired: !abilityWorks(p),
+          resultOverride: storytellerDecisions?.fortuneTellerResult,
+          random,
+        });
         p.info.push(
           `Fortune Teller (Night ${s.day + 1}): ${yes ? "yes" : "no"}.`,
         );
       } else if (k === "ravenkeeper") {
-        let revealedRole = target.realRole;
-        if (!abilityWorks(p))
-          revealedRole = roles.some((role) => role.id === storytellerDecisions?.ravenkeeperRevealRole)
-            ? storytellerDecisions?.ravenkeeperRevealRole ?? pick(roles, random).id
-            : pick(roles, random).id;
-        else if (target.realRole === "recluse" && !target.poisoned) {
-          const possibleRegistrations = byTeam("Minion").concat("imp");
-          const chosenRegistration = possibleRegistrations.includes(
-            storytellerDecisions?.ravenkeeperRevealRole ?? "",
-          ) ? storytellerDecisions!.ravenkeeperRevealRole : undefined;
-          if (chosenRegistration || random() < 0.5)
-            revealedRole = chosenRegistration ?? pick(possibleRegistrations, random);
-        } else if (target.realRole === "spy" && !target.poisoned) {
-          const possibleRegistrations = byTeam("Townsfolk").concat(byTeam("Outsider"));
-          const chosenRegistration = possibleRegistrations.includes(
-            storytellerDecisions?.ravenkeeperRevealRole ?? "",
-          ) ? storytellerDecisions!.ravenkeeperRevealRole : undefined;
-          if (chosenRegistration || random() < 0.25)
-            revealedRole = chosenRegistration ?? pick(possibleRegistrations, random);
-        }
+        const revealedRole = sharedRavenkeeperRevealRole({
+          actualRole: target.realRole,
+          target,
+          impaired: !abilityWorks(p),
+          allRoleIds: roles.map((role) => role.id),
+          recluseRoleIds: byTeam("Minion").concat("imp"),
+          spyRoleIds: byTeam("Townsfolk").concat(byTeam("Outsider")),
+          override: storytellerDecisions?.ravenkeeperRevealRole,
+          random,
+        });
         p.info.push(
           `Ravenkeeper: ${target.name} is ${roleMap[revealedRole].name}.`,
         );
       } else if (k === "poisoner") {
-        for (const previous of s.players)
-          if (previous.poisonedBy === p.id) {
-            previous.poisoned = false;
-            delete previous.poisonedBy;
-          }
-        const poisonWorks = abilityWorks(p);
-        if (poisonWorks) {
-          target.poisoned = true;
-          target.poisonedBy = p.id;
-        }
+        sharedApplyPoisonerPick(s.players, p.id, target.id, abilityWorks(p));
         s.nightPicks[p.id] = [target.id];
       } else if (k === "imp") {
         s.nightPicks[p.id] = [target.id];
@@ -1496,9 +1287,7 @@ export const troubleBrewing: GameRuleset = {
             p.alive = false;
             s.nightDeaths.push(p.name);
             if (next) {
-              next.realRole = "imp";
-              next.role = "imp";
-              next.team = "Demon";
+              sharedPromoteToImp(next);
               s.newDemonIds.push(next.id);
               s.queue.unshift({ playerId: next.id, kind: "new-imp-info" });
             } else {
@@ -1759,10 +1548,13 @@ export const troubleBrewing: GameRuleset = {
       const isSlayer = p.role === "slayer";
       if (isSlayer) p.onceUsed = true;
       const slayWorks = isSlayer && abilityWorks(p);
-      const isDemon = slayWorks && target.alive &&
-        ((target.team === "Demon" && target.realRole === "imp") ||
-          (target.realRole === "recluse" && !target.poisoned &&
-            (storytellerDecisions?.slayerRecluseAsDemon ?? random() < 0.5)));
+      const isDemon = sharedSlayerTargetIsDemon({
+        target,
+        demonRoleIds: ["imp"],
+        slayerAbilityWorks: slayWorks,
+        recluseAsDemon: storytellerDecisions?.slayerRecluseAsDemon,
+        random,
+      });
       if (slayWorks && isDemon) kill(s, target, "slayer", random);
       s.notices.push(
         `${p.name} used the Slayer ability on ${target.name}${slayWorks && isDemon ? " and they died" : ""}.`,
