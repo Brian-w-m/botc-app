@@ -135,8 +135,15 @@ async function scoreCandidates(
   });
   let response: Response | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const remainingMs = requestTimeoutMs - (Date.now() - startedAt);
-    if (remainingMs <= 0) throw new Error("Gemini lineup request timed out.");
+    const remainingBudgetMs = requestTimeoutMs - (Date.now() - startedAt);
+    if (remainingBudgetMs <= 0 && attempt === 0) {
+      throw new Error("Gemini lineup request timed out.");
+    }
+    // Preserve a short retry window when the first attempt returns 503 near
+    // the overall deadline, so a transient provider error still gets retried.
+    const remainingMs = attempt === 1
+      ? Math.max(2_000, remainingBudgetMs)
+      : remainingBudgetMs;
     let attemptResponse: Response;
     try {
       attemptResponse = await fetch(url, {

@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { fetchGeminiWith503Retry } from "@/lib/games/gemini-request";
 import type { GameCommand, StorytellerDecisionOverrides } from "@/domain/game/types";
 import type { GameInitializationOptions } from "@/domain/game/types";
 import { troubleBrewingRoles } from "@/lib/games/trouble-brewing";
@@ -255,7 +256,7 @@ export async function chooseStorytellerNightDecision({
   console.info("Gemini Storyteller decision request", { model, input: prompt });
 
   try {
-    const response = await fetch(
+    const response = await fetchGeminiWith503Retry(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
@@ -268,9 +269,9 @@ export async function chooseStorytellerNightDecision({
             thinkingConfig: { thinkingLevel: "low" },
           },
         }),
-        signal: AbortSignal.timeout(timeoutMs),
         cache: "no-store",
       },
+      timeoutMs,
     );
     const responseBody = await response.json().catch(() => null) as {
       error?: { message?: string };
@@ -382,7 +383,7 @@ export async function chooseStorytellerSetupDecisions({
   console.info("Gemini Storyteller setup request", { model, input: prompt });
 
   try {
-    const response = await fetch(
+    const response = await fetchGeminiWith503Retry(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
@@ -407,9 +408,9 @@ export async function chooseStorytellerSetupDecisions({
             thinkingConfig: { thinkingLevel: "low" },
           },
         }),
-        signal: AbortSignal.timeout(timeoutMs),
         cache: "no-store",
       },
+      timeoutMs,
     );
     const body = await response.json().catch(() => null) as {
       error?: { message?: string };
@@ -602,7 +603,7 @@ export async function chooseStorytellerInformationDecisions({
   console.info("Gemini Storyteller information request", { model, input: prompt });
 
   try {
-    const response = await fetch(
+    const response = await fetchGeminiWith503Retry(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
@@ -635,9 +636,9 @@ export async function chooseStorytellerInformationDecisions({
             thinkingConfig: { thinkingLevel: "low" },
           },
         }),
-        signal: AbortSignal.timeout(timeoutMs),
         cache: "no-store",
       },
+      timeoutMs,
     );
     const body = await response.json().catch(() => null) as {
       error?: { message?: string };

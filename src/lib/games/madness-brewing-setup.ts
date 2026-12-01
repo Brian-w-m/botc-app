@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { fetchGeminiWith503Retry } from "@/lib/games/gemini-request";
 import type { GameInitializationOptions } from "@/domain/game/types";
 import {
   chooseBalancedLineup,
@@ -36,7 +37,7 @@ async function requestJson<T>(kind: "lineup" | "lineup-review" | "setup", prompt
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   const startedAt = Date.now();
   console.info(`Gemini Madness Brewing ${kind} request`, { model, input: prompt });
-  const response = await fetch(
+  const response = await fetchGeminiWith503Retry(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: "POST",
@@ -45,9 +46,9 @@ async function requestJson<T>(kind: "lineup" | "lineup-review" | "setup", prompt
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema, thinkingConfig: { thinkingLevel: "low" } },
       }),
-      signal: AbortSignal.timeout(requestTimeoutMs),
       cache: "no-store",
     },
+    requestTimeoutMs,
   );
   const body = await response.json().catch(() => null) as {
     error?: { message?: string };
