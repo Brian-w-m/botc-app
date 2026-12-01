@@ -592,6 +592,20 @@ function queueNight(
         p.info.push(
           `Your Minions: ${s.players.filter((x) => x.team === "Minion").map((x) => x.name).join(", ")}.${s.players.some((x) => x.realRole === "marionette") ? ` The Marionette is ${s.players.find((x) => x.realRole === "marionette")?.name}.` : ""}${s.players.some((x) => x.realRole === "lunatic") ? ` The Lunatic is ${s.players.find((x) => x.realRole === "lunatic")?.name}.` : ""} Possible bluffs: ${s.demonBluffs.map((x) => roleMap[x].name).join(", ")}.`,
         );
+    const lunatic = s.players.find((player) => player.realRole === "lunatic");
+    if (lunatic) {
+      const fakeMinions = shuffle(
+        s.players.filter((player) => player.id !== lunatic.id),
+        r,
+      ).slice(0, s.players.filter((player) => player.team === "Minion").length);
+      const fakeBluffs = shuffle(
+        roles.filter((role) => role.team === "Townsfolk" || role.team === "Outsider"),
+        r,
+      ).slice(0, 3);
+      lunatic.info.push(
+        `Your Minions: ${fakeMinions.length ? fakeMinions.map((player) => player.name).join(", ") : "none"}. Possible bluffs: ${fakeBluffs.map((role) => role.name).join(", ")}.`,
+      );
+    }
   }
   pushRole("poisoner");
   if (!s.firstNight) pushRole("monk");
@@ -606,7 +620,8 @@ function queueNight(
   for (const id of s.newDemonIds ?? [])
     if (s.players.some((p) => p.id === id && p.alive && p.team === "Demon"))
       tasks.push({ playerId: id, kind: "new-imp-info" });
-  for (const p of s.players) if (p.realRole === "lunatic") push(p.id, "lunatic");
+  if (!s.firstNight)
+    for (const p of s.players) if (p.realRole === "lunatic") push(p.id, "lunatic");
   if (!s.firstNight)
     for (const p of s.players) if (p.team === "Demon") push(p.id, p.realRole);
   pushRole("empath");
@@ -1374,6 +1389,12 @@ export const madnessBrewing: GameRuleset = {
         s.lunaticChoices ??= {};
         s.lunaticChoices[p.id] = target.id;
         s.nightPicks[p.id] = [target.id];
+        const demon = s.players.find((player) => player.team === "Demon" && player.alive);
+        if (demon) {
+          demon.info.push(
+            `The Lunatic chose to kill ${target.name} tonight.`,
+          );
+        }
       } else if (["imp", "fang-gu", "vigormortis"].includes(k)) {
         s.nightPicks[p.id] = [target.id];
         if (abilityWorks(p)) {
