@@ -13,8 +13,17 @@ import { impHooks } from "./imp";
 import { monkHooks } from "./monk";
 import { butlerHooks } from "./butler";
 import { soldierHooks } from "./soldier";
-
 import { virginHooks } from "./virgin";
+import { chambermaidHooks } from "./chambermaid";
+import { devilsAdvocateHooks } from "./devils-advocate";
+import { foolHooks } from "./fool";
+import { teaLadyHooks } from "./tea-lady";
+import { assassinHooks } from "./assassin";
+import { exorcistHooks } from "./exorcist";
+import { grandmotherHooks } from "./grandmother";
+import { sailorHooks } from "./sailor";
+import { innkeeperHooks } from "./innkeeper";
+import { minstrelHooks } from "./minstrel";
 
 export const roleHooks = new Map<string, RoleHooks>([
   ["washerwoman", washerwomanHooks],
@@ -31,5 +40,15 @@ export const roleHooks = new Map<string, RoleHooks>([
   ["monk", monkHooks],
   ["butler", butlerHooks],
   ["soldier", soldierHooks],
+  ["chambermaid", chambermaidHooks],
+  ["devils-advocate", devilsAdvocateHooks],
+  ["fool", foolHooks],
+  ["tea-lady", teaLadyHooks],
+  ["assassin", assassinHooks],
+  ["exorcist", exorcistHooks],
+  ["grandmother", grandmotherHooks],
+  ["sailor", sailorHooks],
+  ["innkeeper", innkeeperHooks],
+  ["minstrel", minstrelHooks],
   ["virgin", virginHooks],
 ]);

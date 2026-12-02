@@ -11,11 +11,13 @@ export type ClocktowerPlayer = {
   team: Team;
   drunkAs?: string;
   poisoned: boolean;
+  drunkThroughDay?: number;
   poisonedBy?: string;
   onceUsed: boolean;
   ghostVote: boolean;
   info: string[];
   redHerring: boolean;
+  grandchildId?: string;
 };
 export type ClocktowerNightTask = { playerId: string; kind: string };
 export type ClocktowerState = {
@@ -35,6 +37,9 @@ export type ClocktowerState = {
   nightDeaths: string[];
   newDemonIds: string[];
   nightPicks: Record<string, string[]>;
+  previousNightPicks?: Record<string, string[]>;
+  wokeTonight?: string[];
+  blockedNightWakeIds?: string[];
   priorExecution: string | null;
   executedToday: boolean;
   nominations: string[];
@@ -60,3 +65,18 @@ export type ClocktowerState = {
   demonBluffs: string[];
   aiEnabled: boolean;
 };
+
+export function abilityWorks(player: ClocktowerPlayer) {
+  return (
+    player.realRole !== "drunk" &&
+    !player.poisoned &&
+    player.drunkThroughDay === undefined
+  );
+}
+
+export function makeDrunkThroughNextDay(
+  state: ClocktowerState,
+  player: ClocktowerPlayer,
+) {
+  player.drunkThroughDay = Math.max(player.drunkThroughDay ?? 0, state.day + 1);
+}

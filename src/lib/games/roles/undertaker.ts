@@ -16,7 +16,7 @@ export const undertakerHooks: RoleHooks = {
           storytellerDecisions?.playerInformation?.[p.id]?.roleId;
         shown =
           chosenRole && roleMap[chosenRole] ? chosenRole : pick(roles, r).id;
-      } else if (executed.realRole === "recluse" && !executed.poisoned) {
+      } else if (executed.realRole === "recluse" && abilityWorks(executed)) {
         const possibleRoles = byTeam("Minion").concat(byTeam("Demon"));
         const selectedRole =
           storytellerDecisions?.playerInformation?.[p.id]?.roleId;
@@ -24,7 +24,7 @@ export const undertakerHooks: RoleHooks = {
         else if (selectedRole && possibleRoles.includes(selectedRole))
           shown = selectedRole;
         else if (r() < 0.5) shown = pick(possibleRoles, r);
-      } else if (executed.realRole === "spy" && !executed.poisoned) {
+      } else if (executed.realRole === "spy" && abilityWorks(executed)) {
         const possibleRoles = byTeam("Townsfolk").concat(byTeam("Outsider"));
         const selectedRole =
           storytellerDecisions?.playerInformation?.[p.id]?.roleId;

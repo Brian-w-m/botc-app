@@ -17,7 +17,7 @@ export const fortuneTellerHooks: RoleHooks = {
         (x) => x.team === "Demon" || x.redHerring,
       );
       const hasRecluse = targets.some(
-        (x) => x.realRole === "recluse" && !x.poisoned,
+        (x) => x.realRole === "recluse" && abilityWorks(x),
       );
       let yes =
         certainYes ||

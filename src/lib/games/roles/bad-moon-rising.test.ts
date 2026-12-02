@@ -1,0 +1,354 @@
+import { expect, it } from "vitest";
+import { createClocktowerScript } from "../clocktower-script";
+import type { ClocktowerState } from "../clocktower-state";
+import type { AuthoritativeGameState } from "@/domain/game/types";
+import { troubleBrewingRoles } from "../trouble-brewing";
+import { assassin } from "./assassin";
+import { exorcist } from "./exorcist";
+import { grandmother } from "./grandmother";
+import { innkeeper } from "./innkeeper";
+import { minstrel } from "./minstrel";
+import { sailor } from "./sailor";
+import { chambermaid } from "./chambermaid";
+import { devilsAdvocate } from "./devils-advocate";
+import { fool } from "./fool";
+import { teaLady } from "./tea-lady";
+
+const roles = [chambermaid, devilsAdvocate, fool, teaLady, troubleBrewingRoles.find(({ id }) => id === "imp")!];
+const { ruleset } = createClocktowerScript({
+  id: "role-test",
+  version: "1.0.0",
+  name: "Role Test",
+  minPlayers: 5,
+  maxPlayers: 5,
+  roles,
+  counts: { 5: [3, 0, 1, 1] },
+  nightOrder: { first: ["devils-advocate", "chambermaid"], other: ["devils-advocate", "chambermaid"] },
+});
+
+const participants = roles.map((_, index) => ({
+  id: `p${index}`,
+  displayName: `Player ${index}`,
+  isHost: index === 0,
+}));
+const random = () => 0.4;
+
+function secret(game: AuthoritativeGameState) {
+  return game.secretState as unknown as ClocktowerState;
+}
+
+function playFirstNight(advocatePoisoned = false) {
+  const initial = ruleset.createInitialState(participants, random);
+  const players = secret(initial).players;
+  const find = (role: string) => players.find(({ realRole }) => realRole === role)!;
+  const participant = (id: string) => participants.find((player) => player.id === id)!;
+  const advocate = find("devils-advocate");
+  const foolPlayer = find("fool");
+  const maid = find("chambermaid");
+  advocate.poisoned = advocatePoisoned;
+  const afterShield = ruleset.applyCommand(
+    initial,
+    participant(advocate.id),
+    {
+      type: "NIGHT_CHOOSE",
+      targetPlayerId: foolPlayer.id,
+    },
+    random,
+  ).state;
+  const day = ruleset.applyCommand(
+    afterShield,
+    participant(maid.id),
+    {
+      type: "NIGHT_CHOOSE",
+      targetPlayerId: advocate.id,
+      secondTargetPlayerId: foolPlayer.id,
+    },
+    random,
+  ).state;
+  return { day, find, advocate, foolPlayer, maid };
+}
+
+it("counts ability wakes and prevents the Advocate from repeating a target", () => {
+  const { day, advocate, foolPlayer, maid } = playFirstNight();
+  expect(ruleset.projectPrivateState(day.secretState, maid.id)?.information).toContain("Chambermaid (Night 1): 1.");
+  secret(day).dayStage = "nominations";
+  const night = ruleset.applyCommand(day, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  const player = participants.find(({ id }) => id === advocate.id)!;
+  expect(() =>
+    ruleset.applyCommand(
+      night,
+      player,
+      {
+        type: "NIGHT_CHOOSE",
+        targetPlayerId: foolPlayer.id,
+      },
+      random,
+    ),
+  ).toThrow("That player is not eligible for this action.");
+});
+
+it("applies protection before spending the Fool's ability", () => {
+  const { day, find, foolPlayer } = playFirstNight();
+  const playerAfter = (game: AuthoritativeGameState) => secret(game).players.find(({ id }) => id === foolPlayer.id)!;
+  const executeFool = () => {
+    const s = secret(day);
+    s.dayStage = "nominations";
+    s.executionBlock = foolPlayer.id;
+    return ruleset.applyCommand(day, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  };
+  expect(playerAfter(executeFool())).toMatchObject({ alive: true, onceUsed: false });
+  secret(day).nightPicks = {};
+  secret(day).order = ["tea-lady", "fool", "imp", "devils-advocate", "chambermaid"].map((id) => find(id).id);
+  expect(playerAfter(executeFool())).toMatchObject({ alive: true, onceUsed: false });
+  secret(day).order = ["tea-lady", "imp", "fool", "devils-advocate", "chambermaid"].map((id) => find(id).id);
+  expect(playerAfter(executeFool())).toMatchObject({ alive: true, onceUsed: true });
+  playerAfter(day).onceUsed = true;
+  expect(playerAfter(executeFool()).alive).toBe(false);
+});
+
+it("counts a poisoned player who still woke for their own ability", () => {
+  const { day, maid } = playFirstNight(true);
+  expect(ruleset.projectPrivateState(day.secretState, maid.id)?.information).toContain("Chambermaid (Night 1): 1.");
+});
+
+it("prompts the Chambermaid again after an attempt to choose a dead player", () => {
+  const initial = ruleset.createInitialState(participants, random);
+  const players = secret(initial).players;
+  const byRole = (id: string) => players.find(({ realRole }) => realRole === id)!;
+  const advocate = participants.find(({ id }) => id === byRole("devils-advocate").id)!;
+  const maid = participants.find(({ id }) => id === byRole("chambermaid").id)!;
+  const dead = byRole("fool");
+  dead.alive = false;
+  const night = ruleset.applyCommand(
+    initial,
+    advocate,
+    {
+      type: "NIGHT_CHOOSE",
+      targetPlayerId: advocate.id,
+    },
+    random,
+  ).state;
+  expect(() =>
+    ruleset.applyCommand(
+      night,
+      maid,
+      {
+        type: "NIGHT_CHOOSE",
+        targetPlayerId: advocate.id,
+        secondTargetPlayerId: dead.id,
+      },
+      random,
+    ),
+  ).toThrow("That player is not eligible for this action.");
+  expect(ruleset.projectPrivateState(night.secretState, maid.id)?.actions.length).toBeGreaterThan(0);
+});
+
+it("lets the Advocate survive their own execution without announcing the role", () => {
+  const { day, advocate } = playFirstNight();
+  const s = secret(day);
+  s.nightPicks[advocate.id] = [advocate.id];
+  s.dayStage = "nominations";
+  s.executionBlock = advocate.id;
+  s.executionBlockVotes = 3;
+  const result = ruleset.applyCommand(day, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  expect(secret(result).players.find(({ id }) => id === advocate.id)?.alive).toBe(true);
+  expect(secret(result).notices.at(-1)).toBe(`${advocate.name} is executed with 3 votes and survives.`);
+});
+
+it("recalculates Tea Lady protection after a neighboring death or alignment change", () => {
+  const { day, find } = playFirstNight();
+  const s = secret(day);
+  const maid = s.players.find(({ realRole }) => realRole === "chambermaid")!;
+  const advocate = s.players.find(({ realRole }) => realRole === "devils-advocate")!;
+  const fool = s.players.find(({ realRole }) => realRole === "fool")!;
+  s.order = ["tea-lady", "devils-advocate", "chambermaid", "imp", "fool"].map((id) => find(id).id);
+  s.nightPicks = {};
+  s.dayStage = "nominations";
+  s.executionBlock = maid.id;
+  const survives = () => {
+    const result = ruleset.applyCommand(day, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+    return secret(result).players.find(({ id }) => id === maid.id)?.alive;
+  };
+  expect(survives()).toBe(false);
+  advocate.alive = false;
+  expect(survives()).toBe(true);
+  fool.team = "Minion";
+  expect(survives()).toBe(false);
+});
+
+it("does not save a poisoned Fool from execution", () => {
+  const { day, find, foolPlayer } = playFirstNight();
+  const s = secret(day);
+  s.order = ["tea-lady", "imp", "fool", "devils-advocate", "chambermaid"].map((id) => find(id).id);
+  s.nightPicks = {};
+  s.dayStage = "nominations";
+  s.executionBlock = foolPlayer.id;
+  s.players.find(({ id }) => id === foolPlayer.id)!.poisoned = true;
+  const result = ruleset.applyCommand(day, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  expect(secret(result).players.find(({ id }) => id === foolPlayer.id)?.alive).toBe(false);
+});
+
+const interactionRoles = [assassin, exorcist, grandmother, chambermaid, fool, teaLady, roles[4]];
+const { ruleset: interactionRules } = createClocktowerScript({
+  id: "interaction-test",
+  version: "1.0.0",
+  name: "Interaction Test",
+  minPlayers: 7,
+  maxPlayers: 7,
+  roles: interactionRoles,
+  counts: { 7: [5, 0, 1, 1] },
+  nightOrder: {
+    first: ["grandmother", "assassin", "exorcist"],
+    other: ["exorcist", "imp", "assassin", "chambermaid"],
+  },
+});
+
+function startInteractionGame() {
+  const seats = interactionRoles.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const day = interactionRules.createInitialState(seats, random);
+  const player = (role: string, game = day) => secret(game).players.find(({ realRole }) => realRole === role)!;
+  secret(day).dayStage = "nominations";
+  const night = interactionRules.applyCommand(day, seats[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  const choose = (game: AuthoritativeGameState, role: string, action: Record<string, string | boolean>) =>
+    interactionRules.applyCommand(
+      game,
+      seats.find(({ id }) => id === player(role).id)!,
+      { type: "NIGHT_CHOOSE", ...action },
+      random,
+    ).state;
+  return { day, night, player, choose };
+}
+
+it("counts the Assassin passing but excludes the Demon notified by the Exorcist", () => {
+  const { night, player, choose } = startInteractionGame();
+  const demon = player("imp");
+  const assassinPlayer = player("assassin");
+  const blocked = choose(night, "exorcist", { targetPlayerId: demon.id });
+  expect(secret(blocked).current?.kind).toBe("assassin");
+  expect(player("imp", blocked).info.at(-1)).toContain("Exorcist");
+  const afterPass = choose(blocked, "assassin", { pass: true });
+  expect(player("assassin", afterPass).onceUsed).toBe(false);
+  const dawn = choose(afterPass, "chambermaid", { targetPlayerId: demon.id, secondTargetPlayerId: assassinPlayer.id });
+  expect(player("chambermaid", dawn).info.at(-1)).toBe("Chambermaid (Night 2): 1.");
+});
+
+it("lets the Assassin kill a Fool protected by the Tea Lady", () => {
+  const { night, player, choose } = startInteractionGame();
+  const target = player("fool");
+  const s = secret(night);
+  s.order = ["tea-lady", "fool", "assassin", "imp", "grandmother", "exorcist", "chambermaid"].map(
+    (id) => player(id).id,
+  );
+  const blocked = choose(night, "exorcist", { targetPlayerId: player("imp").id });
+  const after = choose(blocked, "assassin", { targetPlayerId: target.id });
+  expect(player("fool", after)).toMatchObject({ alive: false, onceUsed: false });
+  expect(player("assassin", after).onceUsed).toBe(true);
+  expect(secret(after).nightDeaths).toContain(target.name);
+});
+
+it.each([false, true])("triggers the Grandmother only when sober (poisoned: %s)", (poisoned) => {
+  const { day, night, player, choose } = startInteractionGame();
+  const grandma = player("grandmother");
+  const child = secret(day).players.find(({ id }) => id === grandma.grandchildId)!;
+  expect(grandma.info.at(-1)).toContain(child.name);
+  expect(child.info).toHaveLength(0);
+  const ready = choose(night, "exorcist", { targetPlayerId: player("exorcist").id });
+  const s = secret(ready);
+  const target = s.players.find(({ id }) => id === child.id)!;
+  target.onceUsed = true;
+  s.players.find(({ realRole }) => realRole === "tea-lady")!.poisoned = true;
+  player("grandmother", ready).poisoned = poisoned;
+  const after = choose(ready, "imp", { targetPlayerId: child.id });
+  expect(player("grandmother", after).alive).toBe(poisoned);
+  expect(secret(after).nightDeaths).toEqual(poisoned ? [child.name] : [child.name, grandma.name]);
+});
+
+const drunkennessRoles = [sailor, innkeeper, minstrel, fool, chambermaid, assassin, roles[4]];
+const { ruleset: drunkennessRules } = createClocktowerScript({
+  id: "drunkenness-test",
+  name: "Drunkenness Test",
+  version: "1.0.0",
+  minPlayers: 7,
+  maxPlayers: 7,
+  roles: drunkennessRoles,
+  counts: { 7: [5, 0, 1, 1] },
+  nightOrder: { first: ["sailor"], other: ["sailor", "innkeeper", "imp"] },
+});
+
+function startDrunkennessGame() {
+  const seats = drunkennessRoles.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const initial = drunkennessRules.createInitialState(seats, random);
+  const player = (game: AuthoritativeGameState, role: string) =>
+    secret(game).players.find(({ realRole }) => realRole === role)!;
+  const choose = (game: AuthoritativeGameState, role: string, target: string, second?: string) =>
+    drunkennessRules.applyCommand(
+      game,
+      seats.find(({ id }) => id === player(game, role).id)!,
+      {
+        type: "NIGHT_CHOOSE",
+        targetPlayerId: player(game, target).id,
+        ...(second ? { secondTargetPlayerId: player(game, second).id } : {}),
+      },
+      random,
+    ).state;
+  const close = (game: AuthoritativeGameState, role?: string) => {
+    const s = secret(game);
+    s.dayStage = "nominations";
+    s.executionBlock = role ? player(game, role).id : null;
+    return drunkennessRules.applyCommand(game, seats[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  };
+  return { initial, player, choose, close };
+}
+
+it("lets the sober Sailor survive execution and expires their target's drunkenness at dusk", () => {
+  const { initial, player, choose, close } = startDrunkennessGame();
+  const day = choose(initial, "sailor", "fool");
+  expect(player(day, "fool").drunkThroughDay).toBe(1);
+  const night = close(day, "sailor");
+  expect(player(night, "sailor").alive).toBe(true);
+  expect(player(night, "fool").drunkThroughDay).toBeUndefined();
+  const selfDrunkDay = choose(initial, "sailor", "sailor");
+  expect(player(close(selfDrunkDay, "sailor"), "sailor").alive).toBe(false);
+});
+
+it("uses Innkeeper protection only during the night, with drunkenness continuing through the day", () => {
+  const { initial, player, choose, close } = startDrunkennessGame();
+  const day = choose(initial, "sailor", "fool");
+  const nextNight = choose(close(day), "sailor", "sailor");
+  const protectedNight = choose(nextNight, "innkeeper", "fool", "assassin");
+  expect(player(protectedNight, "fool").drunkThroughDay).toBe(2);
+  const nextDay = choose(protectedNight, "imp", "fool");
+  expect(player(nextDay, "fool")).toMatchObject({ alive: true, onceUsed: false });
+  expect(player(close(nextDay, "fool"), "fool").alive).toBe(false);
+});
+
+it("lets an Innkeeper who made themself drunk lose protection on both targets", () => {
+  const { initial, player, choose, close } = startDrunkennessGame();
+  const day = choose(initial, "sailor", "fool");
+  const nextNight = choose(close(day), "sailor", "sailor");
+  const unprotected = choose(nextNight, "innkeeper", "innkeeper", "assassin");
+  expect(player(unprotected, "innkeeper").drunkThroughDay).toBe(2);
+  expect(player(choose(unprotected, "imp", "assassin"), "assassin").alive).toBe(false);
+});
+
+it("applies Minstrel drunkenness after a Minion dies, through the next day", () => {
+  const { initial, player, choose, close } = startDrunkennessGame();
+  const day = choose(initial, "sailor", "fool");
+  const night = close(day, "assassin");
+  expect(player(night, "minstrel").drunkThroughDay).toBeUndefined();
+  expect(player(night, "imp").drunkThroughDay).toBe(2);
+  const afterSailor = choose(night, "sailor", "minstrel");
+  const afterInnkeeper = choose(afterSailor, "innkeeper", "fool", "minstrel");
+  const dawn = choose(afterInnkeeper, "imp", "minstrel");
+  expect(player(dawn, "minstrel").alive).toBe(true);
+  expect(player(dawn, "imp").drunkThroughDay).toBe(2);
+  expect(player(close(dawn), "imp").drunkThroughDay).toBeUndefined();
+});

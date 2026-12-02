@@ -1,3 +1,4 @@
+import { abilityWorks } from "../clocktower-state";
 import type { RoleHooks } from "./hooks";
 
 export const monkHooks: RoleHooks = {
@@ -5,7 +6,7 @@ export const monkHooks: RoleHooks = {
   protectsFromDemon(state, player, target) {
     return (
       player.alive &&
-      !player.poisoned &&
+      abilityWorks(player) &&
       state.nightPicks[player.id]?.[0] === target.id
     );
   },

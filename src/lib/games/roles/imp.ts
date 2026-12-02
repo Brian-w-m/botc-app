@@ -17,7 +17,7 @@ export const impHooks: RoleHooks = {
       if (abilityWorks(p)) {
         if (target.id === p.id) {
           const sw = s.players.find(
-            (x) => x.realRole === "scarlet-woman" && x.alive && !x.poisoned,
+            (x) => x.realRole === "scarlet-woman" && x.alive && abilityWorks(x),
           );
           const next =
             alive(s).length >= 5 && sw
