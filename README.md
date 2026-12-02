@@ -32,10 +32,6 @@ npm run build
 
 ## Supabase setup
 
-For an existing install, apply `supabase/migrations/0012_room_ruleset.sql`
-before using the script picker. Existing rooms default to Trouble Brewing.
-Select Bad Moon Rising on the Create Room page to host a 7–15 player game.
-
 1. Create a Supabase project.
 2. Apply all SQL migrations in `supabase/migrations` in filename order using the Supabase SQL editor or CLI.
 3. Copy the project URL and anon/publishable key into `.env.local` for public room change notifications.
