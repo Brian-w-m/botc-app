@@ -750,6 +750,7 @@ export default function PlayPage({
         action.command.type !== "NOMINATE" &&
         action.command.type !== "VOTE" &&
         action.command.type !== "SLAYER_SHOT" &&
+        action.command.type !== "DAY_ROLE_CLAIM" &&
         action.command.type !== "ADVANCE_VOTE" &&
         action.command.type !== "ADVANCE_NOMINATION" &&
         action.command.type !== "OPEN_NOMINATIONS" &&
@@ -759,6 +760,12 @@ export default function PlayPage({
     game?.phase === "day"
       ? (privateView?.actions.filter(
           (action) => action.command.type === "SLAYER_SHOT",
+        ) ?? [])
+      : [];
+  const gossipClaimActions =
+    game?.phase === "day"
+      ? (privateView?.actions.filter(
+          (action) => action.command.type === "DAY_ROLE_CLAIM",
         ) ?? [])
       : [];
   const discussionSeconds = discussionDeadline
@@ -1456,6 +1463,25 @@ export default function PlayPage({
                                 }
                               />
                             </div>
+                          )}
+                          {gossipClaimActions.length > 0 && (
+                            <details
+                              className="panel"
+                              style={{ marginTop: 22 }}
+                            >
+                              <summary className="event-summary">
+                                Claim Gossip
+                              </summary>
+                              <div style={{ marginTop: 16 }}>
+                                <ActionChoices
+                                  actions={gossipClaimActions}
+                                  players={publicView?.players ?? []}
+                                  onAction={(action) => void sendAction(action)}
+                                  busy={Boolean(actionId)}
+                                  label="Choose a player to make a statement about"
+                                />
+                              </div>
+                            </details>
                           )}
                           {slayerClaimActions.length > 0 && (
                             <details

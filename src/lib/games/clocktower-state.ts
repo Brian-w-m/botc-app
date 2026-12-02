@@ -6,11 +6,16 @@ export type ClocktowerPlayer = {
   isHost: boolean;
   isBot: boolean;
   alive: boolean;
+  registersDead?: boolean;
   role: string;
   realRole: string;
   team: Team;
+  alignment?: "Good" | "Evil";
+  goonTriggeredTonight?: boolean;
   drunkAs?: string;
   poisoned: boolean;
+  pukkaPoisoned?: boolean;
+  pukkaVictimId?: string;
   drunkThroughDay?: number;
   poisonedBy?: string;
   onceUsed: boolean;
@@ -18,6 +23,10 @@ export type ClocktowerPlayer = {
   info: string[];
   redHerring: boolean;
   grandchildId?: string;
+  moonchildPending?: boolean;
+  moonchildVictimId?: string;
+  publicClaimDays?: Record<string, number>;
+  gossipWasTrue?: boolean;
   poCharged?: boolean;
   poPendingTargets?: string[];
 };
@@ -47,6 +56,9 @@ export type ClocktowerState = {
   priorExecution: string | null;
   executedToday: boolean;
   outsiderDiedToday?: boolean;
+  dayDeathOccurred?: boolean;
+  duskChoiceDeadline?: number;
+  duskRoleNotices?: string[];
   mastermindFinalDay?: number;
   nominations: string[];
   nominationResults: Array<{ nomineeId: string; votes: number }>;
@@ -76,6 +88,7 @@ export function abilityWorks(player: ClocktowerPlayer) {
   return (
     player.realRole !== "drunk" &&
     !player.poisoned &&
+    !player.pukkaPoisoned &&
     player.drunkThroughDay === undefined
   );
 }
@@ -85,4 +98,29 @@ export function makeDrunkThroughNextDay(
   player: ClocktowerPlayer,
 ) {
   player.drunkThroughDay = Math.max(player.drunkThroughDay ?? 0, state.day + 1);
+}
+
+export function alignmentOf(player: ClocktowerPlayer): "Good" | "Evil" {
+  return (
+    player.alignment ??
+    (player.team === "Townsfolk" || player.team === "Outsider"
+      ? "Good"
+      : "Evil")
+  );
+}
+
+export function refreshPukkaPoison(state: ClocktowerState) {
+  for (const player of state.players) delete player.pukkaPoisoned;
+  for (const source of state.players) {
+    if (source.realRole !== "pukka" || !source.alive || !abilityWorks(source))
+      continue;
+    const target = state.players.find(({ id }) => id === source.pukkaVictimId);
+    if (target) target.pukkaPoisoned = true;
+  }
+}
+
+export function registersAlive(
+  player: Pick<ClocktowerPlayer, "alive" | "registersDead">,
+) {
+  return player.alive && !player.registersDead;
 }

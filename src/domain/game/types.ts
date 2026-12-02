@@ -106,6 +106,7 @@ export interface GameInitializationOptions {
 export interface StorytellerDecisionOverrides {
   aiFailed?: boolean;
   pacifistSavesExecution?: boolean;
+  gossipVictimId?: string;
   tinkerDies?: "day" | "night" | "never";
   mayorRedirectTargetId?: string;
   fortuneTellerResult?: boolean;

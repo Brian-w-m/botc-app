@@ -10,7 +10,9 @@ export type DeathCause =
   | "grandmother"
   | "gambler"
   | "tinker"
-  | "godfather";
+  | "godfather"
+  | "moonchild"
+  | "gossip";
 
 type Random = () => number;
 
@@ -45,6 +47,11 @@ export type RoleServices = {
       StorytellerDecisionOverrides["playerInformation"]
     >[string],
   ) => string;
+  chooseNightTarget: (
+    state: ClocktowerState,
+    actor: ClocktowerPlayer,
+    target: ClocktowerPlayer,
+  ) => void;
   revive: (
     state: ClocktowerState,
     player: ClocktowerPlayer,
@@ -72,33 +79,57 @@ type RoleContext = RoleTurn & {
   services: RoleServices;
 };
 
+export type NightChoice = {
+  label: string;
+  allowSelf: boolean;
+  handlesTargetEffects?: boolean;
+  passLabel?: string;
+  canPass?: (turn: RoleTurn) => boolean;
+  onPass?: (context: RoleContext) => void;
+  targetCount?: 2;
+  characterChoice?: (
+    context: RoleContext & {
+      character: RoleDefinition;
+      target?: ClocktowerPlayer;
+    },
+  ) => void;
+  characterOnly?: boolean;
+  canTarget?: (turn: RoleTurn & { target: ClocktowerPlayer }) => boolean;
+  resolve?: (
+    context: RoleContext & {
+      targets: [ClocktowerPlayer, ...ClocktowerPlayer[]];
+    },
+  ) => void;
+};
+
 export type RoleHooks = {
+  actsWhileDead?: boolean;
+  onDeath?: (context: RoleContext & { cause: DeathCause }) => void;
+  publicClaim?: {
+    options: (
+      roles: readonly RoleDefinition[],
+    ) => { id: string; label: string }[];
+    resolve: (
+      context: RoleContext & { target: ClocktowerPlayer; statement: string },
+    ) => void;
+  };
+  dayChoice?: {
+    label: string;
+    pending: (turn: RoleTurn) => boolean;
+    resolve: (context: RoleContext & { target?: ClocktowerPlayer }) => void;
+  };
+  onChosenAtNight?: (
+    turn: RoleTurn & { actor: ClocktowerPlayer; services: RoleServices },
+  ) => void;
+  onGameStart?: (context: RoleContext) => void;
   shouldWake?: (turn: RoleTurn) => boolean;
   beforeDusk?: (context: RoleContext) => void;
+  onNightWakeBlocked?: (context: RoleContext) => void;
   beforeNightChoice?: (context: RoleContext) => void;
   openingNight?: (context: RoleContext) => void;
   automaticNight?: (context: RoleContext) => void;
-  nightChoice?: {
-    label: string;
-    allowSelf: boolean;
-    passLabel?: string;
-    canPass?: (turn: RoleTurn) => boolean;
-    onPass?: (context: RoleContext) => void;
-    targetCount?: 2;
-    characterChoice?: (
-      context: RoleContext & {
-        character: RoleDefinition;
-        target?: ClocktowerPlayer;
-      },
-    ) => void;
-    characterOnly?: boolean;
-    canTarget?: (turn: RoleTurn & { target: ClocktowerPlayer }) => boolean;
-    resolve?: (
-      context: RoleContext & {
-        targets: [ClocktowerPlayer, ...ClocktowerPlayer[]];
-      },
-    ) => void;
-  };
+  nightChoice?: NightChoice;
+  nightChoiceFor?: (turn: RoleTurn) => NightChoice | undefined;
   afterDeath?: (
     context: RoleContext & { target: ClocktowerPlayer; cause: DeathCause },
   ) => void;

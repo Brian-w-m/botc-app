@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { createClocktowerScript } from "../clocktower-script";
 import type { ClocktowerState } from "../clocktower-state";
+import type { RoleDefinition } from "../role-definition";
 import type { AuthoritativeGameState, StorytellerDecisionOverrides } from "@/domain/game/types";
 import { troubleBrewingRoles } from "../trouble-brewing";
 import { assassin } from "./assassin";
@@ -18,6 +19,12 @@ import { pacifist } from "./pacifist";
 import { tinker } from "./tinker";
 import { mastermind } from "./mastermind";
 import { godfather } from "./godfather";
+import { goon } from "./goon";
+import { pukka } from "./pukka";
+import { zombuul } from "./zombuul";
+import { moonchild } from "./moonchild";
+import { gossip } from "./gossip";
+import { badMoonRising, badMoonRisingRoles, generateBadMoonRisingLineupCandidates } from "../bad-moon-rising";
 import { chambermaid } from "./chambermaid";
 import { devilsAdvocate } from "./devils-advocate";
 import { fool } from "./fool";
@@ -626,4 +633,293 @@ it("validates both Godfather setup modifiers and wakes for an Outsider who actua
   s.executionBlock = get("tinker").id;
   const revenge = script.ruleset.applyCommand(day, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
   expect(secret(revenge).current?.kind).toBe("godfather");
+});
+
+it.each([true, false])("resolves Shabaloth targets in order when the Goon is selected first: %s", (goonFirst) => {
+  const roster = [gambler, courtier, professor, chambermaid, sailor, goon, assassin, shabaloth];
+  const { ruleset } = createClocktowerScript({
+    id: "goon-test",
+    name: "Goon Test",
+    version: "1.0.0",
+    minPlayers: 8,
+    maxPlayers: 8,
+    roles: roster,
+    counts: { 8: [5, 1, 1, 1] },
+    nightOrder: { first: [], other: ["shabaloth", "assassin"] },
+  });
+  const participants = roster.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const day = ruleset.createInitialState(participants, random);
+  secret(day).dayStage = "nominations";
+  const night = ruleset.applyCommand(day, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  const get = (game: AuthoritativeGameState, role: string) =>
+    secret(game).players.find(({ realRole }) => realRole === role)!;
+  const choose = (game: AuthoritativeGameState, actor: string, first: string, second?: string) =>
+    ruleset.applyCommand(
+      game,
+      participants.find(({ id }) => id === get(game, actor).id)!,
+      {
+        type: "NIGHT_CHOOSE",
+        targetPlayerId: get(game, first).id,
+        ...(second ? { secondTargetPlayerId: get(game, second).id } : {}),
+      },
+      random,
+    ).state;
+  const after = choose(night, "shabaloth", goonFirst ? "goon" : "gambler", goonFirst ? "gambler" : "goon");
+  expect(get(after, "goon")).toMatchObject({ alive: true, alignment: "Evil", team: "Outsider" });
+  expect(get(after, "shabaloth").drunkThroughDay).toBe(2);
+  expect(get(after, "gambler").alive).toBe(goonFirst);
+  const dawn = choose(after, "assassin", "goon");
+  expect(get(dawn, "goon").alive).toBe(false);
+  expect(get(dawn, "assassin").drunkThroughDay).toBeUndefined();
+});
+
+function delayedDemonGame(demon: RoleDefinition) {
+  const roster = [demon, fool, exorcist, chambermaid, assassin];
+  const { ruleset } = createClocktowerScript({
+    id: "delayed-demon-test",
+    name: "Delayed Demon Test",
+    version: "1.0.0",
+    minPlayers: 5,
+    maxPlayers: 5,
+    roles: roster,
+    counts: { 5: [3, 0, 1, 1] },
+    nightOrder: {
+      first: demon.id === "pukka" ? ["pukka"] : [],
+      other: demon.id === "pukka" ? ["exorcist", "pukka"] : ["zombuul"],
+    },
+  });
+  const participants = roster.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const initial = ruleset.createInitialState(participants, random);
+  const get = (game: AuthoritativeGameState, role: string) =>
+    secret(game).players.find(({ realRole }) => realRole === role)!;
+  const close = (day: AuthoritativeGameState, role?: string) => {
+    secret(day).dayStage = "nominations";
+    secret(day).executionBlock = role ? get(day, role).id : null;
+    return ruleset.applyCommand(day, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  };
+  const choose = (game: AuthoritativeGameState, actor: string, target: string) =>
+    ruleset.applyCommand(
+      game,
+      participants.find(({ id }) => id === get(game, actor).id)!,
+      { type: "NIGHT_CHOOSE", targetPlayerId: get(game, target).id },
+      random,
+    ).state;
+  return { ruleset, participants, initial, get, close, choose };
+}
+
+it("resolves the Pukka's previous attack under Exorcist suppression while the victim is still poisoned", () => {
+  const { initial, get, close, choose } = delayedDemonGame(pukka);
+  const day = choose(initial, "pukka", "fool");
+  expect(get(day, "fool")).toMatchObject({ alive: true, pukkaPoisoned: true });
+  const dawn = choose(close(day), "exorcist", "pukka");
+  expect(get(dawn, "fool")).toMatchObject({ alive: false, onceUsed: false });
+  expect(get(dawn, "fool").pukkaPoisoned).toBeUndefined();
+  expect(get(dawn, "pukka").pukkaVictimId).toBeUndefined();
+  expect(secret(dawn).wokeTonight).not.toContain(get(dawn, "pukka").id);
+});
+
+it("keeps the Pukka's pending victim when drunk and resumes poisoning when sober", () => {
+  const { initial, get, close, choose } = delayedDemonGame(pukka);
+  const day = choose(initial, "pukka", "fool");
+  get(day, "pukka").drunkThroughDay = 2;
+  const night = choose(close(day), "exorcist", "exorcist");
+  expect(get(night, "fool").pukkaPoisoned).toBeUndefined();
+  const impairedDawn = choose(night, "pukka", "assassin");
+  expect(get(impairedDawn, "pukka").pukkaVictimId).toBe(get(impairedDawn, "fool").id);
+  expect(get(impairedDawn, "assassin").pukkaPoisoned).toBeUndefined();
+  const sober = choose(close(impairedDawn), "exorcist", "assassin");
+  expect(get(sober, "fool").pukkaPoisoned).toBe(true);
+  const dawn = choose(sober, "pukka", "assassin");
+  expect(get(dawn, "fool").alive).toBe(false);
+  expect(get(dawn, "assassin").pukkaPoisoned).toBe(true);
+});
+
+it("treats the feigning Zombuul as dead publicly while preserving its second life and night ability", () => {
+  const { ruleset, initial, get, close } = delayedDemonGame(zombuul);
+  const firstDeath = close(initial, "zombuul");
+  const demon = get(firstDeath, "zombuul");
+  expect(demon).toMatchObject({ alive: true, registersDead: true });
+  expect(firstDeath.phase).toBe("day");
+  const publicView = ruleset.projectPublicState(firstDeath.secretState) as {
+    players: { id: string; alive: boolean }[];
+  };
+  expect(publicView.players.find(({ id }) => id === demon.id)?.alive).toBe(false);
+  expect(
+    ruleset
+      .projectPrivateState(firstDeath.secretState, demon.id)
+      ?.actions.some(({ command }) => command.type === "NOMINATE"),
+  ).toBe(false);
+  const day = close(firstDeath);
+  expect(secret(day).current?.kind).toBe("zombuul");
+});
+
+it("permits executing a visibly dead Zombuul again and ends the game only on the real death", () => {
+  const { initial, get, close } = delayedDemonGame(zombuul);
+  const firstDeath = close(initial, "zombuul");
+  expect(secret(firstDeath).winner).toBeNull();
+  const secondDeath = close(firstDeath, "zombuul");
+  expect(get(secondDeath, "zombuul").alive).toBe(false);
+  expect(secret(secondDeath).winner).toBe("Good");
+});
+
+it("offers the full BMR roster and generates legal lineups across supported player counts", () => {
+  expect(new Set(badMoonRisingRoles.map(({ id }) => id)).size).toBe(25);
+  expect(badMoonRisingRoles.filter(({ team }) => team === "Townsfolk")).toHaveLength(13);
+  for (let count = badMoonRising.minPlayers; count <= badMoonRising.maxPlayers; count++) {
+    const lineups = generateBadMoonRisingLineupCandidates(count, random, 1);
+    expect(lineups).toHaveLength(1);
+    const participants = Array.from({ length: count }, (_, index) => ({
+      id: `p${index}`,
+      displayName: `Player ${index}`,
+      isHost: index === 0,
+    }));
+    const state = badMoonRising.createInitialState(participants, random, { roleLineup: lineups[0] });
+    expect(secret(state).players).toHaveLength(count);
+  }
+});
+
+it("shows the Lunatic their believed Demon and shares their fake attack only with the real Demon", () => {
+  const lineup = ["chambermaid", "courtier", "fool", "gambler", "sailor", "lunatic", "assassin", "pukka"];
+  const participants = lineup.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const initial = badMoonRising.createInitialState(participants, random, { roleLineup: lineup });
+  const get = (game: AuthoritativeGameState, role: string) =>
+    secret(game).players.find(({ realRole }) => realRole === role)!;
+  const fake = get(initial, "lunatic");
+  const victim = get(initial, "fool");
+  const demon = get(initial, "pukka");
+  const view = badMoonRising.projectPrivateState(initial.secretState, fake.id);
+  expect(view?.role).toMatchObject({ id: "pukka", team: "Demon" });
+  expect(view?.prompt).toBe("Night action: pukka.");
+  expect(demon.info).toContain(`${fake.name} is the Lunatic.`);
+  const result = badMoonRising.applyCommand(
+    initial,
+    participants.find(({ id }) => id === fake.id)!,
+    { type: "NIGHT_CHOOSE", targetPlayerId: victim.id },
+    random,
+  ).state;
+  expect(get(result, "pukka").info).toContain(`The Lunatic chose ${victim.name}.`);
+  expect(get(result, "fool").pukkaPoisoned).toBeUndefined();
+  expect(get(result, "lunatic").team).toBe("Outsider");
+  expect(get(result, "fool").info).not.toContain(`The Lunatic chose ${victim.name}.`);
+});
+
+it("waits for an executed Moonchild to choose publicly and resolves their choice that night", () => {
+  const roster = [fool, chambermaid, gambler, moonchild, assassin, po];
+  const { ruleset } = createClocktowerScript({
+    id: "moonchild-test",
+    name: "Moonchild Test",
+    version: "1.0.0",
+    minPlayers: 6,
+    maxPlayers: 6,
+    roles: roster,
+    counts: { 6: [3, 1, 1, 1] },
+    nightOrder: { first: [], other: ["moonchild"] },
+  });
+  const participants = roster.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const initial = ruleset.createInitialState(participants, random);
+  const get = (game: AuthoritativeGameState, role: string) =>
+    secret(game).players.find(({ realRole }) => realRole === role)!;
+  const child = get(initial, "moonchild");
+  const target = get(initial, "gambler");
+  secret(initial).dayStage = "nominations";
+  secret(initial).executionBlock = child.id;
+  const paused = ruleset.applyCommand(initial, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  expect(paused.phase).toBe("day");
+  expect(get(paused, "moonchild").alive).toBe(false);
+  const choice = ruleset
+    .projectPrivateState(paused.secretState, child.id)
+    ?.actions.find(({ command }) => command.type === "DAY_ROLE_CHOOSE" && command.targetPlayerId === target.id);
+  expect(choice).toBeDefined();
+  const dawn = ruleset.applyCommand(
+    paused,
+    participants.find(({ id }) => id === child.id)!,
+    choice!.command,
+    random,
+  ).state;
+  expect(get(dawn, "gambler").alive).toBe(false);
+  expect(secret(dawn).notices).toContain(`${child.name} chose ${target.name} as the Moonchild.`);
+  expect(secret(dawn).wokeTonight).not.toContain(child.id);
+});
+
+it.each([true, false])("resolves a Gossip statement only if true (truth: %s)", (truth) => {
+  const roster = [gossip, chambermaid, gambler, assassin, po];
+  const { ruleset } = createClocktowerScript({
+    id: "gossip-test",
+    name: "Gossip Test",
+    version: "1.0.0",
+    minPlayers: 5,
+    maxPlayers: 5,
+    roles: roster,
+    counts: { 5: [3, 0, 1, 1] },
+    nightOrder: { first: [], other: ["gossip"] },
+  });
+  const participants = roster.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const initial = ruleset.createInitialState(participants, random);
+  const get = (game: AuthoritativeGameState, role: string) =>
+    secret(game).players.find(({ realRole }) => realRole === role)!;
+  const gossipPlayer = get(initial, "gossip");
+  const victim = get(initial, "gambler");
+  const command = {
+    type: "DAY_ROLE_CLAIM",
+    roleId: "gossip",
+    targetPlayerId: victim.id,
+    characterId: truth ? "gambler" : "chambermaid",
+  };
+  const actor = participants.find(({ id }) => id === gossipPlayer.id)!;
+  const claim = ruleset.applyCommand(initial, actor, command, random).state;
+  expect(secret(claim).notices.at(-1)).toContain("claimed Gossip");
+  expect(() => ruleset.applyCommand(claim, actor, command, random)).toThrow("This public claim is unavailable.");
+  secret(claim).dayStage = "nominations";
+  const dawn = ruleset.applyCommand(claim, participants[0], { type: "CLOSE_NOMINATIONS" }, random, {
+    gossipVictimId: victim.id,
+  }).state;
+  expect(get(dawn, "gambler").alive).toBe(!truth);
+  expect(secret(dawn).wokeTonight).not.toContain(gossipPlayer.id);
+});
+
+it.each(["po", "pukka", "shabaloth", "zombuul"])("advances two nights using the full BMR ruleset with %s", (demon) => {
+  const lineup = ["sailor", "courtier", "chambermaid", "innkeeper", "gambler", "assassin", demon];
+  const participants = lineup.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  let game = badMoonRising.createInitialState(participants, random, { roleLineup: lineup });
+  function finishPendingNight() {
+    for (let step = 0; game.phase === "night" && step < 25; step++) {
+      const current = secret(game).current!;
+      const actor = participants.find(({ id }) => id === current.playerId)!;
+      const actions = badMoonRising.projectPrivateState(game.secretState, actor.id)!.actions;
+      const action = actions.find(({ command }) => command.pass === true) ?? actions[0];
+      expect(action).toBeDefined();
+      game = badMoonRising.applyCommand(game, actor, action.command, random).state;
+    }
+    expect(game.phase).toBe("day");
+  }
+  finishPendingNight();
+  expect(game.dayNumber).toBe(1);
+  secret(game).dayStage = "nominations";
+  game = badMoonRising.applyCommand(game, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  finishPendingNight();
+  expect(game.dayNumber).toBe(2);
 });

@@ -1,4 +1,4 @@
-import { makeDrunkThroughNextDay } from "../clocktower-state";
+import { makeDrunkThroughNextDay, registersAlive } from "../clocktower-state";
 import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
 
@@ -14,7 +14,7 @@ export const sailorHooks: RoleHooks = {
   nightChoice: {
     label: "Drink with ",
     allowSelf: true,
-    canTarget: ({ target }) => target.alive,
+    canTarget: ({ target }) => registersAlive(target),
     resolve({ s, p, targets: [target], services }) {
       if (!services.abilityWorks(p)) return;
       // Default Storyteller policy favors making a chosen Townsfolk drunk.

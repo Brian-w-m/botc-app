@@ -1,3 +1,4 @@
+import { alignmentOf } from "../clocktower-state";
 import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
 
@@ -14,7 +15,9 @@ export const grandmotherHooks: RoleHooks = {
   automaticNight({ s, p, random, services }) {
     const good = (team: string) => team === "Townsfolk" || team === "Outsider";
     const others = s.players.filter((player) => player.id !== p.id);
-    const candidates = others.filter(({ team }) => good(team));
+    const candidates = others.filter(
+      (player) => alignmentOf(player) === "Good",
+    );
     if (!candidates.length) return;
     const child = services.pick(candidates, random);
     p.grandchildId = child.id;

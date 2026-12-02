@@ -33,6 +33,12 @@ import { pacifistHooks } from "./pacifist";
 import { tinkerHooks } from "./tinker";
 import { mastermindHooks } from "./mastermind";
 import { godfatherHooks } from "./godfather";
+import { goonHooks } from "./goon";
+import { pukkaHooks } from "./pukka";
+import { zombuulHooks } from "./zombuul";
+import { lunaticHooks } from "./lunatic";
+import { moonchildHooks } from "./moonchild";
+import { gossipHooks } from "./gossip";
 
 export const roleHooks = new Map<string, RoleHooks>([
   ["washerwoman", washerwomanHooks],
@@ -68,5 +74,11 @@ export const roleHooks = new Map<string, RoleHooks>([
   ["tinker", tinkerHooks],
   ["mastermind", mastermindHooks],
   ["godfather", godfatherHooks],
+  ["goon", goonHooks],
+  ["pukka", pukkaHooks],
+  ["zombuul", zombuulHooks],
+  ["lunatic", lunaticHooks],
+  ["moonchild", moonchildHooks],
+  ["gossip", gossipHooks],
   ["virgin", virginHooks],
 ]);

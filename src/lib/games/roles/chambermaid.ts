@@ -1,3 +1,4 @@
+import { registersAlive } from "../clocktower-state";
 import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
 
@@ -14,7 +15,7 @@ export const chambermaidHooks: RoleHooks = {
     label: "Count wakes for ",
     allowSelf: false,
     targetCount: 2,
-    canTarget: ({ target }) => target.alive,
+    canTarget: ({ target }) => registersAlive(target),
     resolve({ s, p, targets, random, services }) {
       const count = services.abilityWorks(p)
         ? targets.filter(({ id }) => s.wokeTonight?.includes(id)).length

@@ -30,11 +30,15 @@ export const shabalothHooks: RoleHooks = {
   nightChoice: {
     label: "Attack ",
     allowSelf: true,
+    handlesTargetEffects: true,
     targetCount: 2,
     resolve({ s, p, targets, random, services }) {
-      if (!services.abilityWorks(p)) return;
-      s.nightPicks[p.id] = targets.map(({ id }) => id);
-      for (const target of targets) services.kill(s, target, "demon", random);
+      for (const target of targets) {
+        services.chooseNightTarget(s, p, target);
+        if (!services.abilityWorks(p)) continue;
+        (s.nightPicks[p.id] ??= []).push(target.id);
+        services.kill(s, target, "demon", random);
+      }
     },
   },
 };

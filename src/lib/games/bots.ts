@@ -6,12 +6,15 @@ import type {
   GameTransition,
 } from "@/domain/game/types";
 
+import { registersAlive } from "./clocktower-state";
+
 type BotPlayer = {
   id: string;
   name: string;
   isHost: boolean;
   isBot: boolean;
   alive: boolean;
+  registersDead?: boolean;
   ghostVote: boolean;
 };
 type BotState = {
@@ -57,7 +60,9 @@ function currentVotePlayerId(state: BotState) {
     order.find((id) => {
       const voter = state.players.find((player) => player.id === id);
       return (
-        voter && !Object.hasOwn(choices, id) && (voter.alive || voter.ghostVote)
+        voter &&
+        !Object.hasOwn(choices, id) &&
+        (registersAlive(voter) || voter.ghostVote)
       );
     }) ?? null
   );
@@ -79,14 +84,14 @@ function nextBot(game: AuthoritativeGameState) {
       (player) =>
         player.id === currentVoterId &&
         !internal.botVotesDecided?.includes(player.id) &&
-        (player.alive || player.ghostVote),
+        (registersAlive(player) || player.ghostVote),
     );
     return bot ? { bot, mode: "vote" as const } : null;
   }
   if ((internal.dayStage ?? "nominations") === "nominations") {
     const bot = bots.find(
       (player) =>
-        player.alive &&
+        registersAlive(player) &&
         !internal.nominatedBy?.includes(player.id) &&
         !internal.botNominationsDecided?.includes(player.id),
     );

@@ -1,3 +1,4 @@
+import { registersAlive } from "../clocktower-state";
 import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
 
@@ -14,7 +15,7 @@ export const devilsAdvocateHooks: RoleHooks = {
     label: "Shield from execution: ",
     allowSelf: true,
     canTarget: ({ s, p, target }) =>
-      target.alive && s.previousNightPicks?.[p.id]?.[0] !== target.id,
+      registersAlive(target) && s.previousNightPicks?.[p.id]?.[0] !== target.id,
   },
   protectsFromDeath({ s, p, target, cause, services }) {
     return (

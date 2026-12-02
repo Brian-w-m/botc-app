@@ -1,3 +1,4 @@
+import { alignmentOf } from "../clocktower-state";
 import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
 
@@ -21,7 +22,7 @@ export const pacifistHooks: RoleHooks = {
       cause === "execution" &&
       p.alive &&
       services.abilityWorks(p) &&
-      (target.team === "Townsfolk" || target.team === "Outsider") &&
+      alignmentOf(target) === "Good" &&
       (storytellerDecisions?.pacifistSavesExecution ?? random() < 0.2)
     );
   },

@@ -14,11 +14,13 @@ export const assassinHooks: RoleHooks = {
   nightChoice: {
     label: "Assassinate ",
     allowSelf: true,
+    handlesTargetEffects: true,
     passLabel: "Save ability for later",
     resolve({ s, p, targets: [target], random, services }) {
       p.onceUsed = true;
-      if (services.abilityWorks(p))
-        services.kill(s, target, "assassin", random);
+      const attackWorks = services.abilityWorks(p);
+      services.chooseNightTarget(s, p, target);
+      if (attackWorks) services.kill(s, target, "assassin", random);
     },
   },
 };

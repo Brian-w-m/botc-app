@@ -1,3 +1,4 @@
+import { registersAlive } from "../clocktower-state";
 import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
 
@@ -15,7 +16,7 @@ export const professorHooks: RoleHooks = {
     label: "Revive ",
     allowSelf: false,
     passLabel: "Save ability for later",
-    canTarget: ({ target }) => !target.alive,
+    canTarget: ({ target }) => !registersAlive(target),
     resolve({
       s,
       p,

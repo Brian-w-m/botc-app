@@ -1,4 +1,4 @@
-import { makeDrunkThroughNextDay } from "../clocktower-state";
+import { alignmentOf, makeDrunkThroughNextDay } from "../clocktower-state";
 import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
 
@@ -19,9 +19,7 @@ export const innkeeperHooks: RoleHooks = {
     resolve({ s, p, targets, random, services }) {
       if (!services.abilityWorks(p)) return;
       s.nightPicks[p.id] = targets.map(({ id }) => id);
-      const good = targets.filter(
-        ({ team }) => team === "Townsfolk" || team === "Outsider",
-      );
+      const good = targets.filter((player) => alignmentOf(player) === "Good");
       makeDrunkThroughNextDay(
         s,
         services.pick(good.length ? good : targets, random),
