@@ -92,6 +92,7 @@ export default function PlayPage({
   const lastVoteVibration = useRef<string | null>(null);
   const [error, setError] = useState("");
   const [nominationError, setNominationError] = useState("");
+  const [botTurnError, setBotTurnError] = useState("");
   const [realtimeLive, setRealtimeLive] = useState(false);
   const pollInFlight = useRef(false);
   const [activeView, setActiveView] = useState<"town" | "role">("town");
@@ -286,19 +287,41 @@ export default function PlayPage({
   useEffect(() => {
     if (!token || !code || !gameRead?.isHost || !gameRead.botActionPending)
       return;
-    const timer = window.setInterval(() => {
-      void fetch(`/api/rooms/${code}/game/bots/advance`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then(async (response) => {
-          if (!response.ok) return;
-          const result = await response.json();
-          if (result.advanced) await settleCommand(result);
-        })
-        .catch(() => undefined);
+    const controller = new AbortController();
+    let inFlight = false;
+    const timer = window.setInterval(async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const response = await fetch(`/api/rooms/${code}/game/bots/advance`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        const result = await response.json();
+        if (response.status === 409 && result.stale) {
+          await settleCommand(result);
+          return;
+        }
+        if (!response.ok)
+          throw new Error(result.error ?? "Could not advance the bot turn.");
+        setBotTurnError("");
+        if (result.advanced) await settleCommand(result);
+      } catch (cause) {
+        if (!controller.signal.aborted)
+          setBotTurnError(
+            cause instanceof Error
+              ? cause.message
+              : "Could not advance the bot turn.",
+          );
+      } finally {
+        inFlight = false;
+      }
     }, 1000);
-    return () => window.clearInterval(timer);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
   }, [
     code,
     gameRead?.botActionPending,
@@ -746,6 +769,13 @@ export default function PlayPage({
             action.command.type === "CLOSE_NOMINATIONS",
         ) ?? [])
       : [];
+  const hasNightAction =
+    game?.phase === "night" &&
+    Boolean(
+      privateView?.actions.some(
+        (action) => action.command.type === "NIGHT_CHOOSE",
+      ),
+    );
   const roleActions =
     privateView?.actions.filter(
       (action) =>
@@ -888,7 +918,7 @@ export default function PlayPage({
             {game?.phase === "finished"
               ? "Game over"
               : game?.phase === "night"
-                ? "Night " + game.dayNumber
+                ? "Night " + (game.dayNumber + 1)
                 : game?.phase === "day"
                   ? "Day " + game.dayNumber
                   : "Your game"}
@@ -1078,11 +1108,26 @@ export default function PlayPage({
                       )}
                     {game.phase === "night" ? (
                       <section className="panel">
-                        <span className="ribbon">Night {game.dayNumber}</span>
+                        <span className="ribbon">
+                          Night {game.dayNumber + 1}
+                        </span>
                         <h2 className="section-title">The village sleeps</h2>
                         <p className="section-subtitle">
-                          Keep your phone nearby.
+                          {hasNightAction
+                            ? "You have a private night action."
+                            : gameRead.botActionPending
+                              ? "Waiting for a bot to finish its turn."
+                              : "Keep your phone nearby."}
                         </p>
+                        {hasNightAction && (
+                          <button
+                            className="btn btn--full"
+                            onClick={() => setActiveView("role")}
+                            style={{ marginTop: 16 }}
+                          >
+                            Open your night action
+                          </button>
+                        )}
                       </section>
                     ) : (
                       <section
@@ -1541,6 +1586,11 @@ export default function PlayPage({
                   </div>
                 )}
               </>
+            )}
+            {gameRead.isHost && gameRead.botActionPending && botTurnError && (
+              <p role="alert" className="alert" style={{ marginTop: 16 }}>
+                {botTurnError} Retrying…
+              </p>
             )}
             {error && (
               <p role="alert" className="alert" style={{ marginTop: 16 }}>

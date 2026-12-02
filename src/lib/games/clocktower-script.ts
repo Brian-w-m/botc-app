@@ -216,7 +216,7 @@ export function createClocktowerScript({
         : s.phase === "night"
           ? s.day === 0
             ? "The first night begins"
-            : `Night ${s.day} falls`
+            : `Night ${s.day + 1} falls`
           : `Day ${s.day}: discuss, nominate, and vote`,
       aiEnabled: s.aiEnabled === true,
       dayStage: s.phase === "day" ? (s.dayStage ?? "nominations") : null,

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { createClocktowerScript } from "../clocktower-script";
 import type { ClocktowerState } from "../clocktower-state";
+import { botActionDueAt, hasBotAction, runNextBotAction, scheduleBotAction } from "../bots";
 import type { RoleDefinition } from "../role-definition";
 import type { AuthoritativeGameState, StorytellerDecisionOverrides } from "@/domain/game/types";
 import { troubleBrewingRoles } from "../trouble-brewing";
@@ -920,6 +921,33 @@ it.each(["po", "pukka", "shabaloth", "zombuul"])("advances two nights using the 
   expect(game.dayNumber).toBe(1);
   secret(game).dayStage = "nominations";
   game = badMoonRising.applyCommand(game, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  expect(game.publicState).toMatchObject({ headline: "Night 2 falls" });
   finishPendingNight();
   expect(game.dayNumber).toBe(2);
+});
+
+it("advances the first BMR night with a human Po and six bots", () => {
+  const lineup = ["sailor", "courtier", "chambermaid", "innkeeper", "gambler", "assassin", "po"];
+  const participants = lineup.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: false,
+    isBot: true,
+  }));
+  let game = badMoonRising.createInitialState(participants, random, { roleLineup: lineup });
+  const poPlayer = secret(game).players.find(({ realRole }) => realRole === "po")!;
+  poPlayer.isBot = false;
+  poPlayer.isHost = true;
+
+  for (let step = 0; game.phase === "night" && step < 10; step++) {
+    expect(hasBotAction(badMoonRising, game)).toBe(true);
+    const scheduled = scheduleBotAction(badMoonRising, game, 1000);
+    expect(botActionDueAt(scheduled)).toBe(1000);
+    const turn = runNextBotAction(badMoonRising, scheduled, random);
+    expect(turn?.action.actorId).not.toBe(poPlayer.id);
+    expect(turn).not.toBeNull();
+    game = turn!.state;
+  }
+  expect(game.phase).toBe("day");
+  expect(game.dayNumber).toBe(1);
 });
