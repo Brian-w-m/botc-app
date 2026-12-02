@@ -1,4 +1,13 @@
+import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
+
+export const spy: RoleDefinition = {
+  id: "spy",
+  name: "Spy",
+  team: "Minion",
+  ability:
+    "Each night see the full Grimoire; the game may treat you as good or as a Townsfolk/Outsider.",
+};
 
 export const spyHooks: RoleHooks = {
   automaticNight({ s, p, services: { roleMap, abilityWorks } }) {

@@ -17,12 +17,15 @@ describe("public room preview", () => {
     });
   });
 
-  it("returns only public table details", async () => {
+  it.each([
+    ["trouble-brewing", "Trouble Brewing"],
+    ["bad-moon-rising", "Bad Moon Rising"],
+  ])("returns only public details for %s", async (rulesetId, script) => {
     const roomQuery = {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
       maybeSingle: vi.fn().mockResolvedValue({
-        data: { id: "room-id", status: "in_progress", host_display_name: "Private host" },
+        data: { id: "room-id", status: "in_progress", host_display_name: "Private host", ruleset_id: rulesetId },
         error: null,
       }),
     };
@@ -42,12 +45,12 @@ describe("public room preview", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      script: "Trouble Brewing",
+      script,
       hostName: "Private host",
       playerCount: 8,
       status: "in_progress",
     });
-    expect(roomQuery.select).toHaveBeenCalledWith("id, status, host_display_name");
+    expect(roomQuery.select).toHaveBeenCalledWith("id, status, host_display_name, ruleset_id");
     expect(consumeRateLimit).toHaveBeenCalledWith(expect.any(Request), expect.anything(), "room-preview", 30, 600);
   });
 

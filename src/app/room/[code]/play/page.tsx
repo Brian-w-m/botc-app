@@ -11,6 +11,7 @@ import type {
 import RoleSprite from "@/components/RoleSprite";
 import RoundTable, { type RoundTableVote } from "@/components/RoundTable";
 import PrivateRolePanel from "@/components/PrivateRolePanel";
+import { getScriptOption } from "@/lib/games/script-options";
 import ActionChoices from "@/components/ActionChoices";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { formatPublicNotice } from "@/components/public-notice";
@@ -20,6 +21,7 @@ import { createCommandId } from "@/lib/rooms/command-id";
 import { getPlayerSession } from "@/lib/rooms/client-session";
 
 type GameRead = {
+  rulesetId?: string;
   game: {
     id: string;
     roomId: string;
@@ -879,7 +881,8 @@ export default function PlayPage({
             </Link>
           </div>
           <p className="eyebrow" style={{ marginTop: 20 }}>
-            Trouble Brewing · Room {code}
+            {getScriptOption(game?.rulesetId ?? gameRead?.rulesetId).name} ·
+            Room {code}
           </p>
           <h1 className="page-title page-title--display">
             {game?.phase === "finished"

@@ -1,4 +1,13 @@
+import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
+
+export const ravenkeeper: RoleDefinition = {
+  id: "ravenkeeper",
+  name: "Ravenkeeper",
+  team: "Townsfolk",
+  ability: "If killed at night, choose a player and learn their character.",
+  repeat: true,
+};
 
 export const ravenkeeperHooks: RoleHooks = {
   nightChoice: {

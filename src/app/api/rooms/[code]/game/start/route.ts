@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { GameInitializationOptions } from "@/domain/game/types";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
@@ -81,12 +82,11 @@ export async function POST(
     );
   }
 
-  const ruleset = getRuleset(TROUBLE_BREWING_RULESET_ID);
+  const ruleset = getRuleset(room.ruleset_id ?? TROUBLE_BREWING_RULESET_ID);
   if (!ruleset) {
     return NextResponse.json(
       {
-        error:
-          "The Trouble Brewing ruleset is not installed on the server yet.",
+        error: "The selected script is unavailable on the server.",
       },
       { status: 503 },
     );
@@ -108,32 +108,40 @@ export async function POST(
   }
 
   const seed = createGameRandomSeed();
-  const lineupSelection = await selectTroubleBrewingLineup({
-    playerCount: activePlayers.length,
-    random: createSeededRandom(`${seed}:opening-lineup`),
-  });
   const gameParticipants = activePlayers.map((player) => ({
     id: player.id,
     displayName: player.display_name,
     isHost: player.is_host,
     isBot: player.is_bot,
   }));
-  let storytellerSetupChoices: Awaited<
-    ReturnType<typeof chooseStorytellerSetupDecisions>
-  >;
-  try {
-    const previewState = ruleset.createInitialState(
-      gameParticipants,
-      createSeededRandom(seed),
-      {
-        roleLineup: lineupSelection.roleLineup,
-      },
-    );
-    storytellerSetupChoices = await chooseStorytellerSetupDecisions({
-      secretState: previewState.secretState,
+  let setupOptions: GameInitializationOptions | undefined;
+  if (ruleset.id === TROUBLE_BREWING_RULESET_ID) {
+    const lineupSelection = await selectTroubleBrewingLineup({
+      playerCount: activePlayers.length,
+      random: createSeededRandom(`${seed}:opening-lineup`),
     });
-  } catch (cause) {
-    console.error("Storyteller setup decision preparation failed", cause);
+    setupOptions = { roleLineup: lineupSelection.roleLineup };
+    try {
+      const previewState = ruleset.createInitialState(
+        gameParticipants,
+        createSeededRandom(seed),
+        setupOptions,
+      );
+      const choices = await chooseStorytellerSetupDecisions({
+        secretState: previewState.secretState,
+      });
+      setupOptions = {
+        ...setupOptions,
+        ...choices,
+        aiEnabled:
+          lineupSelection.source === "gemini" &&
+          Boolean(process.env.GEMINI_API_KEY?.trim()) &&
+          Boolean(choices) &&
+          !choices?.storytellerDecisions?.aiFailed,
+      };
+    } catch (cause) {
+      console.error("Storyteller setup decision preparation failed", cause);
+    }
   }
   const { data: latestPlayers, error: latestPlayersError } = await supabase
     .from("players")
@@ -171,15 +179,7 @@ export async function POST(
     initialState = ruleset.createInitialState(
       gameParticipants,
       createSeededRandom(seed),
-      {
-        roleLineup: lineupSelection.roleLineup,
-        aiEnabled:
-          lineupSelection.source === "gemini" &&
-          Boolean(process.env.GEMINI_API_KEY?.trim()) &&
-          Boolean(storytellerSetupChoices) &&
-          !storytellerSetupChoices?.storytellerDecisions?.aiFailed,
-        ...storytellerSetupChoices,
-      },
+      setupOptions,
     );
     initialState = scheduleBotAction(ruleset, initialState, Date.now() + 5000);
   } catch (cause) {

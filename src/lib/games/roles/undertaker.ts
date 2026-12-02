@@ -1,4 +1,13 @@
+import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
+
+export const undertaker: RoleDefinition = {
+  id: "undertaker",
+  name: "Undertaker",
+  team: "Townsfolk",
+  ability: "After an execution, learn that player's character that night.",
+  repeat: true,
+};
 
 export const undertakerHooks: RoleHooks = {
   automaticNight({

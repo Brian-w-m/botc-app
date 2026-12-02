@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
 import { loadRoomContext, type ContextGame } from "@/lib/rooms/context";
 import { createSeededRandom } from "@/lib/games/random";
-import { getRuleset } from "@/lib/games/rulesets";
+import { getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 import { buildGameSnapshot } from "@/lib/games/snapshot";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { scheduleBotAction } from "@/lib/games/bots";
@@ -177,18 +177,21 @@ export async function POST(
 
     let transition;
     try {
-      const [nightChoice, playerInformation] = await Promise.all([
-        chooseStorytellerNightDecision({
-          secretState: game.secret_state,
-          actorId: player.id,
-          command,
-        }),
-        chooseStorytellerInformationDecisions({
-          secretState: game.secret_state,
-          actorId: player.id,
-          command,
-        }),
-      ]);
+      const [nightChoice, playerInformation] =
+        ruleset.id === TROUBLE_BREWING_RULESET_ID
+          ? await Promise.all([
+              chooseStorytellerNightDecision({
+                secretState: game.secret_state,
+                actorId: player.id,
+                command,
+              }),
+              chooseStorytellerInformationDecisions({
+                secretState: game.secret_state,
+                actorId: player.id,
+                command,
+              }),
+            ])
+          : [undefined, undefined];
       const storytellerDecisions = {
         ...nightChoice,
         ...playerInformation,

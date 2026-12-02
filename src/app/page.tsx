@@ -10,10 +10,9 @@ export default function Home() {
             <Link href="/" className="brand">
               Nightfall
             </Link>
-            <span className="status">Trouble Brewing</span>
           </div>
           <div style={{ marginTop: 28 }}>
-            <p className="eyebrow">Trouble Brewing · in person</p>
+            <p className="eyebrow">In-person social deduction</p>
             <h1 className="page-title page-title--display">Gather round</h1>
             <p className="page-subtitle">
               Play face to face while Nightfall runs the Storyteller flow on
@@ -45,8 +44,8 @@ export default function Home() {
           </p>
           <div className="divider" />
           <div className="row">
-            <span>Script</span>
-            <strong>Trouble Brewing</strong>
+            <span>Scripts</span>
+            <strong>Trouble Brewing and Bad Moon Rising</strong>
           </div>
           <div className="row" style={{ marginTop: 8 }}>
             <span>Players</span>

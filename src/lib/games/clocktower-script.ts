@@ -1309,7 +1309,7 @@ export function createClocktowerScript({
       if (p.role === "slayer" && !p.onceUsed) {
         for (const t of s.players)
           add(`Slay ${t.name}`, { type: "SLAYER_SHOT", targetPlayerId: t.id });
-      } else if (p.role !== "slayer") {
+      } else if (roleMap.slayer && p.role !== "slayer") {
         for (const t of s.players)
           add(`Pretend to slay ${t.name}`, {
             type: "SLAYER_SHOT",
@@ -2056,6 +2056,7 @@ export function createClocktowerScript({
       }
       if (command.type === "SLAYER_SHOT") {
         if (
+          !roleMap.slayer ||
           s.phase !== "day" ||
           !registersAlive(p) ||
           (p.role === "slayer" && p.onceUsed)

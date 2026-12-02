@@ -1,4 +1,13 @@
+import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
+
+export const virgin: RoleDefinition = {
+  id: "virgin",
+  name: "Virgin",
+  team: "Townsfolk",
+  ability: "The first Townsfolk to nominate you is executed immediately.",
+  once: true,
+};
 
 export const virginHooks: RoleHooks = {
   executesNominator({

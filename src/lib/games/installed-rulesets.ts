@@ -1,8 +1,5 @@
 import type { GameRuleset } from "@/domain/game/types";
+import { badMoonRising } from "@/lib/games/bad-moon-rising";
 import { troubleBrewing } from "@/lib/games/trouble-brewing";
 
-/**
- * Add rights-cleared server-side ruleset implementations here. Keep this list
- * empty until the approved content and its tested resolution code are available.
- */
-export const installedRulesets: GameRuleset[] = [troubleBrewing];
+export const installedRulesets: GameRuleset[] = [troubleBrewing, badMoonRising];

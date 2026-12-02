@@ -1,4 +1,13 @@
+import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
+
+export const empath: RoleDefinition = {
+  id: "empath",
+  name: "Empath",
+  team: "Townsfolk",
+  ability: "Each night, learn how many alive neighbors are evil.",
+  repeat: true,
+};
 
 export const empathHooks: RoleHooks = {
   automaticNight({

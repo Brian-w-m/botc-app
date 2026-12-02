@@ -1,4 +1,14 @@
+import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
+
+export const imp: RoleDefinition = {
+  id: "imp",
+  name: "Imp",
+  team: "Demon",
+  ability:
+    "Each night choose a player to kill. You may choose yourself to pass the Demon role to a Minion.",
+  repeat: true,
+};
 
 export const impHooks: RoleHooks = {
   nightChoice: {

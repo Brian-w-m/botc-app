@@ -37,6 +37,7 @@ type Lobby = {
   room: { id: string; code: string; status: string };
   players: LobbyPlayer[];
   currentPlayerId: string;
+  scriptName: string;
   rulesetAvailable: boolean;
   rulesetPlayerRange: { min: number; max: number } | null;
   game: {
@@ -320,7 +321,9 @@ export default function RoomPage({
             {lobby?.game ? "Your table" : "Gather around"}
           </h1>
           <p className="page-subtitle">
-            Trouble Brewing · {lobby?.players.length ?? 0} players
+            {lobby
+              ? `${lobby.scriptName} · ${lobby.players.length} players`
+              : `Room ${code}`}
           </p>
         </div>
       </header>
@@ -429,7 +432,7 @@ export default function RoomPage({
                     </button>
                     {!lobby.rulesetAvailable && (
                       <p className="muted small">
-                        Trouble Brewing is unavailable on the server.
+                        {lobby.scriptName} is unavailable on the server.
                       </p>
                     )}
                     {lobby.rulesetPlayerRange &&
