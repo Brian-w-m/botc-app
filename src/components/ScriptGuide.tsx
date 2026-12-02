@@ -40,8 +40,8 @@ const glossary = [
 type ScriptGuideProps = {
   roles: RoleDefinition[];
   counts: Record<number, [number, number, number, number]>;
-  gameHref: string;
-  roomCode: string;
+  gameHref?: string;
+  roomCode?: string;
   setupNote: string;
 };
 
@@ -213,9 +213,11 @@ export default function ScriptGuide({
           setupNote={setupNote}
         />
       </div>
-      <Link href={gameHref} className="btn btn--secondary btn--full">
-        Return to game
-      </Link>
+      {gameHref && (
+        <Link href={gameHref} className="btn btn--secondary btn--full">
+          Return to game
+        </Link>
+      )}
     </>
   );
 }

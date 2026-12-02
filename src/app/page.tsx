@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ScriptMenu from "@/components/ScriptMenu";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 
 export default function Home() {
@@ -10,6 +11,7 @@ export default function Home() {
             <Link href="/" className="brand">
               Nightfall
             </Link>
+            <ScriptMenu />
           </div>
           <div style={{ marginTop: 28 }}>
             <p className="eyebrow">In-person social deduction</p>

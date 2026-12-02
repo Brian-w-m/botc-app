@@ -10,12 +10,13 @@ export default function ScriptSetup({
   setupNote,
 }: {
   counts: Record<number, [number, number, number, number]>;
-  roomCode: string;
+  roomCode?: string;
   setupNote: string;
 }) {
   const [playerCount, setPlayerCount] = useState(7);
   const manuallyChosen = useRef(false);
   useEffect(() => {
+    if (!roomCode) return;
     const controller = new AbortController();
     void fetch(`/api/rooms/${roomCode}/preview`, {
       signal: controller.signal,

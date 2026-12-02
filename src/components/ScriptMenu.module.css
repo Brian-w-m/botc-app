@@ -1,0 +1,39 @@
+.menu {
+  position: relative;
+}
+
+.trigger {
+  gap: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.trigger::-webkit-details-marker {
+  display: none;
+}
+
+.options {
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: 0;
+  min-width: max-content;
+  margin: 0.5rem 0 0;
+  padding: 0.3rem;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--frame);
+  border-radius: 0.5rem;
+}
+
+.option {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.25rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.option:hover,
+.option:focus-visible {
+  background: rgb(255 255 255 / 12%);
+}
