@@ -11,6 +11,13 @@ import type {
 } from "@/domain/game/types";
 import { GameCommandError } from "@/domain/game/types";
 
+import type {
+  ClocktowerPlayer as P,
+  ClocktowerState as S,
+  ClocktowerNightTask as Task,
+} from "./clocktower-state";
+import { roleHooks } from "./roles";
+import type { RoleServices } from "./roles/hooks";
 import type { RoleDefinition, Team } from "./role-definition";
 
 type ScriptDefinition = Pick<
@@ -142,66 +149,6 @@ export function createClocktowerScript({
     return [...candidates.values()];
   }
 
-  type P = {
-    id: string;
-    name: string;
-    isHost: boolean;
-    isBot: boolean;
-    alive: boolean;
-    role: string;
-    realRole: string;
-    team: Team;
-    drunkAs?: string;
-    poisoned: boolean;
-    poisonedBy?: string;
-    onceUsed: boolean;
-    ghostVote: boolean;
-    info: string[];
-    redHerring: boolean;
-  };
-  type Task = { playerId: string; kind: string };
-  type S = {
-    players: P[];
-    order: string[];
-    day: number;
-    phase: "night" | "day" | "finished";
-    dayStage: "discussion" | "nominations" | null;
-    nominationStage: "accusation" | "defense" | "countdown" | "voting" | null;
-    nominationEndsAt: number | null;
-    discussionEndsAt: number | null;
-    voteTurnEndsAt: number | null;
-    firstNight: boolean;
-    queue: Task[];
-    current: Task | null;
-    attackResolved: boolean;
-    nightDeaths: string[];
-    newDemonIds: string[];
-    nightPicks: Record<string, string[]>;
-    priorExecution: string | null;
-    executedToday: boolean;
-    nominations: string[];
-    nominationResults: Array<{ nomineeId: string; votes: number }>;
-    executionBlock: string | null;
-    executionBlockVotes: number;
-    executionBlockTied: boolean;
-    nominatedBy: string[];
-    botNominationsDecided: string[];
-    botVotesDecided: string[];
-    votes: Record<string, boolean>;
-    voteChoices: Record<string, "yes" | "no" | "abstain">;
-    voteOrder: string[];
-    voteCursor: number;
-    currentVoterId: string | null;
-    currentNominee: string | null;
-    nominationCursor: string | null;
-    nominationUsed: boolean;
-    virginSpent: boolean;
-    notices: string[];
-    winner: string | null;
-    endReason?: string | null;
-    demonBluffs: string[];
-    aiEnabled: boolean;
-  };
   const makePublic = (s: S): PublicGameView => {
     const currentVoterId = nextVotePlayerId(s);
     return {
@@ -732,13 +679,8 @@ export function createClocktowerScript({
     if (!p.alive) return;
     const aliveBefore = alive(s).length;
     const protectedFromDemon = (target: P) =>
-      (target.realRole === "soldier" && !target.poisoned) ||
-      s.players.some(
-        (x) =>
-          x.realRole === "monk" &&
-          x.alive &&
-          s.nightPicks[x.id]?.[0] === target.id &&
-          !x.poisoned,
+      s.players.some((player) =>
+        roleHooks.get(player.realRole)?.protectsFromDemon?.(s, player, target),
       );
     if (by === "demon" && protectedFromDemon(p)) return;
     if (by === "demon" && p.realRole === "mayor" && !p.poisoned) {
@@ -790,91 +732,18 @@ export function createClocktowerScript({
     }
     if (by !== "demon") checkWin(s);
   }
-  type AutomaticNightAction = (
-    s: S,
-    p: P,
-    r: () => number,
-    storytellerDecisions?: StorytellerDecisionOverrides,
-  ) => void;
-
-  const openingInformation =
-    (kind: string): AutomaticNightAction =>
-    (s, p, r, storytellerDecisions) => {
-      p.info.push(
-        makeInfo(
-          s,
-          p,
-          kind,
-          r,
-          storytellerDecisions?.playerInformation?.[p.id],
-        ),
-      );
-    };
-
-  const automaticNightActions: Partial<Record<string, AutomaticNightAction>> = {
-    washerwoman: openingInformation("washerwoman"),
-    librarian: openingInformation("librarian"),
-    investigator: openingInformation("investigator"),
-    chef: openingInformation("chef"),
-    "new-imp-info"(s, p) {
-      p.info.push("You are now the Imp.");
-      s.newDemonIds = (s.newDemonIds ?? []).filter((id) => id !== p.id);
-    },
-    empath(s, p, r, storytellerDecisions) {
-      const [a, b] = neighbors(s, p);
-      const chosenCount =
-        storytellerDecisions?.playerInformation?.[p.id]?.count;
-      const registrationChoices =
-        abilityWorks(p) && chosenCount !== undefined
-          ? evilRegistrationChoices(s, p, "empath", chosenCount)
-          : undefined;
-      const count = abilityWorks(p)
-        ? registrationChoices
-          ? [a, b].filter((x) => registersEvil(x, r, registrationChoices[x.id]))
-              .length
-          : [a, b].filter((x) => registersEvil(x, r)).length
-        : chosenCount !== undefined && chosenCount >= 0 && chosenCount <= 2
-          ? chosenCount
-          : Math.floor(r() * 3);
-      p.info.push(`Empath (Night ${s.day + 1}): ${count}.`);
-    },
-    undertaker(s, p, r, storytellerDecisions) {
-      const executed = s.players.find((x) => x.id === s.priorExecution);
-      if (executed) {
-        let shown = executed.realRole;
-        if (!abilityWorks(p)) {
-          const chosenRole =
-            storytellerDecisions?.playerInformation?.[p.id]?.roleId;
-          shown =
-            chosenRole && roleMap[chosenRole] ? chosenRole : pick(roles, r).id;
-        } else if (executed.realRole === "recluse" && !executed.poisoned) {
-          const possibleRoles = byTeam("Minion").concat(byTeam("Demon"));
-          const selectedRole =
-            storytellerDecisions?.playerInformation?.[p.id]?.roleId;
-          if (selectedRole === "recluse") shown = "recluse";
-          else if (selectedRole && possibleRoles.includes(selectedRole))
-            shown = selectedRole;
-          else if (r() < 0.5) shown = pick(possibleRoles, r);
-        } else if (executed.realRole === "spy" && !executed.poisoned) {
-          const possibleRoles = byTeam("Townsfolk").concat(byTeam("Outsider"));
-          const selectedRole =
-            storytellerDecisions?.playerInformation?.[p.id]?.roleId;
-          if (selectedRole === "spy") shown = "spy";
-          else if (selectedRole && possibleRoles.includes(selectedRole))
-            shown = selectedRole;
-          else if (r() < 0.25) shown = pick(possibleRoles, r);
-        }
-        p.info.push(
-          `Undertaker (Night ${s.day + 1}): the executed player was ${roleMap[shown].name}.`,
-        );
-      }
-    },
-    spy(s, p) {
-      if (abilityWorks(p))
-        p.info.push(
-          `Grimoire: ${s.players.map((x) => `${x.name} — ${roleMap[x.realRole].name}${x.alive ? "" : " (dead)"}${x.poisoned ? " (poisoned)" : ""}`).join("; ")}`,
-        );
-    },
+  const roleServices: RoleServices = {
+    roles,
+    roleMap,
+    byTeam,
+    pick,
+    alive,
+    neighbors,
+    abilityWorks,
+    registersEvil,
+    evilRegistrationChoices,
+    makeInfo,
+    kill,
   };
 
   function advanceNight(
@@ -887,9 +756,20 @@ export function createClocktowerScript({
       const task = s.queue.shift()!;
       const p = s.players.find((x) => x.id === task.playerId);
       if (!p || (!p.alive && task.kind !== "ravenkeeper")) continue;
-      const resolve = automaticNightActions[task.kind];
+      if (task.kind === "new-imp-info") {
+        p.info.push("You are now the Imp.");
+        s.newDemonIds = (s.newDemonIds ?? []).filter((id) => id !== p.id);
+        continue;
+      }
+      const resolve = roleHooks.get(task.kind)?.automaticNight;
       if (resolve) {
-        resolve(s, p, r, storytellerDecisions);
+        resolve({
+          s,
+          p,
+          random: r,
+          storytellerDecisions,
+          services: roleServices,
+        });
         continue;
       }
       s.current = task;
@@ -956,141 +836,6 @@ export function createClocktowerScript({
     s.attackResolved = false;
     queueNight(s, r);
   }
-  type NightChoice = {
-    label: string;
-    allowSelf: boolean;
-    targetCount?: 2;
-    resolve?: (context: {
-      s: S;
-      p: P;
-      targets: [P, ...P[]];
-      random: () => number;
-      storytellerDecisions?: StorytellerDecisionOverrides;
-    }) => void;
-  };
-
-  const nightChoices: Partial<Record<string, NightChoice>> = {
-    monk: { label: "Protect ", allowSelf: false },
-    butler: { label: "Choose master ", allowSelf: false },
-    "fortune-teller": {
-      label: "Check ",
-      allowSelf: true,
-      targetCount: 2,
-      resolve({ s, p, targets, random, storytellerDecisions }) {
-        const certainYes = targets.some(
-          (x) => x.team === "Demon" || x.redHerring,
-        );
-        const hasRecluse = targets.some(
-          (x) => x.realRole === "recluse" && !x.poisoned,
-        );
-        let yes =
-          certainYes ||
-          (hasRecluse &&
-            (storytellerDecisions?.fortuneTellerResult ?? random() < 0.5));
-        if (!abilityWorks(p)) {
-          yes = storytellerDecisions?.fortuneTellerResult ?? random() < 0.5;
-        }
-        p.info.push(
-          `Fortune Teller (Night ${s.day + 1}): ${yes ? "yes" : "no"}.`,
-        );
-      },
-    },
-    ravenkeeper: {
-      label: "Learn about ",
-      allowSelf: true,
-      resolve({ p, targets, random, storytellerDecisions }) {
-        const [target] = targets;
-        let revealedRole = target.realRole;
-        if (!abilityWorks(p))
-          revealedRole = roles.some(
-            (role) => role.id === storytellerDecisions?.ravenkeeperRevealRole,
-          )
-            ? (storytellerDecisions?.ravenkeeperRevealRole ??
-              pick(roles, random).id)
-            : pick(roles, random).id;
-        else if (target.realRole === "recluse" && !target.poisoned) {
-          const possibleRegistrations = byTeam("Minion").concat(
-            byTeam("Demon"),
-          );
-          const chosenRegistration = possibleRegistrations.includes(
-            storytellerDecisions?.ravenkeeperRevealRole ?? "",
-          )
-            ? storytellerDecisions!.ravenkeeperRevealRole
-            : undefined;
-          if (chosenRegistration || random() < 0.5)
-            revealedRole =
-              chosenRegistration ?? pick(possibleRegistrations, random);
-        } else if (target.realRole === "spy" && !target.poisoned) {
-          const possibleRegistrations = byTeam("Townsfolk").concat(
-            byTeam("Outsider"),
-          );
-          const chosenRegistration = possibleRegistrations.includes(
-            storytellerDecisions?.ravenkeeperRevealRole ?? "",
-          )
-            ? storytellerDecisions!.ravenkeeperRevealRole
-            : undefined;
-          if (chosenRegistration || random() < 0.25)
-            revealedRole =
-              chosenRegistration ?? pick(possibleRegistrations, random);
-        }
-        p.info.push(
-          `Ravenkeeper: ${target.name} is ${roleMap[revealedRole].name}.`,
-        );
-      },
-    },
-    poisoner: {
-      label: "Poison ",
-      allowSelf: true,
-      resolve({ s, p, targets }) {
-        const [target] = targets;
-        for (const previous of s.players)
-          if (previous.poisonedBy === p.id) {
-            previous.poisoned = false;
-            delete previous.poisonedBy;
-          }
-        const poisonWorks = abilityWorks(p);
-        if (poisonWorks) {
-          target.poisoned = true;
-          target.poisonedBy = p.id;
-        }
-        s.nightPicks[p.id] = [target.id];
-      },
-    },
-    imp: {
-      label: "Choose to kill ",
-      allowSelf: true,
-      resolve({ s, p, targets, random, storytellerDecisions }) {
-        const [target] = targets;
-        s.nightPicks[p.id] = [target.id];
-        if (abilityWorks(p)) {
-          if (target.id === p.id) {
-            const sw = s.players.find(
-              (x) => x.realRole === "scarlet-woman" && x.alive && !x.poisoned,
-            );
-            const next =
-              alive(s).length >= 5 && sw
-                ? sw
-                : s.players.find((x) => x.team === "Minion" && x.alive);
-            p.alive = false;
-            s.nightDeaths.push(p.name);
-            if (next) {
-              next.realRole = "imp";
-              next.role = "imp";
-              next.team = "Demon";
-              s.newDemonIds.push(next.id);
-              s.queue.unshift({ playerId: next.id, kind: "new-imp-info" });
-            } else {
-              s.winner = "Good";
-              s.endReason = "The Imp died without a successor. Good wins.";
-              s.phase = "finished";
-              s.notices.push(`${p.name} died during the night.`);
-            }
-          } else kill(s, target, "demon", random, storytellerDecisions);
-        }
-      },
-    },
-  };
-
   function project(s: S, id: string): PlayerPrivateView | null {
     const p = s.players.find((x) => x.id === id);
     if (!p) return null;
@@ -1182,7 +927,7 @@ export function createClocktowerScript({
     if (s.phase === "night" && s.current?.playerId === id) {
       const k = s.current.kind;
       prompt = `Night action: ${k.replaceAll("-", " ")}.`;
-      const choice = nightChoices[k];
+      const choice = roleHooks.get(k)?.nightChoice;
       if (choice) {
         const targets = s.players.filter(
           (x) => choice.allowSelf || x.id !== id,
@@ -1565,7 +1310,7 @@ export function createClocktowerScript({
         const target = s.players.find((x) => x.id === command.targetPlayerId);
         if (!target) fail("BAD_TARGET", "That player is not in this game.");
         const k = task.kind;
-        const choice = nightChoices[k];
+        const choice = roleHooks.get(k)?.nightChoice;
         if (!choice)
           fail("NOT_YOUR_TURN", "There is no night choice waiting for you.");
         if (!choice.allowSelf && target.id === p.id)
@@ -1582,7 +1327,14 @@ export function createClocktowerScript({
         }
 
         if (choice.resolve) {
-          choice.resolve({ s, p, targets, random, storytellerDecisions });
+          choice.resolve({
+            s,
+            p,
+            targets,
+            random,
+            storytellerDecisions,
+            services: roleServices,
+          });
         } else {
           s.nightPicks[p.id] = [target.id];
         }
@@ -1675,34 +1427,30 @@ export function createClocktowerScript({
         s.notices.push(
           `${p.name} nominated ${target.name}${target.alive ? "" : " (dead)"}.`,
         );
-        const virgin = s.players.find(
-          (x) => x.id === target.id && x.realRole === "virgin",
-        );
-        if (virgin?.alive && !s.virginSpent) {
-          s.virginSpent = true;
-          const nominee = p;
-          const registersAsTownsfolk =
-            nominee.team === "Townsfolk" ||
-            (nominee.realRole === "spy" &&
-              abilityWorks(nominee) &&
-              (storytellerDecisions?.spyVirginRegistersTownsfolk ??
-                random() < 0.25));
-          if (registersAsTownsfolk && abilityWorks(virgin)) {
-            s.executedToday = true;
-            kill(s, nominee, "execution", random);
-            s.currentNominee = null;
-            s.currentVoterId = null;
-            s.voteOrder = [];
-            s.voteCursor = 0;
-            s.nominationStage = null;
-            s.nominationEndsAt = null;
-            s.voteTurnEndsAt = null;
-            s.notices.push(
-              `${nominee.name} was executed immediately after nominating ${target.name}, the Virgin.`,
-            );
-            checkWin(s);
-            if (!s.winner) startNight(s, random);
-          }
+        if (
+          roleHooks.get(target.realRole)?.executesNominator?.({
+            s,
+            p: target,
+            nominator: p,
+            random,
+            storytellerDecisions,
+            services: roleServices,
+          })
+        ) {
+          s.executedToday = true;
+          kill(s, p, "execution", random);
+          s.currentNominee = null;
+          s.currentVoterId = null;
+          s.voteOrder = [];
+          s.voteCursor = 0;
+          s.nominationStage = null;
+          s.nominationEndsAt = null;
+          s.voteTurnEndsAt = null;
+          s.notices.push(
+            `${p.name} was executed immediately after nominating ${target.name}, the ${roleMap[target.realRole].name}.`,
+          );
+          checkWin(s);
+          if (!s.winner) startNight(s, random);
         }
         return {
           state: state(s),
