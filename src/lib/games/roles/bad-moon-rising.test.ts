@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { createClocktowerScript } from "../clocktower-script";
 import type { ClocktowerState } from "../clocktower-state";
-import type { AuthoritativeGameState } from "@/domain/game/types";
+import type { AuthoritativeGameState, StorytellerDecisionOverrides } from "@/domain/game/types";
 import { troubleBrewingRoles } from "../trouble-brewing";
 import { assassin } from "./assassin";
 import { exorcist } from "./exorcist";
@@ -9,6 +9,15 @@ import { grandmother } from "./grandmother";
 import { innkeeper } from "./innkeeper";
 import { minstrel } from "./minstrel";
 import { sailor } from "./sailor";
+import { courtier } from "./courtier";
+import { gambler } from "./gambler";
+import { professor } from "./professor";
+import { shabaloth } from "./shabaloth";
+import { po } from "./po";
+import { pacifist } from "./pacifist";
+import { tinker } from "./tinker";
+import { mastermind } from "./mastermind";
+import { godfather } from "./godfather";
 import { chambermaid } from "./chambermaid";
 import { devilsAdvocate } from "./devils-advocate";
 import { fool } from "./fool";
@@ -351,4 +360,270 @@ it("applies Minstrel drunkenness after a Minion dies, through the next day", () 
   expect(player(dawn, "minstrel").alive).toBe(true);
   expect(player(dawn, "imp").drunkThroughDay).toBe(2);
   expect(player(close(dawn), "imp").drunkThroughDay).toBeUndefined();
+});
+
+const revivalRoles = [courtier, gambler, professor, grandmother, chambermaid, assassin, shabaloth];
+const { ruleset: revivalRules } = createClocktowerScript({
+  id: "revival-test",
+  name: "Revival Test",
+  version: "1.0.0",
+  minPlayers: 7,
+  maxPlayers: 7,
+  roles: revivalRoles,
+  counts: { 7: [5, 0, 1, 1] },
+  nightOrder: {
+    first: ["courtier", "grandmother"],
+    other: ["courtier", "professor", "gambler", "shabaloth", "chambermaid"],
+  },
+});
+
+function revivalGame() {
+  const participants = revivalRoles.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const initial = revivalRules.createInitialState(participants, random);
+  const rolePlayer = (game: AuthoritativeGameState, role: string) =>
+    secret(game).players.find(({ realRole }) => realRole === role)!;
+  const act = (game: AuthoritativeGameState, role: string, choice: Record<string, string | boolean>, rng = random) =>
+    revivalRules.applyCommand(
+      game,
+      participants.find(({ id }) => id === rolePlayer(game, role).id)!,
+      { type: "NIGHT_CHOOSE", ...choice },
+      rng,
+    ).state;
+  const nextNight = (day: AuthoritativeGameState, executedRole?: string) => {
+    secret(day).dayStage = "nominations";
+    secret(day).executionBlock = executedRole ? rolePlayer(day, executedRole).id : null;
+    return revivalRules.applyCommand(day, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  };
+  return { initial, rolePlayer, act, nextNight };
+}
+
+it("allows the Courtier to choose an in-script character and sets a three-day duration", () => {
+  const { initial, rolePlayer, act, nextNight } = revivalGame();
+  expect(() => act(initial, "courtier", { characterId: "out-of-script" })).toThrow(
+    "Choose a character on this script.",
+  );
+  const day = act(initial, "courtier", { characterId: "shabaloth" });
+  expect(rolePlayer(day, "courtier").onceUsed).toBe(true);
+  expect(rolePlayer(nextNight(day), "shabaloth").drunkThroughDay).toBe(3);
+});
+
+it("revives a Townsfolk, refreshes their first-night ability, and announces the revival at dawn", () => {
+  const { initial, rolePlayer, act, nextNight } = revivalGame();
+  const day = act(initial, "courtier", { characterId: "shabaloth" });
+  const grandmotherPlayer = rolePlayer(day, "grandmother");
+  grandmotherPlayer.onceUsed = true;
+  grandmotherPlayer.ghostVote = false;
+  const night = nextNight(day, "grandmother");
+  const afterRevival = act(night, "professor", { targetPlayerId: grandmotherPlayer.id });
+  expect(rolePlayer(afterRevival, "grandmother")).toMatchObject({ alive: true, onceUsed: false, ghostVote: true });
+  expect(rolePlayer(afterRevival, "grandmother").info.length).toBe(grandmotherPlayer.info.length + 1);
+  const publicView = revivalRules.projectPublicState(afterRevival.secretState) as {
+    players: { id: string; alive: boolean }[];
+  };
+  expect(publicView.players.find(({ id }) => id === grandmotherPlayer.id)?.alive).toBe(false);
+  const afterGuess = act(afterRevival, "gambler", { targetPlayerId: grandmotherPlayer.id, characterId: "grandmother" });
+  const afterAttack = act(afterGuess, "shabaloth", {
+    targetPlayerId: grandmotherPlayer.id,
+    secondTargetPlayerId: rolePlayer(afterGuess, "gambler").id,
+  });
+  const dawn = act(afterAttack, "chambermaid", {
+    targetPlayerId: grandmotherPlayer.id,
+    secondTargetPlayerId: rolePlayer(afterAttack, "gambler").id,
+  });
+  expect(secret(dawn).notices).toContain(`${grandmotherPlayer.name} returned to life overnight.`);
+});
+
+it("kills the Gambler for a wrong guess and lets the Shabaloth revive a previously attacked dead player", () => {
+  const { initial, rolePlayer, act, nextNight } = revivalGame();
+  const day = act(initial, "courtier", { pass: true });
+  const dead = rolePlayer(day, "assassin");
+  dead.alive = false;
+  secret(day).nightPicks[rolePlayer(day, "shabaloth").id] = [dead.id];
+  const afterCourtier = act(nextNight(day), "courtier", { pass: true });
+  const afterProfessor = act(afterCourtier, "professor", { pass: true });
+  const afterGuess = act(afterProfessor, "gambler", { targetPlayerId: dead.id, characterId: "chambermaid" }, () => 0.1);
+  expect(rolePlayer(afterGuess, "gambler").alive).toBe(false);
+  expect(rolePlayer(afterGuess, "assassin").alive).toBe(true);
+  expect(secret(afterGuess).nightDeaths).toContain(rolePlayer(afterGuess, "gambler").name);
+});
+
+it("preserves Po's charge through Exorcist suppression and resolves three distinct attacks in order", () => {
+  const roster = [po, exorcist, courtier, professor, gambler, chambermaid, assassin];
+  const { ruleset } = createClocktowerScript({
+    id: "po-test",
+    name: "Po Test",
+    version: "1.0.0",
+    minPlayers: 7,
+    maxPlayers: 7,
+    roles: roster,
+    counts: { 7: [5, 0, 1, 1] },
+    nightOrder: { first: [], other: ["exorcist", "po"] },
+  });
+  const participants = roster.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const initial = ruleset.createInitialState(participants, random);
+  const get = (game: AuthoritativeGameState, role: string) =>
+    secret(game).players.find(({ realRole }) => realRole === role)!;
+  const nextNight = (game: AuthoritativeGameState) => {
+    secret(game).dayStage = "nominations";
+    return ruleset.applyCommand(game, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  };
+  const choose = (game: AuthoritativeGameState, actor: string, target?: string) =>
+    ruleset.applyCommand(
+      game,
+      participants.find(({ id }) => id === get(game, actor).id)!,
+      target ? { type: "NIGHT_CHOOSE", targetPlayerId: get(game, target).id } : { type: "NIGHT_CHOOSE", pass: true },
+      random,
+    ).state;
+  const firstAttackNight = choose(nextNight(initial), "exorcist", "exorcist");
+  get(firstAttackNight, "po").poisoned = true;
+  const afterCharge = choose(firstAttackNight, "po");
+  const skipped = choose(nextNight(afterCharge), "exorcist", "po");
+  expect(skipped.phase).toBe("day");
+  expect(get(skipped, "po").poCharged).toBe(true);
+  const charged = choose(nextNight(skipped), "exorcist", "exorcist");
+  expect(() => choose(charged, "po")).toThrow("This night action cannot be skipped.");
+  const first = choose(charged, "po", "courtier");
+  expect(() => choose(first, "po", "courtier")).toThrow("That player is not eligible for this action.");
+  const second = choose(first, "po", "professor");
+  expect(secret(second).nightDeaths).toHaveLength(0);
+  const dawn = choose(second, "po", "gambler");
+  expect(secret(dawn).nightDeaths).toEqual(["courtier", "professor", "gambler"].map((role) => get(dawn, role).name));
+  expect(get(dawn, "po").poCharged).toBe(false);
+});
+
+function discretionaryGame() {
+  const roster = [pacifist, tinker, teaLady, fool, assassin, roles[4]];
+  const { ruleset } = createClocktowerScript({
+    id: "discretionary-test",
+    name: "Discretionary Test",
+    version: "1.0.0",
+    minPlayers: 6,
+    maxPlayers: 6,
+    roles: roster,
+    counts: { 6: [3, 1, 1, 1] },
+    nightOrder: { first: [], other: ["tinker", "imp"] },
+  });
+  const participants = roster.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const day = ruleset.createInitialState(participants, random);
+  const get = (game: AuthoritativeGameState, role: string) =>
+    secret(game).players.find(({ realRole }) => realRole === role)!;
+  const close = (decisions: StorytellerDecisionOverrides, execute?: string) => {
+    secret(day).dayStage = "nominations";
+    secret(day).executionBlock = execute ? get(day, execute).id : null;
+    return ruleset.applyCommand(day, participants[0], { type: "CLOSE_NOMINATIONS" }, random, decisions).state;
+  };
+  return { day, get, close };
+}
+
+it("allows a Pacifist to save good executions only while their ability works", () => {
+  const { day, get, close } = discretionaryGame();
+  secret(day).order = ["tea-lady", "imp", "tinker", "pacifist", "fool", "assassin"].map((role) => get(day, role).id);
+  const decisions = { pacifistSavesExecution: true, tinkerDies: "never" } as const;
+  expect(get(close(decisions, "tinker"), "tinker").alive).toBe(true);
+  expect(get(close(decisions, "assassin"), "assassin").alive).toBe(false);
+  get(day, "pacifist").poisoned = true;
+  expect(get(close(decisions, "tinker"), "tinker").alive).toBe(false);
+});
+
+it("allows Tinker deaths by day or night and respects Tea Lady protection", () => {
+  const { day, get, close } = discretionaryGame();
+  secret(day).order = ["tea-lady", "tinker", "imp", "pacifist", "assassin", "fool"].map((role) => get(day, role).id);
+  expect(get(close({ tinkerDies: "night" }), "tinker").alive).toBe(true);
+  secret(day).order = ["tea-lady", "imp", "tinker", "pacifist", "assassin", "fool"].map((role) => get(day, role).id);
+  const night = close({ tinkerDies: "night" });
+  expect(secret(night).nightDeaths).toEqual([get(day, "tinker").name]);
+  expect(secret(night).wokeTonight).not.toContain(get(day, "tinker").id);
+  const daytimeDeath = close({ tinkerDies: "day" });
+  expect(secret(daytimeDeath).notices).toContain(`${get(day, "tinker").name} died during the day.`);
+  expect(secret(daytimeDeath).nightDeaths).toHaveLength(0);
+});
+
+it.each([
+  ["fool", "Evil"],
+  ["mastermind", "Good"],
+  [null, "Good"],
+])("continues with two living players and resolves Mastermind's final day (%s)", (target, winner) => {
+  const roster = [fool, chambermaid, sailor, mastermind, po];
+  const { ruleset } = createClocktowerScript({
+    id: "mastermind-test",
+    name: "Mastermind Test",
+    version: "1.0.0",
+    minPlayers: 5,
+    maxPlayers: 5,
+    roles: roster,
+    counts: { 5: [3, 0, 1, 1] },
+    nightOrder: { first: [], other: [] },
+  });
+  const participants = roster.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const initial = ruleset.createInitialState(participants, random);
+  const s = secret(initial);
+  s.players
+    .filter(({ realRole }) => realRole === "chambermaid" || realRole === "sailor")
+    .forEach((player) => {
+      player.alive = false;
+    });
+  const close = (game: AuthoritativeGameState, execute: string | null) => {
+    const secretState = secret(game);
+    secretState.dayStage = "nominations";
+    secretState.executionBlock = secretState.players.find(({ realRole }) => realRole === execute)?.id ?? null;
+    return ruleset.applyCommand(game, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  };
+  const finalDay = close(initial, "po");
+  expect(finalDay.phase).toBe("day");
+  expect(secret(finalDay).winner).toBeNull();
+  const result = close(finalDay, target);
+  expect(secret(result).winner).toBe(winner);
+  if (target === "fool") expect(secret(result).players.find(({ realRole }) => realRole === "fool")?.alive).toBe(true);
+});
+
+it("validates both Godfather setup modifiers and wakes for an Outsider who actually dies", () => {
+  const butler = troubleBrewingRoles.find(({ id }) => id === "butler")!;
+  const roster = [fool, chambermaid, sailor, gambler, tinker, butler, godfather, po];
+  const script = createClocktowerScript({
+    id: "godfather-test",
+    name: "Godfather Test",
+    version: "1.0.0",
+    minPlayers: 6,
+    maxPlayers: 6,
+    roles: roster,
+    counts: { 6: [3, 1, 1, 1] },
+    nightOrder: { first: ["godfather"], other: ["godfather"] },
+  });
+  const more = ["fool", "chambermaid", "tinker", "butler", "godfather", "po"];
+  const less = ["fool", "chambermaid", "sailor", "gambler", "godfather", "po"];
+  expect(script.isValidLineup(6, more)).toBe(true);
+  expect(script.isValidLineup(6, less)).toBe(true);
+  expect(script.isValidLineup(6, ["fool", "chambermaid", "sailor", "tinker", "godfather", "po"])).toBe(false);
+  const participants = more.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const day = script.ruleset.createInitialState(participants, random, { roleLineup: more });
+  const s = secret(day);
+  const get = (role: string) => s.players.find(({ realRole }) => realRole === role)!;
+  expect(get("godfather").info.at(-1)).toMatch(/Outsiders in play: (Butler, Tinker|Tinker, Butler)\./);
+  s.dayStage = "nominations";
+  s.executionBlock = get("fool").id;
+  const noKill = script.ruleset.applyCommand(day, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  expect(noKill.phase).toBe("day");
+  s.executionBlock = get("tinker").id;
+  const revenge = script.ruleset.applyCommand(day, participants[0], { type: "CLOSE_NOMINATIONS" }, random).state;
+  expect(secret(revenge).current?.kind).toBe("godfather");
 });

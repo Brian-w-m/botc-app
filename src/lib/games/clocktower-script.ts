@@ -55,11 +55,35 @@ export function createClocktowerScript({
   >;
   const byTeam = (team: Team) =>
     roles.filter((r) => r.team === team).map((r) => r.id);
-  const outsiderAdjustment = (lineup: readonly string[]) =>
-    lineup.reduce(
-      (total, id) => total + (roleMap[id].outsiderAdjustment ?? 0),
-      0,
+  const outsiderAdjustments = (lineup: readonly string[]) =>
+    lineup.reduce<number[]>(
+      (totals, id) => {
+        const adjustment = roleMap[id].outsiderAdjustment ?? 0;
+        const options =
+          typeof adjustment === "number" ? [adjustment] : adjustment;
+        return [
+          ...new Set(
+            totals.flatMap((total) => options.map((option) => total + option)),
+          ),
+        ];
+      },
+      [0],
     );
+  const chooseOutsiderAdjustment = (
+    lineup: readonly string[],
+    townsfolk: number,
+    outsiders: number,
+    random: () => number,
+  ) => {
+    const options = outsiderAdjustments(lineup).filter(
+      (adjustment) =>
+        townsfolk - adjustment >= 0 &&
+        townsfolk - adjustment <= byTeam("Townsfolk").length &&
+        outsiders + adjustment >= 0 &&
+        outsiders + adjustment <= byTeam("Outsider").length,
+    );
+    return options.length > 1 ? pick(options, random) : options[0];
+  };
   const selectDemons = (random: () => number, count: number) => {
     const demons = byTeam("Demon");
     return demons.length === count
@@ -91,7 +115,7 @@ export function createClocktowerScript({
     if (lineup.some((id) => !Object.hasOwn(roleMap, id))) return false;
 
     const [townsfolkCount, outsiderCount, minionCount, demonCount] = setup;
-    const adjustment = outsiderAdjustment(lineup);
+
     const actualCounts = {
       Townsfolk: lineup.filter((id) => roleMap[id].team === "Townsfolk").length,
       Outsider: lineup.filter((id) => roleMap[id].team === "Outsider").length,
@@ -100,8 +124,11 @@ export function createClocktowerScript({
     };
 
     return (
-      actualCounts.Townsfolk === townsfolkCount - adjustment &&
-      actualCounts.Outsider === outsiderCount + adjustment &&
+      outsiderAdjustments(lineup).some(
+        (adjustment) =>
+          actualCounts.Townsfolk === townsfolkCount - adjustment &&
+          actualCounts.Outsider === outsiderCount + adjustment,
+      ) &&
       actualCounts.Minion === minionCount &&
       actualCounts.Demon === demonCount
     );
@@ -136,7 +163,13 @@ export function createClocktowerScript({
       attempts++;
       const minions = shuffle(minionRoles, random).slice(0, minionCount);
       const demons = selectDemons(random, setup[3]);
-      const adjustment = outsiderAdjustment([...minions, ...demons]);
+      const adjustment = chooseOutsiderAdjustment(
+        [...minions, ...demons],
+        baseTownsfolk,
+        baseOutsiders,
+        random,
+      );
+      if (adjustment === undefined) continue;
       const townCount = baseTownsfolk - adjustment;
       const outsiderCount = baseOutsiders + adjustment;
       if (
@@ -157,6 +190,15 @@ export function createClocktowerScript({
   }
 
   const makePublic = (s: S): PublicGameView => {
+    const isPubliclyAlive = (p: P) =>
+      s.phase === "night"
+        ? (s.nightPublicAliveIds?.includes(p.id) ??
+          (p.alive || s.nightDeaths.includes(p.name)))
+        : p.alive;
+    const publicLivingCount =
+      s.phase === "night" && s.nightPublicAliveIds
+        ? s.nightPublicAliveIds.length
+        : s.players.filter(isPubliclyAlive).length;
     const currentVoterId = nextVotePlayerId(s);
     return {
       headline: s.winner
@@ -201,14 +243,13 @@ export function createClocktowerScript({
       players: bySeatingOrder(s).map((p) => ({
         id: p.id,
         displayName: p.name,
-        alive:
-          p.alive || (s.phase === "night" && s.nightDeaths.includes(p.name)),
+        alive: isPubliclyAlive(p),
         hasGhostVote: p.ghostVote,
       })),
-      livingPlayerCount: alive(s).length,
-      votesRequiredForBlock: Math.ceil(alive(s).length / 2),
+      livingPlayerCount: publicLivingCount,
+      votesRequiredForBlock: Math.ceil(publicLivingCount / 2),
       votesRequiredToLead: Math.max(
-        Math.ceil(alive(s).length / 2),
+        Math.ceil(publicLivingCount / 2),
         s.executionBlockVotes + 1,
       ),
       ...(s.phase === "finished" && s.endReason
@@ -618,6 +659,8 @@ export function createClocktowerScript({
         delete p.drunkThroughDay;
     });
     s.nightDeaths = [];
+    s.nightRevivalIds = [];
+    s.nightPublicAliveIds = alive(s).map(({ id }) => id);
     s.wokeTonight = [];
     s.blockedNightWakeIds = [];
     const push = (id: string, k: string) => {
@@ -664,6 +707,7 @@ export function createClocktowerScript({
   }
   function checkWin(s: S) {
     if (s.winner) return true;
+    if (s.mastermindFinalDay !== undefined) return false;
     const imp = s.players.find((p) => p.team === "Demon" && p.alive);
     if (!imp) {
       s.winner = "Good";
@@ -701,6 +745,8 @@ export function createClocktowerScript({
             p: player,
             target,
             cause: by,
+            random: r,
+            storytellerDecisions,
             services: roleServices,
           }),
         ));
@@ -725,6 +771,7 @@ export function createClocktowerScript({
     )
       return;
     p.alive = false;
+    if (s.phase === "day" && p.team === "Outsider") s.outsiderDiedToday = true;
     if (p.realRole === "poisoner") {
       for (const target of s.players)
         if (target.poisonedBy === p.id) {
@@ -757,9 +804,7 @@ export function createClocktowerScript({
         s.newDemonIds ??= [];
         s.newDemonIds.push(sw.id);
       } else {
-        s.winner = "Good";
         s.endReason = "The Demon died without a successor. Good wins.";
-        s.phase = "finished";
       }
     }
     for (const player of s.players) {
@@ -776,6 +821,49 @@ export function createClocktowerScript({
     }
     if (s.phase !== "night" && by !== "demon") checkWin(s);
   }
+  function revive(
+    s: S,
+    player: P,
+    afterRole: string,
+    random: () => number,
+    storytellerDecisions?: StorytellerDecisionOverrides,
+  ) {
+    if (player.alive) return;
+    player.alive = true;
+    player.onceUsed = false;
+    player.ghostVote = true;
+    (s.nightRevivalIds ??= []).push(player.id);
+
+    const kind = apparentRole(player);
+    const task = { playerId: player.id, kind };
+    if (
+      s.queue.some(
+        (queued) => queued.playerId === player.id && queued.kind === kind,
+      )
+    )
+      return;
+    const openingAbility =
+      roleMap[kind].first && roleHooks.get(kind)?.automaticNight;
+    if (openingAbility) {
+      (s.wokeTonight ??= []).push(player.id);
+      openingAbility({
+        s,
+        p: player,
+        random,
+        storytellerDecisions,
+        services: roleServices,
+      });
+      return;
+    }
+    const order = s.firstNight ? nightOrder.first : nightOrder.other;
+    const position = order.indexOf(kind);
+    if (position < 0 || position <= order.indexOf(afterRole)) return;
+    const next = s.queue.findIndex(
+      (queued) => order.indexOf(queued.kind) > position,
+    );
+    s.queue.splice(next < 0 ? s.queue.length : next, 0, task);
+  }
+
   const roleServices: RoleServices = {
     roles,
     roleMap,
@@ -787,6 +875,7 @@ export function createClocktowerScript({
     registersEvil,
     evilRegistrationChoices,
     makeInfo,
+    revive,
     kill,
   };
 
@@ -817,15 +906,24 @@ export function createClocktowerScript({
         s.newDemonIds = (s.newDemonIds ?? []).filter((id) => id !== p.id);
         continue;
       }
+      const hooks = roleHooks.get(task.kind);
+      if (hooks?.shouldWake?.({ s, p }) === false) continue;
+      hooks?.beforeNightChoice?.({
+        s,
+        p,
+        random: r,
+        storytellerDecisions,
+        services: roleServices,
+      });
       if (
         s.blockedNightWakeIds?.includes(p.id) &&
         p.team === "Demon" &&
         task.kind === p.realRole
       )
         continue;
-      const hooks = roleHooks.get(task.kind);
-      if (hooks?.shouldWake?.({ s, p }) === false) continue;
-      const resolve = hooks?.automaticNight;
+      const resolve =
+        hooks?.automaticNight ??
+        (s.firstNight ? hooks?.openingNight : undefined);
       if (resolve) {
         (s.wokeTonight ??= []).push(p.id);
         resolve({
@@ -840,7 +938,8 @@ export function createClocktowerScript({
       const choice = hooks?.nightChoice;
       if (
         !choice ||
-        (!choice.passLabel &&
+        ((!choice.passLabel || choice.canPass?.({ s, p }) === false) &&
+          !choice.characterOnly &&
           nightTargets(s, p, choice).length < (choice.targetCount ?? 1))
       )
         continue;
@@ -857,12 +956,18 @@ export function createClocktowerScript({
     if (s.nightDeaths.length)
       s.notices.push(`${s.nightDeaths.join(" and ")} died during the night.`);
     else s.notices.push("No one died during the night.");
+    const revived = s.players.filter(
+      (p) => p.alive && s.nightRevivalIds?.includes(p.id),
+    );
+    for (const player of revived)
+      s.notices.push(`${player.name} returned to life overnight.`);
     if (!checkWin(s)) {
       s.phase = "day";
       s.day = Math.max(1, s.day + 1);
       s.dayStage = "discussion";
       s.discussionEndsAt = Date.now() + 5 * 60 * 1000;
       s.executedToday = false;
+      s.outsiderDiedToday = false;
       s.botNominationsDecided = [];
       s.notices.push("The town gathers. Discussion begins.");
     }
@@ -871,8 +976,36 @@ export function createClocktowerScript({
     s.current = null;
     s.attackResolved = false;
   }
-  function startNight(s: S, r: () => number) {
+  function resolveFinalDay(s: S, executed?: P) {
+    if (s.mastermindFinalDay !== s.day) return;
+    const executedGood =
+      executed?.team === "Townsfolk" || executed?.team === "Outsider";
+    s.winner = executedGood ? "Evil" : "Good";
+    s.endReason = executedGood
+      ? "A good player was executed on the Mastermind's final day. Evil wins."
+      : "No good player was executed on the Mastermind's final day. Good wins.";
+    s.phase = "finished";
+  }
+
+  function startNight(
+    s: S,
+    r: () => number,
+    storytellerDecisions?: StorytellerDecisionOverrides,
+  ) {
     if (s.phase === "finished") return;
+    resolveFinalDay(s);
+    if (s.winner) return;
+    for (const p of s.players) {
+      if (!p.alive) continue;
+      roleHooks.get(p.realRole)?.beforeDusk?.({
+        s,
+        p,
+        random: r,
+        storytellerDecisions,
+        services: roleServices,
+      });
+      if (s.winner) return;
+    }
     if (
       !s.executedToday &&
       alive(s).length === 3 &&
@@ -910,7 +1043,7 @@ export function createClocktowerScript({
     s.previousNightPicks = s.nightPicks;
     s.nightPicks = {};
     s.attackResolved = false;
-    queueNight(s, r);
+    queueNight(s, r, storytellerDecisions);
   }
   function project(s: S, id: string): PlayerPrivateView | null {
     const p = s.players.find((x) => x.id === id);
@@ -994,22 +1127,42 @@ export function createClocktowerScript({
     }
     const actions: PlayerPrivateView["actions"] = [];
     let prompt: string | null = null;
-    const add = (label: string, command: GameCommand) =>
+    const add = (label: string, command: GameCommand, characterName?: string) =>
       actions.push({
         id: `${String(command.type)}-${JSON.stringify(command)}`,
         label,
         command,
+        ...(characterName ? { characterName } : {}),
       });
     if (s.phase === "night" && s.current?.playerId === id) {
       const k = s.current.kind;
       prompt = `Night action: ${k.replaceAll("-", " ")}.`;
       const choice = roleHooks.get(k)?.nightChoice;
       if (choice) {
-        if (choice.passLabel)
+        if (choice.passLabel && choice.canPass?.({ s, p }) !== false)
           add(choice.passLabel, { type: "NIGHT_CHOOSE", pass: true });
-        const targets = nightTargets(s, p, choice);
+        const targets = choice.characterOnly ? [] : nightTargets(s, p, choice);
+        if (choice.characterOnly) {
+          for (const role of roles)
+            add(
+              `${choice.label}${role.name}`,
+              { type: "NIGHT_CHOOSE", characterId: role.id },
+              role.name,
+            );
+        }
         for (const target of targets) {
-          if (choice.targetCount === 2) {
+          if (choice.characterChoice) {
+            for (const role of roles)
+              add(
+                `${choice.label}${target.name} as ${role.name}`,
+                {
+                  type: "NIGHT_CHOOSE",
+                  targetPlayerId: target.id,
+                  characterId: role.id,
+                },
+                role.name,
+              );
+          } else if (choice.targetCount === 2) {
             for (const second of targets) {
               if (second.id === target.id) continue;
               add(`${choice.label}${target.name} + ${second.name}`, {
@@ -1198,7 +1351,9 @@ export function createClocktowerScript({
             ),
           );
         chosen.push(...selectDemons(random, setup[3]));
-        const adjustment = outsiderAdjustment(chosen);
+        const adjustment = chooseOutsiderAdjustment(chosen, nt, no, random);
+        if (adjustment === undefined)
+          throw new Error(`Could not generate a legal ${name} lineup.`);
         no += adjustment;
         nt -= adjustment;
         for (let i = 0; i < nt; i++)
@@ -1387,47 +1542,59 @@ export function createClocktowerScript({
         const choice = roleHooks.get(k)?.nightChoice;
         if (!choice)
           fail("NOT_YOUR_TURN", "There is no night choice waiting for you.");
+        const context = {
+          s,
+          p,
+          random,
+          storytellerDecisions,
+          services: roleServices,
+        };
         if (command.pass === true) {
-          if (!choice.passLabel)
+          if (!choice.passLabel || choice.canPass?.({ s, p }) === false)
             fail("BAD_TARGET", "This night action cannot be skipped.");
-          advanceNight(s, random, storytellerDecisions);
-          return {
-            state: state(s),
-            eventType: "night_action",
-            eventPayload: { kind: k, actorId: p.id },
-          };
-        }
-        const target = s.players.find((x) => x.id === command.targetPlayerId);
-        if (!target) fail("BAD_TARGET", "That player is not in this game.");
-        if (!choice.allowSelf && target.id === p.id)
-          fail("BAD_TARGET", "Choose another player.");
-
-        const legalTargets = nightTargets(s, p, choice);
-        if (!legalTargets.includes(target))
-          fail("BAD_TARGET", "That player is not eligible for this action.");
-        const targets: [P, ...P[]] = [target];
-        if (choice.targetCount === 2) {
-          const second = s.players.find(
-            (x) => x.id === command.secondTargetPlayerId,
+          choice.onPass?.(context);
+        } else if (choice.characterOnly && choice.characterChoice) {
+          const character = roles.find(
+            (role) => role.id === command.characterId,
           );
-          if (!second || second.id === target.id)
-            fail("BAD_TARGET", "Choose two different players.");
-          if (!legalTargets.includes(second))
-            fail("BAD_TARGET", "That player is not eligible for this action.");
-          targets.push(second);
-        }
-
-        if (choice.resolve) {
-          choice.resolve({
-            s,
-            p,
-            targets,
-            random,
-            storytellerDecisions,
-            services: roleServices,
-          });
+          if (!character)
+            fail("BAD_TARGET", "Choose a character on this script.");
+          choice.characterChoice({ ...context, character });
         } else {
-          s.nightPicks[p.id] = [target.id];
+          const target = s.players.find((x) => x.id === command.targetPlayerId);
+          if (!target) fail("BAD_TARGET", "That player is not in this game.");
+          if (!choice.allowSelf && target.id === p.id)
+            fail("BAD_TARGET", "Choose another player.");
+
+          const legalTargets = nightTargets(s, p, choice);
+          if (!legalTargets.includes(target))
+            fail("BAD_TARGET", "That player is not eligible for this action.");
+          if (choice.characterChoice) {
+            const character = roles.find(
+              (role) => role.id === command.characterId,
+            );
+            if (!character)
+              fail("BAD_TARGET", "Choose a character on this script.");
+            choice.characterChoice({ ...context, character, target });
+          } else {
+            const targets: [P, ...P[]] = [target];
+            if (choice.targetCount === 2) {
+              const second = s.players.find(
+                (x) => x.id === command.secondTargetPlayerId,
+              );
+              if (!second || second.id === target.id)
+                fail("BAD_TARGET", "Choose two different players.");
+              if (!legalTargets.includes(second))
+                fail(
+                  "BAD_TARGET",
+                  "That player is not eligible for this action.",
+                );
+              targets.push(second);
+            }
+
+            if (choice.resolve) choice.resolve({ ...context, targets });
+            else s.nightPicks[p.id] = [target.id];
+          }
         }
         advanceNight(s, random, storytellerDecisions);
         return {
@@ -1529,7 +1696,8 @@ export function createClocktowerScript({
           })
         ) {
           s.executedToday = true;
-          kill(s, p, "execution", random);
+          kill(s, p, "execution", random, storytellerDecisions);
+          resolveFinalDay(s, p);
           s.currentNominee = null;
           s.currentVoterId = null;
           s.voteOrder = [];
@@ -1541,7 +1709,7 @@ export function createClocktowerScript({
             `${p.name} was executed immediately after nominating ${target.name}, the ${roleMap[target.realRole].name}${p.alive ? ", and survived" : ""}.`,
           );
           checkWin(s);
-          if (!s.winner) startNight(s, random);
+          if (!s.winner) startNight(s, random, storytellerDecisions);
         }
         return {
           state: state(s),
@@ -1726,7 +1894,8 @@ export function createClocktowerScript({
           const target = s.players.find((x) => x.id === s.executionBlock)!;
           if (target.alive) {
             s.executedToday = true;
-            kill(s, target, "execution", random);
+            kill(s, target, "execution", random, storytellerDecisions);
+            resolveFinalDay(s, target);
             s.notices.push(
               `${target.name} is executed with ${s.executionBlockVotes} votes${target.alive ? " and survives" : ""}.`,
             );
@@ -1741,7 +1910,7 @@ export function createClocktowerScript({
               ? "No execution occurs because the leading vote was tied."
               : "No execution occurs today.",
           );
-        if (!s.winner) startNight(s, random);
+        if (!s.winner) startNight(s, random, storytellerDecisions);
         return {
           state: state(s),
           eventType: s.executedToday ? "execution" : "night_started",

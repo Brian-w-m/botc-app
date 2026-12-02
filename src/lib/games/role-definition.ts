@@ -7,5 +7,5 @@ export type RoleDefinition = {
   first?: boolean;
   repeat?: boolean;
   once?: boolean;
-  outsiderAdjustment?: number;
+  outsiderAdjustment?: number | readonly number[];
 };

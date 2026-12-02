@@ -24,6 +24,15 @@ import { grandmotherHooks } from "./grandmother";
 import { sailorHooks } from "./sailor";
 import { innkeeperHooks } from "./innkeeper";
 import { minstrelHooks } from "./minstrel";
+import { professorHooks } from "./professor";
+import { shabalothHooks } from "./shabaloth";
+import { gamblerHooks } from "./gambler";
+import { courtierHooks } from "./courtier";
+import { poHooks } from "./po";
+import { pacifistHooks } from "./pacifist";
+import { tinkerHooks } from "./tinker";
+import { mastermindHooks } from "./mastermind";
+import { godfatherHooks } from "./godfather";
 
 export const roleHooks = new Map<string, RoleHooks>([
   ["washerwoman", washerwomanHooks],
@@ -50,5 +59,14 @@ export const roleHooks = new Map<string, RoleHooks>([
   ["sailor", sailorHooks],
   ["innkeeper", innkeeperHooks],
   ["minstrel", minstrelHooks],
+  ["professor", professorHooks],
+  ["shabaloth", shabalothHooks],
+  ["gambler", gamblerHooks],
+  ["courtier", courtierHooks],
+  ["po", poHooks],
+  ["pacifist", pacifistHooks],
+  ["tinker", tinkerHooks],
+  ["mastermind", mastermindHooks],
+  ["godfather", godfatherHooks],
   ["virgin", virginHooks],
 ]);

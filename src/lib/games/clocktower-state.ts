@@ -18,6 +18,8 @@ export type ClocktowerPlayer = {
   info: string[];
   redHerring: boolean;
   grandchildId?: string;
+  poCharged?: boolean;
+  poPendingTargets?: string[];
 };
 export type ClocktowerNightTask = { playerId: string; kind: string };
 export type ClocktowerState = {
@@ -35,6 +37,8 @@ export type ClocktowerState = {
   current: ClocktowerNightTask | null;
   attackResolved: boolean;
   nightDeaths: string[];
+  nightRevivalIds?: string[];
+  nightPublicAliveIds?: string[];
   newDemonIds: string[];
   nightPicks: Record<string, string[]>;
   previousNightPicks?: Record<string, string[]>;
@@ -42,6 +46,8 @@ export type ClocktowerState = {
   blockedNightWakeIds?: string[];
   priorExecution: string | null;
   executedToday: boolean;
+  outsiderDiedToday?: boolean;
+  mastermindFinalDay?: number;
   nominations: string[];
   nominationResults: Array<{ nomineeId: string; votes: number }>;
   executionBlock: string | null;

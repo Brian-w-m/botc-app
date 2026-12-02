@@ -7,7 +7,10 @@ export type DeathCause =
   | "execution"
   | "slayer"
   | "assassin"
-  | "grandmother";
+  | "grandmother"
+  | "gambler"
+  | "tinker"
+  | "godfather";
 
 type Random = () => number;
 
@@ -42,6 +45,13 @@ export type RoleServices = {
       StorytellerDecisionOverrides["playerInformation"]
     >[string],
   ) => string;
+  revive: (
+    state: ClocktowerState,
+    player: ClocktowerPlayer,
+    afterRole: string,
+    random: Random,
+    decisions?: StorytellerDecisionOverrides,
+  ) => void;
   kill: (
     state: ClocktowerState,
     player: ClocktowerPlayer,
@@ -64,12 +74,24 @@ type RoleContext = RoleTurn & {
 
 export type RoleHooks = {
   shouldWake?: (turn: RoleTurn) => boolean;
+  beforeDusk?: (context: RoleContext) => void;
+  beforeNightChoice?: (context: RoleContext) => void;
+  openingNight?: (context: RoleContext) => void;
   automaticNight?: (context: RoleContext) => void;
   nightChoice?: {
     label: string;
     allowSelf: boolean;
     passLabel?: string;
+    canPass?: (turn: RoleTurn) => boolean;
+    onPass?: (context: RoleContext) => void;
     targetCount?: 2;
+    characterChoice?: (
+      context: RoleContext & {
+        character: RoleDefinition;
+        target?: ClocktowerPlayer;
+      },
+    ) => void;
+    characterOnly?: boolean;
     canTarget?: (turn: RoleTurn & { target: ClocktowerPlayer }) => boolean;
     resolve?: (
       context: RoleContext & {
@@ -84,10 +106,9 @@ export type RoleHooks = {
     context: RoleContext & { nominator: ClocktowerPlayer },
   ) => boolean;
   protectsFromDeath?: (
-    turn: RoleTurn & {
+    context: RoleContext & {
       target: ClocktowerPlayer;
       cause: DeathCause;
-      services: RoleServices;
     },
   ) => boolean;
   survivesDeath?: (
