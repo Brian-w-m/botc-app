@@ -96,7 +96,7 @@ describe("shared role mechanics", () => {
       expect(madness.ability.length).toBeGreaterThan(0);
     }
     expect(sharedRoleDefinition("fortune-teller", "madness-brewing").ability).toContain(
-      "A good player registers as a Demon",
+      "One good player (the Red Herring) registers as a Demon to you.",
     );
   });
 
