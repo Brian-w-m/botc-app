@@ -1,11 +1,17 @@
 import "server-only";
 import { z } from "zod";
+import { fetchGeminiWith503Retry } from "@/lib/games/gemini-request";
 import type {
   GameCommand,
   StorytellerDecisionOverrides,
 } from "@/domain/game/types";
 import type { GameInitializationOptions } from "@/domain/game/types";
 import { troubleBrewingRoles } from "@/lib/games/trouble-brewing";
+import { madnessBrewingRoles } from "@/lib/games/madness-brewing";
+import {
+  MADNESS_BREWING_RULESET_ID,
+  TROUBLE_BREWING_RULESET_ID,
+} from "@/lib/games/rulesets";
 
 type StatePlayer = {
   id: string;
@@ -35,6 +41,7 @@ type SecretSnapshot = {
   queue?: Array<{ playerId: string; kind: string }>;
   virginSpent?: boolean;
   nominatedBy?: string[];
+  cannibalRole?: string | null;
 };
 
 const outputSchema = z.object({
@@ -130,6 +137,7 @@ function getNightDecision(
   state: SecretSnapshot,
   actorId: string,
   command: GameCommand,
+  roles = troubleBrewingRoles,
 ) {
   const playerOrder = state.order?.length
     ? state.order
@@ -148,11 +156,17 @@ function getNightDecision(
   const actor = players.find((p) => p.id === actorId);
   const current = state.current;
   if (!actor) return null;
+  const effectiveRole = (player: StatePlayer) =>
+    player.realRole === "cannibal"
+      ? (state.cannibalRole ?? player.realRole)
+      : player.realRole;
 
+  const hasSlayerAbility =
+    (actor.realRole === "slayer" && actor.role === "slayer") ||
+    (actor.realRole === "cannibal" && state.cannibalRole === "slayer");
   if (
     command.type === "SLAYER_SHOT" &&
-    actor.realRole === "slayer" &&
-    actor.role === "slayer" &&
+    hasSlayerAbility &&
     actor.alive &&
     !actor.onceUsed &&
     !actor.poisoned
@@ -162,7 +176,7 @@ function getNightDecision(
         ? command.targetPlayerId
         : undefined;
     const target = players.find((player) => player.id === targetId);
-    if (target?.realRole === "recluse" && target.alive) {
+    if (target && effectiveRole(target) === "recluse" && target.alive) {
       return {
         type: "slayer_recluse" as const,
         snapshot: {
@@ -193,7 +207,12 @@ function getNightDecision(
     const nomineeId =
       typeof command.nomineeId === "string" ? command.nomineeId : undefined;
     const nominee = players.find((player) => player.id === nomineeId);
-    if (nominee?.realRole === "virgin" && nominee.alive && !state.virginSpent) {
+    const hasVirginAbility =
+      nominee?.realRole === "virgin" ||
+      (nominee?.realRole === "cannibal" && state.cannibalRole === "virgin");
+    const virginSpent =
+      nominee?.realRole === "cannibal" ? nominee.onceUsed : state.virginSpent;
+    if (hasVirginAbility && nominee?.alive && !virginSpent) {
       return {
         type: "spy_virgin" as const,
         snapshot: {
@@ -237,10 +256,14 @@ function getNightDecision(
     redHerring: p.redHerring === true,
     protectedFromDemon:
       p.alive &&
-      ((p.realRole === "soldier" && !p.poisoned) ||
+      (((p.realRole === "soldier" ||
+        (p.realRole === "cannibal" && state.cannibalRole === "soldier")) &&
+        !p.poisoned) ||
         players.some(
           (monk) =>
-            monk.realRole === "monk" &&
+            (monk.realRole === "monk" ||
+              (monk.realRole === "cannibal" &&
+                state.cannibalRole === "monk")) &&
             monk.alive &&
             !monk.poisoned &&
             state.nightPicks?.[monk.id]?.[0] === p.id,
@@ -251,6 +274,7 @@ function getNightDecision(
     day: state.day,
     phase: state.phase,
     firstNight: state.firstNight,
+    cannibalAbility: state.cannibalRole ?? null,
     players: publicPlayers,
     previousNightDeaths: (state.nightDeaths ?? []).map((id) =>
       seatById.get(id),
@@ -269,15 +293,16 @@ function getNightDecision(
   };
 
   if (
-    current.kind === "imp" &&
-    actor.realRole === "imp" &&
+    ["imp", "fang-gu", "vigormortis"].includes(current.kind ?? "") &&
+    actor.team === "Demon" &&
     !actor.poisoned &&
-    target?.realRole === "mayor" &&
+    target &&
+    effectiveRole(target) === "mayor" &&
     target.alive &&
     !target.poisoned
   ) {
     const choices = players
-      .filter((p) => p.id !== target.id && p.alive)
+      .filter((p) => p.id !== target.id)
       .map((p) => ({
         option: `seat-${seatById.get(p.id)}`,
         seat: seatById.get(p.id),
@@ -314,14 +339,15 @@ function getNightDecision(
     const targets = [target, players.find((p) => p.id === secondId)].filter(
       (p): p is StatePlayer => Boolean(p),
     );
-    const certainYes = targets.some(
-      (p) => p.realRole === "imp" || p.redHerring,
-    );
-    const impaired = actor.realRole === "drunk" || actor.poisoned;
+    const certainYes = targets.some((p) => p.team === "Demon" || p.redHerring);
+    const impaired =
+      actor.realRole === "drunk" ||
+      actor.realRole === "marionette" ||
+      actor.poisoned;
     if (
       impaired ||
       (!certainYes &&
-        targets.some((p) => p.realRole === "recluse" && !p.poisoned))
+        targets.some((p) => effectiveRole(p) === "recluse" && !p.poisoned))
     ) {
       return {
         type: "fortune_teller" as const,
@@ -341,15 +367,18 @@ function getNightDecision(
     target &&
     (actor.realRole === "ravenkeeper" || actor.role === "ravenkeeper")
   ) {
-    const impaired = actor.realRole === "drunk" || actor.poisoned;
+    const impaired =
+      actor.realRole === "drunk" ||
+      actor.realRole === "marionette" ||
+      actor.poisoned;
     let legalRoles: string[] = [];
-    if (impaired) legalRoles = troubleBrewingRoles.map((role) => role.id);
-    else if (target.realRole === "recluse" && !target.poisoned)
-      legalRoles = troubleBrewingRoles
+    if (impaired) legalRoles = roles.map((role) => role.id);
+    else if (effectiveRole(target) === "recluse" && !target.poisoned)
+      legalRoles = roles
         .filter((role) => role.team === "Minion" || role.team === "Demon")
         .map((role) => role.id);
-    else if (target.realRole === "spy" && !target.poisoned)
-      legalRoles = troubleBrewingRoles
+    else if (effectiveRole(target) === "spy" && !target.poisoned)
+      legalRoles = roles
         .filter((role) => role.team === "Townsfolk" || role.team === "Outsider")
         .map((role) => role.id);
     if (legalRoles.length) {
@@ -362,7 +391,7 @@ function getNightDecision(
           impaired,
           legalRoles: legalRoles.map((id) => ({
             id,
-            name: troubleBrewingRoles.find((role) => role.id === id)?.name,
+            name: roles.find((role) => role.id === id)?.name,
           })),
         },
       };
@@ -376,20 +405,26 @@ export async function chooseStorytellerNightDecision({
   secretState,
   actorId,
   command,
+  rulesetId = TROUBLE_BREWING_RULESET_ID,
 }: {
   secretState: unknown;
   actorId: string;
   command: GameCommand;
+  rulesetId?: string;
 }): Promise<StorytellerDecisionOverrides | undefined> {
   const state = secretState as SecretSnapshot;
-  const decision = getNightDecision(state, actorId, command);
+  const roles =
+    rulesetId === MADNESS_BREWING_RULESET_ID
+      ? madnessBrewingRoles
+      : troubleBrewingRoles;
+  const decision = getNightDecision(state, actorId, command, roles);
   if (!decision) return undefined;
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return { aiFailed: true };
 
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
   const prompt = [
-    "You are assisting the Storyteller of a live Trouble Brewing game.",
+    `You are assisting the Storyteller of a live ${rulesetId === MADNESS_BREWING_RULESET_ID ? "Madness Brewing" : "Trouble Brewing"} game.`,
     "Choose only among the legal options provided. Never change a rule or invent a player/role.",
     "Use the current hidden game state to choose a fair, engaging outcome that helps preserve a plausible path for the currently weaker team, without guaranteeing either team's victory.",
     "Player identities are anonymized as seat numbers. For mayor_redirect, put one legal seat-N option in selectedOption. For fortune_teller, slayer_recluse, and spy_virgin, put yes or no in selectedOption. For ravenkeeper, put one legal role id in roleId. Keep the other selection field empty.",
@@ -402,7 +437,7 @@ export async function chooseStorytellerNightDecision({
   console.info("Gemini Storyteller decision request", { model, input: prompt });
 
   try {
-    const response = await fetch(
+    const response = await fetchGeminiWith503Retry(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
@@ -418,9 +453,9 @@ export async function chooseStorytellerNightDecision({
             thinkingConfig: { thinkingLevel: "low" },
           },
         }),
-        signal: AbortSignal.timeout(timeoutMs),
         cache: "no-store",
       },
+      timeoutMs,
     );
     const responseBody = (await response.json().catch(() => null)) as {
       error?: { message?: string };
@@ -603,7 +638,7 @@ export async function chooseStorytellerSetupDecisions({
   console.info("Gemini Storyteller setup request", { model, input: prompt });
 
   try {
-    const response = await fetch(
+    const response = await fetchGeminiWith503Retry(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
@@ -639,9 +674,9 @@ export async function chooseStorytellerSetupDecisions({
             thinkingConfig: { thinkingLevel: "low" },
           },
         }),
-        signal: AbortSignal.timeout(timeoutMs),
         cache: "no-store",
       },
+      timeoutMs,
     );
     const body = (await response.json().catch(() => null)) as {
       error?: { message?: string };
@@ -989,7 +1024,7 @@ export async function chooseStorytellerInformationDecisions({
   });
 
   try {
-    const response = await fetch(
+    const response = await fetchGeminiWith503Retry(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
@@ -1032,9 +1067,9 @@ export async function chooseStorytellerInformationDecisions({
             thinkingConfig: { thinkingLevel: "low" },
           },
         }),
-        signal: AbortSignal.timeout(timeoutMs),
         cache: "no-store",
       },
+      timeoutMs,
     );
     const body = (await response.json().catch(() => null)) as {
       error?: { message?: string };

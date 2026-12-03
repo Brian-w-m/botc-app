@@ -54,6 +54,13 @@ const roleImageNames: Record<string, string> = {
   Minstrel: "Icon_Minstrel.webp",
   Tinker: "Icon_Tinker.webp",
   Zombuul: "Icon_Zombuul.webp",
+  Noble: "Icon_Noble.webp",
+  Oracle: "Icon_Oracle.webp",
+  Seamstress: "Icon_Seamstress.webp",
+  Cannibal: "Icon_Cannibal.webp",
+  Marionette: "Icon_Marionette.webp",
+  "Fang Gu": "Icon_Fang+Gu.webp",
+  Vigormortis: "Icon_Vigormortis.webp",
 };
 
 export default function RoleSprite({

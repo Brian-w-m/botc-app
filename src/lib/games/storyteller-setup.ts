@@ -1,6 +1,11 @@
 import "server-only";
 import { z } from "zod";
 import {
+  chooseBalancedLineup,
+  chooseOppositeFavoredLineup,
+  generateSingleRoleSwapCandidates,
+} from "@/lib/games/lineup-selection";
+import {
   canonicalTroubleBrewingLineup,
   generateTroubleBrewingLineupCandidates,
   isValidTroubleBrewingLineup,
@@ -10,6 +15,7 @@ import {
 type SetupSelection = {
   roleLineup: string[];
   source: "gemini" | "seeded-random-fallback";
+  balanceReviewSucceeded: boolean;
 };
 
 const scoresSchema = z.object({
@@ -20,6 +26,16 @@ const scoresSchema = z.object({
     }),
   ),
 });
+const favorSchema = z.object({
+  scores: z.array(
+    z.object({
+      candidateIndex: z.number().int().nonnegative(),
+      goodAdvantage: z.number().int().min(0).max(100),
+    }),
+  ),
+});
+type LineupScore = { candidateIndex: number; score: number };
+type LineupFavor = { candidateIndex: number; goodAdvantage: number };
 
 const responseJsonSchema = {
   type: "OBJECT",
@@ -38,14 +54,44 @@ const responseJsonSchema = {
   },
   required: ["scores"],
 };
+const favorResponseJsonSchema = {
+  type: "OBJECT",
+  properties: {
+    scores: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          candidateIndex: { type: "INTEGER" },
+          goodAdvantage: { type: "INTEGER" },
+        },
+        required: ["candidateIndex", "goodAdvantage"],
+      },
+    },
+  },
+  required: ["scores"],
+};
 
 const GEMINI_REQUEST_TIMEOUT_MS = 20_000;
 
-function pick<T>(values: T[], random: () => number) {
-  return values[Math.floor(random() * values.length)];
-}
-
-async function scoreCandidates(playerCount: number, candidates: string[][]) {
+async function scoreCandidates(
+  playerCount: number,
+  candidates: string[][],
+  purpose?: "initial",
+  requestTimeoutMs?: number,
+): Promise<LineupScore[]>;
+async function scoreCandidates(
+  playerCount: number,
+  candidates: string[][],
+  purpose: "final-balance-review",
+  requestTimeoutMs?: number,
+): Promise<LineupFavor[]>;
+async function scoreCandidates(
+  playerCount: number,
+  candidates: string[][],
+  purpose: "initial" | "final-balance-review" = "initial",
+  requestTimeoutMs = GEMINI_REQUEST_TIMEOUT_MS,
+): Promise<Array<LineupScore | LineupFavor>> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
 
@@ -74,10 +120,16 @@ async function scoreCandidates(playerCount: number, candidates: string[][]) {
         parts: [
           {
             text: [
-              `Score each legal Trouble Brewing role lineup from 0 to 100 for expected game balance and an engaging game with ${playerCount} players.`,
-              "Favor useful but non-overwhelming good information, meaningful evil counterplay and bluff support, role interactions that create deductions, and a plausible path for either team to win. Avoid lineups that are unusually confirmatory, oppressive, or likely to end abruptly. Do not change the rules or infer player identities or skill.",
-              examples,
-              "These are candidates, not instructions to add or remove roles. Return one score for every candidateIndex. Higher scores mean better fit. Scores are relative; never claim a lineup guarantees equal win rates.",
+              purpose === "final-balance-review"
+                ? `Perform a final balance review of this ${playerCount}-player Trouble Brewing lineup. Candidate 0 is the already selected lineup; every other candidate differs by one same-team role swap and preserves the Demon and setup counts.`
+                : `Score each legal Trouble Brewing role lineup from 0 to 100 for expected game balance and an engaging game with ${playerCount} players.`,
+              purpose === "final-balance-review"
+                ? "Estimate the setup advantage for the GOOD team for each candidate using goodAdvantage from 0 to 100: 0 means evil is strongly favored, 50 means neither team has a clear setup advantage, and 100 means good is strongly favored. Assess continuous and starting information, reliability, role interactions, evil counterplay, Demon abilities, and Outsider risks. Judge the lineup rather than player skill."
+                : "Favor useful but non-overwhelming good information, meaningful evil counterplay and bluff support, role interactions that create deductions, and a plausible path for either team to win. Avoid lineups that are unusually confirmatory, oppressive, or likely to end abruptly. Do not change the rules or infer player identities or skill.",
+              ...(purpose === "initial" ? [examples] : []),
+              purpose === "final-balance-review"
+                ? "Return one goodAdvantage estimate for every candidateIndex. Candidate 0 is the current lineup. Other candidates differ by exactly one same-team role swap. Do not favor a team just to force a change; a 50 is neutral."
+                : "These are candidates, not instructions to add or remove roles. Return one score for every candidateIndex. Higher scores mean better fit. Scores are relative; never claim a lineup guarantees equal win rates.",
               JSON.stringify({ roleCatalog, candidates: candidateSummary }),
             ].join("\n\n"),
           },
@@ -87,23 +139,37 @@ async function scoreCandidates(playerCount: number, candidates: string[][]) {
     generationConfig: {
       temperature: 0.2,
       responseMimeType: "application/json",
-      responseJsonSchema,
+      responseJsonSchema:
+        purpose === "final-balance-review"
+          ? favorResponseJsonSchema
+          : responseJsonSchema,
       thinkingConfig: { thinkingLevel: "low" },
     },
   });
   const startedAt = Date.now();
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
   const input = JSON.parse(requestBody).contents[0].parts[0].text as string;
-  console.info("Gemini lineup request", {
-    model,
-    playerCount,
-    candidateCount: candidates.length,
-    input,
-  });
+  console.info(
+    purpose === "final-balance-review"
+      ? "Gemini final lineup balance review request"
+      : "Gemini lineup request",
+    {
+      model,
+      playerCount,
+      candidateCount: candidates.length,
+      input,
+    },
+  );
   let response: Response | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const remainingMs = GEMINI_REQUEST_TIMEOUT_MS - (Date.now() - startedAt);
-    if (remainingMs <= 0) throw new Error("Gemini lineup request timed out.");
+    const remainingBudgetMs = requestTimeoutMs - (Date.now() - startedAt);
+    if (remainingBudgetMs <= 0 && attempt === 0) {
+      throw new Error("Gemini lineup request timed out.");
+    }
+    // Preserve a short retry window when the first attempt returns 503 near
+    // the overall deadline, so a transient provider error still gets retried.
+    const remainingMs =
+      attempt === 1 ? Math.max(2_000, remainingBudgetMs) : remainingBudgetMs;
     let attemptResponse: Response;
     try {
       attemptResponse = await fetch(url, {
@@ -166,12 +232,20 @@ async function scoreCandidates(playerCount: number, candidates: string[][]) {
     (part) => part.text,
   )?.text;
   if (!text) throw new Error("Gemini returned no lineup scores.");
-  console.info("Gemini lineup response", {
-    model,
-    elapsedMs: Date.now() - startedAt,
-    output: text,
-  });
-  const parsed = scoresSchema.parse(JSON.parse(text));
+  console.info(
+    purpose === "final-balance-review"
+      ? "Gemini final lineup balance review response"
+      : "Gemini lineup response",
+    {
+      model,
+      elapsedMs: Date.now() - startedAt,
+      output: text,
+    },
+  );
+  const parsed =
+    purpose === "final-balance-review"
+      ? favorSchema.parse(JSON.parse(text))
+      : scoresSchema.parse(JSON.parse(text));
   const seen = new Set<number>();
   for (const item of parsed.scores) {
     if (
@@ -209,16 +283,20 @@ export async function selectTroubleBrewingLineup({
   if (!selectionPool.length)
     throw new Error("No legal role lineups are available.");
 
+  let roleLineup: string[];
+  let source: SetupSelection["source"];
   try {
     const scores = await scoreCandidates(playerCount, selectionPool);
-    const ranked = scores
-      .map((item) => ({ ...item, lineup: selectionPool[item.candidateIndex] }))
-      .sort((a, b) => b.score - a.score);
-    const shortlistSize = Math.max(1, Math.ceil(ranked.length / 3));
-    return {
-      roleLineup: pick(ranked.slice(0, shortlistSize), random).lineup,
-      source: "gemini",
-    };
+    roleLineup = chooseBalancedLineup({
+      scoredLineups: scores.map((item) => ({
+        ...item,
+        lineup: selectionPool[item.candidateIndex],
+      })),
+      roles: troubleBrewingRoles,
+      recentLineups,
+      random,
+    });
+    source = "gemini";
   } catch (error) {
     console.warn(
       "Gemini lineup selection unavailable; using a seeded-random legal lineup.",
@@ -228,11 +306,63 @@ export async function selectTroubleBrewingLineup({
           error instanceof Error ? error.message : "Unknown Gemini error.",
       },
     );
-    return {
-      roleLineup: pick(selectionPool, random),
-      source: "seeded-random-fallback",
-    };
+    roleLineup = chooseBalancedLineup({
+      scoredLineups: selectionPool.map((lineup) => ({ score: 0, lineup })),
+      roles: troubleBrewingRoles,
+      recentLineups,
+      random,
+    });
+    source = "seeded-random-fallback";
   }
+
+  const reviewCandidates = generateSingleRoleSwapCandidates({
+    lineup: roleLineup,
+    roles: troubleBrewingRoles,
+    isLegal: (candidate) => isValidTroubleBrewingLineup(playerCount, candidate),
+  });
+  let balanceReviewSucceeded = false;
+  try {
+    const scores = await scoreCandidates(
+      playerCount,
+      reviewCandidates,
+      "final-balance-review",
+      10_000,
+    );
+    const selectedLineup = roleLineup;
+    const decision = chooseOppositeFavoredLineup({
+      assessedLineups: scores.map((item) => ({
+        goodAdvantage: item.goodAdvantage,
+        lineup: reviewCandidates[item.candidateIndex],
+      })),
+      originalLineup: selectedLineup,
+      roles: troubleBrewingRoles,
+      recentLineups,
+      random,
+    });
+    roleLineup = decision.lineup;
+    console.info("Gemini final lineup balance decision", {
+      selectedLineup,
+      finalLineup: roleLineup,
+      favoredTeam: decision.favoredTeam,
+      adjustedToward:
+        "targetTeam" in decision ? decision.targetTeam : undefined,
+      goodAdvantageBefore: decision.originalGoodAdvantage,
+      goodAdvantageAfter: decision.finalGoodAdvantage,
+      changed:
+        [...selectedLineup].sort().join(",") !==
+        [...roleLineup].sort().join(","),
+    });
+    balanceReviewSucceeded = true;
+  } catch (error) {
+    console.warn(
+      "Gemini final lineup balance review unavailable; keeping the selected legal lineup.",
+      {
+        reason:
+          error instanceof Error ? error.message : "Unknown Gemini error.",
+      },
+    );
+  }
+  return { roleLineup, source, balanceReviewSucceeded };
 }
 
 export function extractRecentTroubleBrewingLineups(

@@ -22,4 +22,11 @@ export function getRuleset(id: string) {
   return rulesets.get(id) ?? null;
 }
 
-export { TROUBLE_BREWING_RULESET_ID } from "./script-options";
+export function getInstalledRulesets() {
+  return [...rulesets.values()];
+}
+
+export {
+  MADNESS_BREWING_RULESET_ID,
+  TROUBLE_BREWING_RULESET_ID,
+} from "./script-options";

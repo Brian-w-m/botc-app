@@ -33,6 +33,7 @@ function createRoom(rulesetId?: string) {
 
 it.each([
   ["bad-moon-rising", "bad-moon-rising"],
+  ["madness-brewing", "madness-brewing"],
   [undefined, "trouble-brewing"],
 ])("persists the selected script atomically with the host seat (%s)", async (requested, stored) => {
   expect((await createRoom(requested)).status).toBe(201);

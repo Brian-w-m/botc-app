@@ -17,7 +17,7 @@ import type {
   ClocktowerNightTask as Task,
 } from "./clocktower-state";
 import {
-  abilityWorks,
+  abilityWorks as baseAbilityWorks,
   alignmentOf,
   refreshPukkaPoison,
   registersAlive,
@@ -40,6 +40,22 @@ type ScriptDefinition = Pick<
   counts: Record<number, [number, number, number, number]>;
   nightOrder: { first: readonly string[]; other: readonly string[] };
   roleHooks?: Readonly<Record<string, RoleHooks>>;
+  apparentRole?: (state: S, player: P) => string;
+  initializePlayer?: (
+    player: P,
+    state: S,
+    random: () => number,
+    options?: GameInitializationOptions,
+  ) => void;
+  afterSetup?: (
+    state: S,
+    random: () => number,
+    options?: GameInitializationOptions,
+  ) => void;
+  hasMayorAbility?: (state: S, player: P) => boolean;
+  hiddenMinionRoles?: readonly string[];
+  lineupIsValid?: (playerCount: number, lineup: readonly string[]) => boolean;
+  abilityWorks?: (player: P) => boolean;
   suggestedLineups?: Record<number, readonly (readonly string[])[]>;
 };
 
@@ -53,6 +69,13 @@ export function createClocktowerScript({
   counts,
   nightOrder,
   roleHooks: scriptRoleHooks = {},
+  apparentRole: scriptApparentRole,
+  initializePlayer,
+  afterSetup,
+  hasMayorAbility = (_s, p) => p.realRole === "mayor",
+  hiddenMinionRoles = [],
+  lineupIsValid = () => true,
+  abilityWorks: scriptAbilityWorks,
   suggestedLineups = {},
 }: ScriptDefinition) {
   const roleHooks = new Map([
@@ -65,6 +88,8 @@ export function createClocktowerScript({
   >;
   const byTeam = (team: Team) =>
     roles.filter((r) => r.team === team).map((r) => r.id);
+  const abilityWorks = (player: P) =>
+    scriptAbilityWorks?.(player) ?? baseAbilityWorks(player);
   const outsiderAdjustments = (lineup: readonly string[]) =>
     lineup.reduce<number[]>(
       (totals, id) => {
@@ -122,7 +147,11 @@ export function createClocktowerScript({
     ) {
       return false;
     }
-    if (lineup.some((id) => !Object.hasOwn(roleMap, id))) return false;
+    if (
+      lineup.some((id) => !Object.hasOwn(roleMap, id)) ||
+      !lineupIsValid(playerCount, lineup)
+    )
+      return false;
 
     const [townsfolkCount, outsiderCount, minionCount, demonCount] = setup;
 
@@ -172,7 +201,16 @@ export function createClocktowerScript({
     while (candidates.size < desiredCount && attempts < desiredCount * 100) {
       attempts++;
       const minions = shuffle(minionRoles, random).slice(0, minionCount);
-      const demons = selectDemons(random, setup[3]);
+      let demons = selectDemons(random, setup[3]);
+      if (setup[3] === 1) {
+        const represented = new Set(
+          [...candidates.values()].map((lineup) =>
+            lineup.find((id) => roleMap[id].team === "Demon"),
+          ),
+        );
+        const missing = byTeam("Demon").filter((id) => !represented.has(id));
+        if (missing.length) demons = [pick(missing, random)];
+      }
       const adjustment = chooseOutsiderAdjustment(
         [...minions, ...demons],
         baseTownsfolk,
@@ -452,23 +490,25 @@ export function createClocktowerScript({
     return [find(-1), find(1)];
   };
   const eligibleEvil = (p: P) => alignmentOf(p) === "Evil";
-  const apparentRole = (p: P) => (p.realRole === "drunk" ? p.role : p.realRole);
+  const apparentRole = (p: P, s: S) =>
+    scriptApparentRole?.(s, p) ??
+    (p.realRole === "drunk" ? p.role : p.realRole);
   const registersAs = (p: P, team: Team, r: () => number) =>
-    p.realRole === "recluse" && abilityWorks(p)
+    (p.abilityRole ?? p.realRole) === "recluse" && abilityWorks(p)
       ? team === "Minion" || team === "Demon"
         ? r() < 0.5
         : team === "Outsider"
           ? r() >= 0.5
           : false
-      : p.realRole === "spy" && abilityWorks(p)
+      : (p.abilityRole ?? p.realRole) === "spy" && abilityWorks(p)
         ? team === "Minion"
           ? r() >= 0.25
           : (team === "Townsfolk" || team === "Outsider") && r() < 0.25
         : p.team === team;
   const registersEvil = (p: P, r: () => number, decision?: boolean) =>
-    p.realRole === "recluse" && abilityWorks(p)
+    (p.abilityRole ?? p.realRole) === "recluse" && abilityWorks(p)
       ? (decision ?? r() < 0.5)
-      : p.realRole === "spy" && abilityWorks(p)
+      : (p.abilityRole ?? p.realRole) === "spy" && abilityWorks(p)
         ? (decision ?? r() >= 0.25)
         : eligibleEvil(p);
   function evilRegistrationChoices(
@@ -478,7 +518,9 @@ export function createClocktowerScript({
     desiredCount: number,
   ) {
     const ambiguous = s.players.filter(
-      (player) => player.realRole === "recluse" || player.realRole === "spy",
+      (player) =>
+        (player.abilityRole ?? player.realRole) === "recluse" ||
+        (player.abilityRole ?? player.realRole) === "spy",
     );
     const ring = s.order.map((id) =>
       s.players.find((player) => player.id === id)!,
@@ -601,16 +643,22 @@ export function createClocktowerScript({
         ? roleMap[storytellerDecision.roleId]
         : undefined;
       const canRegister =
-        first?.realRole === "recluse" && abilityWorks(first)
+        first &&
+        (first.abilityRole ?? first.realRole) === "recluse" &&
+        abilityWorks(first)
           ? targetTeam === "Outsider" || targetTeam === "Minion"
-          : first?.realRole === "spy" && abilityWorks(first)
+          : first &&
+              (first.abilityRole ?? first.realRole) === "spy" &&
+              abilityWorks(first)
             ? true
             : first?.team === targetTeam;
       const legalShownRole =
-        (first?.realRole === "recluse" || first?.realRole === "spy") &&
+        first &&
+        ((first.abilityRole ?? first.realRole) === "recluse" ||
+          (first.abilityRole ?? first.realRole) === "spy") &&
         abilityWorks(first)
           ? shownRole?.team === targetTeam
-          : shownRole?.id === first?.realRole;
+          : shownRole?.id === (first?.abilityRole ?? first?.realRole);
       if (
         first &&
         second?.alive &&
@@ -640,10 +688,16 @@ export function createClocktowerScript({
         (x) => x.id !== target.id && x.alive,
       );
       const other = decoys.length ? pick(decoys, r) : target;
-      let shown = target.realRole;
-      if (target.realRole === "recluse" && abilityWorks(target))
+      let shown = target.abilityRole ?? target.realRole;
+      if (
+        (target.abilityRole ?? target.realRole) === "recluse" &&
+        abilityWorks(target)
+      )
         shown = pick(byTeam(targetTeam), r);
-      if (target.realRole === "spy" && abilityWorks(target))
+      if (
+        (target.abilityRole ?? target.realRole) === "spy" &&
+        abilityWorks(target)
+      )
         shown = pick(byTeam(targetTeam), r);
       return `One of ${target.name} or ${other.name} is the ${roleMap[shown].name}.`;
     }
@@ -668,6 +722,16 @@ export function createClocktowerScript({
       if (p.drunkThroughDay !== undefined && p.drunkThroughDay <= s.day)
         delete p.drunkThroughDay;
     });
+    for (const id of s.vigormortisPoisonTargets ?? []) {
+      const target = s.players.find((player) => player.id === id);
+      if (target) target.poisoned = true;
+    }
+    if (s.cannibalPoisoned) {
+      const cannibal = s.players.find(
+        (player) => player.realRole === "cannibal",
+      );
+      if (cannibal) cannibal.poisoned = true;
+    }
     refreshPukkaPoison(s);
     s.nightDeaths = [];
     s.nightRevivalIds = [];
@@ -676,15 +740,27 @@ export function createClocktowerScript({
     s.blockedNightWakeIds = [];
     const push = (id: string, k: string) => {
       const p = s.players.find((x) => x.id === id);
-      if (p && (p.alive || roleHooks.get(k)?.actsWhileDead))
+      if (
+        p &&
+        (p.alive ||
+          roleHooks.get(k)?.actsWhileDead ||
+          (p.team === "Minion" && s.vigormortisVictims?.includes(p.id)))
+      )
         tasks.push({ playerId: id, kind: k });
     };
     const pushRole = (id: string) =>
       s.players.forEach((p) => {
-        if (apparentRole(p) === id) push(p.id, id);
+        if (
+          apparentRole(p, s) === id ||
+          roleHooks.get(p.realRole)?.actsAs?.({ s, p }, id)
+        )
+          push(p.id, id);
       });
     if (s.firstNight && s.players.length >= 7) {
-      const minions = s.players.filter((x) => x.team === "Minion");
+      const allMinions = s.players.filter((x) => x.team === "Minion");
+      const minions = allMinions.filter(
+        (x) => !hiddenMinionRoles.includes(x.realRole),
+      );
       const demon = s.players.find((x) => x.team === "Demon");
       for (const p of minions) {
         const otherMinions = minions
@@ -697,7 +773,7 @@ export function createClocktowerScript({
       for (const p of s.players)
         if (p.team === "Demon")
           p.info.push(
-            `Your Minions: ${minions.map((x) => x.name).join(", ")}. Possible bluffs: ${s.demonBluffs.map((x) => roleMap[x].name).join(", ")}.`,
+            `Your Minions: ${allMinions.map((x) => x.name).join(", ")}. Possible bluffs: ${s.demonBluffs.map((x) => roleMap[x].name).join(", ")}.`,
           );
     }
     if (s.firstNight) {
@@ -746,6 +822,15 @@ export function createClocktowerScript({
     }
     return false;
   }
+  function protectedFromDemon(s: S, target: P) {
+    return s.players.some(
+      (player) =>
+        roleHooks
+          .get(apparentRole(player, s))
+          ?.protectsFromDemon?.(s, player, target) ||
+        roleHooks.get(player.realRole)?.protectsFromDemon?.(s, player, target),
+    );
+  }
   function kill(
     s: S,
     p: P,
@@ -755,13 +840,9 @@ export function createClocktowerScript({
   ) {
     if (!p.alive) return;
     const aliveBefore = alive(s).length;
-    const protectedFromDemon = (target: P) =>
-      s.players.some((player) =>
-        roleHooks.get(player.realRole)?.protectsFromDemon?.(s, player, target),
-      );
     const protectedFromDeath = (target: P) =>
       by !== "assassin" &&
-      ((by === "demon" && protectedFromDemon(target)) ||
+      ((by === "demon" && protectedFromDemon(s, target)) ||
         s.players.some((player) =>
           roleHooks.get(player.realRole)?.protectsFromDeath?.({
             s,
@@ -774,8 +855,8 @@ export function createClocktowerScript({
           }),
         ));
     if (protectedFromDeath(p)) return;
-    if (by === "demon" && p.realRole === "mayor" && abilityWorks(p)) {
-      const others = alive(s).filter((x) => x.id !== p.id);
+    if (by === "demon" && hasMayorAbility(s, p) && abilityWorks(p)) {
+      const others = s.players.filter((x) => x.id !== p.id);
       p =
         others.find(
           (candidate) =>
@@ -813,7 +894,20 @@ export function createClocktowerScript({
       s.dayDeathOccurred = true;
       if (p.team === "Outsider") s.outsiderDiedToday = true;
     }
-    if (p.realRole === "poisoner") {
+    const retainsVigormortisAbility =
+      by === "demon" &&
+      p.team === "Minion" &&
+      s.players.some(
+        (player) =>
+          player.alive &&
+          player.realRole === "vigormortis" &&
+          abilityWorks(player),
+      );
+    if (
+      (p.abilityRole ?? p.realRole) === "poisoner" &&
+      !retainsVigormortisAbility &&
+      !s.vigormortisVictims?.includes(p.id)
+    ) {
       for (const target of s.players)
         if (target.poisonedBy === p.id) {
           target.poisoned = false;
@@ -823,13 +917,14 @@ export function createClocktowerScript({
     if (by === "execution") s.priorExecution = p.id;
     if (s.phase === "night") {
       if (wasRegisteredAlive) s.nightDeaths.push(p.name);
-      if (
-        p.realRole === "ravenkeeper" ||
-        (p.realRole === "drunk" && p.role === "ravenkeeper")
-      )
+      if (apparentRole(p, s) === "ravenkeeper")
         s.queue.unshift({ playerId: p.id, kind: "ravenkeeper" });
     }
-    if (p.realRole === "saint" && by === "execution" && abilityWorks(p)) {
+    if (
+      apparentRole(p, s) === "saint" &&
+      by === "execution" &&
+      abilityWorks(p)
+    ) {
       s.winner = "Evil";
       s.endReason = "The Saint was executed. Evil wins.";
       s.phase = "finished";
@@ -877,7 +972,7 @@ export function createClocktowerScript({
     player.ghostVote = true;
     (s.nightRevivalIds ??= []).push(player.id);
 
-    const kind = apparentRole(player);
+    const kind = apparentRole(player, s);
     const task = { playerId: player.id, kind };
     if (
       s.queue.some(
@@ -922,10 +1017,12 @@ export function createClocktowerScript({
     alive,
     neighbors,
     abilityWorks,
+    effectiveRole: (player) => player.abilityRole ?? player.realRole,
     registersEvil,
     evilRegistrationChoices,
     makeInfo,
     chooseNightTarget,
+    protectedFromDemon,
     revive,
     kill,
   };
@@ -956,7 +1053,8 @@ export function createClocktowerScript({
         !p ||
         (!p.alive &&
           task.kind !== "ravenkeeper" &&
-          !roleHooks.get(task.kind)?.actsWhileDead)
+          !roleHooks.get(task.kind)?.actsWhileDead &&
+          !(p.team === "Minion" && s.vigormortisVictims?.includes(p.id)))
       )
         continue;
       if (task.kind === "new-imp-info") {
@@ -1100,9 +1198,7 @@ export function createClocktowerScript({
     if (
       !s.executedToday &&
       alive(s).length === 3 &&
-      s.players.some(
-        (p) => p.realRole === "mayor" && p.alive && abilityWorks(p),
-      )
+      s.players.some((p) => hasMayorAbility(s, p) && p.alive && abilityWorks(p))
     ) {
       s.winner = "Good";
       s.endReason =
@@ -1305,10 +1401,12 @@ export function createClocktowerScript({
           }
         }
       }
-      if (p.role === "slayer" && !p.onceUsed) {
+      const hasSlayerAbility =
+        p.role === "slayer" || p.abilityRole === "slayer";
+      if (hasSlayerAbility && !p.onceUsed) {
         for (const t of s.players)
           add(`Slay ${t.name}`, { type: "SLAYER_SHOT", targetPlayerId: t.id });
-      } else if (roleMap.slayer && p.role !== "slayer") {
+      } else if (roleMap.slayer && !hasSlayerAbility) {
         for (const t of s.players)
           add(`Pretend to slay ${t.name}`, {
             type: "SLAYER_SHOT",
@@ -1519,7 +1617,7 @@ export function createClocktowerScript({
           role = drunkAs;
         }
         const definition = roleMap[realRole];
-        return {
+        const player = {
           id: u.id,
           name: u.displayName,
           isHost: u.isHost,
@@ -1535,6 +1633,7 @@ export function createClocktowerScript({
           info: [],
           redHerring: false,
         } as P;
+        return player;
       });
       const goodPlayers = players.filter(
         (player) => alignmentOf(player) === "Good",
@@ -1608,6 +1707,9 @@ export function createClocktowerScript({
         })(),
         aiEnabled: options?.aiEnabled === true,
       };
+      for (const player of players)
+        initializePlayer?.(player, s, random, options);
+      afterSetup?.(s, random, options);
       queueNight(s, random, options?.storytellerDecisions);
       return state(s);
     },
@@ -2058,12 +2160,12 @@ export function createClocktowerScript({
           !roleMap.slayer ||
           s.phase !== "day" ||
           !registersAlive(p) ||
-          (p.role === "slayer" && p.onceUsed)
+          ((p.role === "slayer" || p.abilityRole === "slayer") && p.onceUsed)
         )
           fail("SLAYER_UNAVAILABLE", "Your Slayer ability is unavailable.");
         const target = s.players.find((x) => x.id === command.targetPlayerId);
         if (!target) fail("BAD_TARGET", "That player is not in this game.");
-        const isSlayer = p.role === "slayer";
+        const isSlayer = p.role === "slayer" || p.abilityRole === "slayer";
         if (isSlayer) p.onceUsed = true;
         const slayWorks = isSlayer && abilityWorks(p);
         const isDemon =

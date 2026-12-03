@@ -9,6 +9,7 @@ export type ClocktowerPlayer = {
   registersDead?: boolean;
   role: string;
   realRole: string;
+  abilityRole?: string;
   team: Team;
   alignment?: "Good" | "Evil";
   goonTriggeredTonight?: boolean;
@@ -82,11 +83,19 @@ export type ClocktowerState = {
   endReason?: string | null;
   demonBluffs: string[];
   aiEnabled: boolean;
+  fangGuJumped?: boolean;
+  vigormortisVictims?: string[];
+  vigormortisPoisonTargets?: string[];
+  cannibalRole?: string | null;
+  cannibalPoisoned?: boolean;
+  cannibalFirstInfoUsed?: boolean;
 };
 
 export function abilityWorks(player: ClocktowerPlayer) {
   return (
     player.realRole !== "drunk" &&
+    player.realRole !== "marionette" &&
+    player.realRole !== "lunatic" &&
     !player.poisoned &&
     !player.pukkaPoisoned &&
     player.drunkThroughDay === undefined

@@ -8,8 +8,17 @@ import { getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 import { createGameRandomSeed, createSeededRandom } from "@/lib/games/random";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { scheduleBotAction } from "@/lib/games/bots";
-import { selectTroubleBrewingLineup } from "@/lib/games/storyteller-setup";
+import {
+  extractRecentTroubleBrewingLineups,
+  selectTroubleBrewingLineup,
+} from "@/lib/games/storyteller-setup";
 import { chooseStorytellerSetupDecisions } from "@/lib/games/storyteller-decisions";
+import {
+  chooseMadnessBrewingSetup,
+  selectMadnessBrewingLineup,
+} from "@/lib/games/madness-brewing-setup";
+import { extractRecentMadnessBrewingLineups } from "@/lib/games/madness-brewing";
+import { MADNESS_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 
 const startSchema = z.object({ commandId: z.string().uuid() });
 
@@ -115,11 +124,32 @@ export async function POST(
     isBot: player.is_bot,
   }));
   let setupOptions: GameInitializationOptions | undefined;
+  let lineupSource: "gemini" | "seeded-random-fallback" =
+    "seeded-random-fallback";
+  let balanceReviewSucceeded = false;
+  let setupAiSucceeded = false;
   if (ruleset.id === TROUBLE_BREWING_RULESET_ID) {
+    const { data: history, error: historyError } = await supabase
+      .from("game_history")
+      .select("public_state")
+      .eq("room_id", room.id)
+      .eq("ruleset_id", ruleset.id)
+      .order("game_number", { ascending: false })
+      .limit(20);
+    if (historyError)
+      logSupabaseError(
+        "Recent Trouble Brewing setups lookup failed",
+        historyError,
+      );
     const lineupSelection = await selectTroubleBrewingLineup({
       playerCount: activePlayers.length,
       random: createSeededRandom(`${seed}:opening-lineup`),
+      recentLineups: extractRecentTroubleBrewingLineups(
+        (history ?? []).map((game) => ({ publicState: game.public_state })),
+      ),
     });
+    lineupSource = lineupSelection.source;
+    balanceReviewSucceeded = lineupSelection.balanceReviewSucceeded;
     setupOptions = { roleLineup: lineupSelection.roleLineup };
     try {
       const previewState = ruleset.createInitialState(
@@ -133,15 +163,54 @@ export async function POST(
       setupOptions = {
         ...setupOptions,
         ...choices,
-        aiEnabled:
-          lineupSelection.source === "gemini" &&
-          Boolean(process.env.GEMINI_API_KEY?.trim()) &&
-          Boolean(choices) &&
-          !choices?.storytellerDecisions?.aiFailed,
       };
+      setupAiSucceeded =
+        Boolean(choices) && !choices?.storytellerDecisions?.aiFailed;
     } catch (cause) {
       console.error("Storyteller setup decision preparation failed", cause);
     }
+  } else if (ruleset.id === MADNESS_BREWING_RULESET_ID) {
+    const { data: history, error: historyError } = await supabase
+      .from("game_history")
+      .select("public_state")
+      .eq("room_id", room.id)
+      .eq("ruleset_id", ruleset.id)
+      .order("game_number", { ascending: false })
+      .limit(20);
+    if (historyError)
+      logSupabaseError(
+        "Recent Madness Brewing setups lookup failed",
+        historyError,
+      );
+    const lineupSelection = await selectMadnessBrewingLineup({
+      playerCount: activePlayers.length,
+      random: createSeededRandom(`${seed}:opening-lineup`),
+      recentLineups: extractRecentMadnessBrewingLineups(
+        (history ?? []).map((game) => ({ publicState: game.public_state })),
+      ),
+    });
+    lineupSource = lineupSelection.source;
+    balanceReviewSucceeded = lineupSelection.balanceReviewSucceeded;
+    setupOptions = { roleLineup: lineupSelection.roleLineup };
+    try {
+      const previewState = ruleset.createInitialState(
+        gameParticipants,
+        createSeededRandom(seed),
+        setupOptions,
+      );
+      const choices = await chooseMadnessBrewingSetup({
+        secretState: previewState.secretState,
+        random: createSeededRandom(`${seed}:opening-choices`),
+      });
+      setupOptions = { ...setupOptions, ...choices.options };
+      setupAiSucceeded = choices.succeeded;
+    } catch (cause) {
+      console.error("Madness Brewing setup decisions unavailable", cause);
+    }
+  }
+  if (setupOptions) {
+    setupOptions.aiEnabled =
+      lineupSource === "gemini" && balanceReviewSucceeded && setupAiSucceeded;
   }
   const { data: latestPlayers, error: latestPlayersError } = await supabase
     .from("players")

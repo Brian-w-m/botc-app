@@ -6,7 +6,7 @@ export const lunatic: RoleDefinition = {
   name: "Lunatic",
   team: "Outsider",
   ability:
-    "You believe you are the Demon. The real Demon learns who you are and whom you choose at night.",
+    "You think you are a Demon, but you are not. The Demon knows who you are & who you choose at night.",
 };
 
 function informDemon(demon: { info: string[] } | undefined, names: string[]) {
@@ -21,10 +21,9 @@ export const lunaticHooks: RoleHooks = {
   onGameStart({ s, p, random, services }) {
     const demon = s.players.find(({ team }) => team === "Demon");
     if (!demon) return;
-    p.role = demon.realRole;
+    if (p.role === "lunatic") p.role = demon.realRole;
     demon.info.push(`${p.name} is the Lunatic.`);
     if (s.players.length < 7) return;
-
     const count = s.players.filter(({ team }) => team === "Minion").length;
     const candidates = s.players.filter(({ id }) => id !== p.id);
     const names: string[] = [];

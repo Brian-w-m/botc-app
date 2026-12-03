@@ -38,7 +38,26 @@ describe("Gemini opening lineup selection", () => {
             headers: { "Content-Type": "application/json" },
           },
         ),
-      );
+      )
+      .mockImplementationOnce(async (_input, init) => {
+        const requestBody = JSON.parse(String(init?.body)) as {
+          contents: Array<{ parts: Array<{ text: string }> }>;
+        };
+        const candidateCount = requestBody.contents[0].parts[0].text.match(/"candidateIndex":\d+/g)?.length ?? 1;
+        const reviewScores = Array.from({ length: candidateCount }, (_, candidateIndex) => ({
+          candidateIndex,
+          goodAdvantage: 50,
+        }));
+        return new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: JSON.stringify({ scores: reviewScores }) }] } }],
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        );
+      });
     vi.stubGlobal("fetch", fetchMock);
 
     const selection = await selectTroubleBrewingLineup({
@@ -46,8 +65,9 @@ describe("Gemini opening lineup selection", () => {
       random: createSeededRandom("gemini-retry-test"),
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(selection.source).toBe("gemini");
+    expect(selection.balanceReviewSucceeded).toBe(true);
     expect(isValidTroubleBrewingLineup(5, selection.roleLineup)).toBe(true);
   });
 });

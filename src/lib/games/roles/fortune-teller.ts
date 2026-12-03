@@ -21,13 +21,13 @@ export const fortuneTellerHooks: RoleHooks = {
       targets,
       random,
       storytellerDecisions,
-      services: { abilityWorks },
+      services: { abilityWorks, effectiveRole },
     }) {
       const certainYes = targets.some(
         (x) => x.team === "Demon" || x.redHerring,
       );
       const hasRecluse = targets.some(
-        (x) => x.realRole === "recluse" && abilityWorks(x),
+        (x) => effectiveRole(x) === "recluse" && abilityWorks(x),
       );
       let yes =
         certainYes ||

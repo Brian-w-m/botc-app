@@ -7,6 +7,7 @@ export const spy: RoleDefinition = {
   team: "Minion",
   ability:
     "Each night see the full Grimoire; the game may treat you as good or as a Townsfolk/Outsider.",
+  repeat: true,
 };
 
 export const spyHooks: RoleHooks = {

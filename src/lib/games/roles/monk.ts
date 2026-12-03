@@ -15,7 +15,10 @@ export const monkHooks: RoleHooks = {
   protectsFromDemon(state, player, target) {
     return (
       player.alive &&
+      player.realRole !== "marionette" &&
+      player.realRole !== "lunatic" &&
       abilityWorks(player) &&
+      (player.realRole !== "cannibal" || state.cannibalRole === "monk") &&
       state.nightPicks[player.id]?.[0] === target.id
     );
   },

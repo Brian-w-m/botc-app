@@ -20,12 +20,13 @@ export const impHooks: RoleHooks = {
       targets,
       random,
       storytellerDecisions,
-      services: { alive, kill, abilityWorks },
+      services: { alive, kill, abilityWorks, protectedFromDemon },
     }) {
       const [target] = targets;
       s.nightPicks[p.id] = [target.id];
       if (abilityWorks(p)) {
         if (target.id === p.id) {
+          if (protectedFromDemon(s, target)) return;
           const sw = s.players.find(
             (x) => x.realRole === "scarlet-woman" && x.alive && abilityWorks(x),
           );

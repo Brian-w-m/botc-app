@@ -7,13 +7,18 @@ import { consumeRateLimit } from "@/lib/rooms/rate-limit";
 
 import {
   BAD_MOON_RISING_RULESET_ID,
+  MADNESS_BREWING_RULESET_ID,
   TROUBLE_BREWING_RULESET_ID,
 } from "@/lib/games/script-options";
 
 const createRoomSchema = z.object({
   hostName: z.string().trim().min(2).max(24),
   rulesetId: z
-    .enum([TROUBLE_BREWING_RULESET_ID, BAD_MOON_RISING_RULESET_ID])
+    .enum([
+      TROUBLE_BREWING_RULESET_ID,
+      BAD_MOON_RISING_RULESET_ID,
+      MADNESS_BREWING_RULESET_ID,
+    ])
     .default(TROUBLE_BREWING_RULESET_ID),
 });
 

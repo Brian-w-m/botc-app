@@ -769,13 +769,6 @@ export default function PlayPage({
             action.command.type === "CLOSE_NOMINATIONS",
         ) ?? [])
       : [];
-  const hasNightAction =
-    game?.phase === "night" &&
-    Boolean(
-      privateView?.actions.some(
-        (action) => action.command.type === "NIGHT_CHOOSE",
-      ),
-    );
   const roleActions =
     privateView?.actions.filter(
       (action) =>
@@ -1113,21 +1106,8 @@ export default function PlayPage({
                         </span>
                         <h2 className="section-title">The village sleeps</h2>
                         <p className="section-subtitle">
-                          {hasNightAction
-                            ? "You have a private night action."
-                            : gameRead.botActionPending
-                              ? "Waiting for a bot to finish its turn."
-                              : "Keep your phone nearby."}
+                          Keep your phone nearby.
                         </p>
-                        {hasNightAction && (
-                          <button
-                            className="btn btn--full"
-                            onClick={() => setActiveView("role")}
-                            style={{ marginTop: 16 }}
-                          >
-                            Open your night action
-                          </button>
-                        )}
                       </section>
                     ) : (
                       <section
