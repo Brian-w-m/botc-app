@@ -5,8 +5,21 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createPlayerSession, logSupabaseError } from "@/lib/rooms/session";
 import { consumeRateLimit } from "@/lib/rooms/rate-limit";
 
+import {
+  BAD_MOON_RISING_RULESET_ID,
+  MADNESS_BREWING_RULESET_ID,
+  TROUBLE_BREWING_RULESET_ID,
+} from "@/lib/games/script-options";
+
 const createRoomSchema = z.object({
   hostName: z.string().trim().min(2).max(24),
+  rulesetId: z
+    .enum([
+      TROUBLE_BREWING_RULESET_ID,
+      BAD_MOON_RISING_RULESET_ID,
+      MADNESS_BREWING_RULESET_ID,
+    ])
+    .default(TROUBLE_BREWING_RULESET_ID),
 });
 
 function makeRoomCode() {
@@ -23,7 +36,12 @@ export async function POST(request: Request) {
   );
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Enter a display name between 2 and 24 characters." },
+      {
+        error:
+          parsed.error.issues[0]?.path[0] === "rulesetId"
+            ? "Choose an available script."
+            : "Enter a display name between 2 and 24 characters.",
+      },
       { status: 400 },
     );
   }
@@ -69,6 +87,7 @@ export async function POST(request: Request) {
     const session = createPlayerSession();
     const { error } = await supabase.rpc("create_room_with_host", {
       p_code: code,
+      p_ruleset_id: parsed.data.rulesetId,
       p_host_name: parsed.data.hostName,
       p_session_token_hash: session.tokenHash,
       p_session_expires_at: session.expiresAt,

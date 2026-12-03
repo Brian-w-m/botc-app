@@ -24,6 +24,7 @@ export default function ActionChoices({
 }) {
   const [first, setFirst] = useState("");
   const [second, setSecond] = useState("");
+  const [characterId, setCharacterId] = useState("");
   const fieldId = useId();
   if (!actions.length) return null;
 
@@ -40,7 +41,12 @@ export default function ActionChoices({
         ? action.command.nomineeId
         : null;
   const targeted = actions.filter((action) => targetId(action) !== null);
-  const direct = actions.filter((action) => targetId(action) === null);
+  const isCharacterChoice = (action: Action) =>
+    typeof action.command.characterId === "string" &&
+    Boolean(action.characterName);
+  const direct = actions.filter(
+    (action) => targetId(action) === null && !isCharacterChoice(action),
+  );
   const firstIds = [
     ...new Set(targeted.map((action) => targetId(action) as string)),
   ];
@@ -57,10 +63,39 @@ export default function ActionChoices({
     ),
   ];
   const validSecond = secondIds.includes(second) ? second : "";
+  const characterActions = actions.filter(
+    (action) =>
+      isCharacterChoice(action) &&
+      (targetId(action) === null || targetId(action) === validFirst),
+  );
+  const characterAction = characterActions.find(
+    (action) => action.command.characterId === characterId,
+  );
+  const characterPicker = characterActions.length > 0 && (
+    <div className="field-group">
+      <label className="field-label" htmlFor={fieldId + "-character"}>
+        Character
+      </label>
+      <select
+        className="field"
+        id={fieldId + "-character"}
+        value={characterAction ? characterId : ""}
+        onChange={(event) => setCharacterId(event.target.value)}
+      >
+        <option value="">Choose a character</option>
+        {characterActions.map((action) => (
+          <option key={action.id} value={String(action.command.characterId)}>
+            {action.characterName}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
   const selected = targeted.find(
     (action) =>
       targetId(action) === validFirst &&
-      (!needsSecond || action.command.secondTargetPlayerId === validSecond),
+      (!needsSecond || action.command.secondTargetPlayerId === validSecond) &&
+      (!isCharacterChoice(action) || action === characterAction),
   );
 
   return (
@@ -77,6 +112,7 @@ export default function ActionChoices({
             onChange={(event) => {
               setFirst(event.target.value);
               setSecond("");
+              setCharacterId("");
             }}
           >
             <option value="">Choose a player</option>
@@ -107,6 +143,7 @@ export default function ActionChoices({
               </select>
             </div>
           )}
+          {characterPicker}
           {selected && (
             <p className="field-help" style={{ marginTop: 12 }}>
               Selected: {playerName(validFirst)}
@@ -128,9 +165,21 @@ export default function ActionChoices({
               ? needsSecond
                 ? "Confirm both choices"
                 : "Confirm choice"
-              : "Choose a player"}
+              : validFirst && characterActions.length
+                ? "Choose a character"
+                : "Choose a player"}
           </button>
         </div>
+      )}
+      {!targeted.length && characterPicker}
+      {!targeted.length && characterActions.length > 0 && (
+        <button
+          className="btn btn--full"
+          disabled={busy || !characterAction}
+          onClick={() => characterAction && onAction(characterAction)}
+        >
+          Confirm character
+        </button>
       )}
       {direct.map((action) => (
         <button

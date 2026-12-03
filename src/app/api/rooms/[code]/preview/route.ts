@@ -3,6 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logSupabaseError } from "@/lib/rooms/session";
 import { consumeRateLimit } from "@/lib/rooms/rate-limit";
 
+import { getScriptOption } from "@/lib/games/script-options";
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ code: string }> },
@@ -49,7 +51,7 @@ export async function GET(
 
   const { data: room, error: roomError } = await supabase
     .from("rooms")
-    .select("id, status, host_display_name")
+    .select("id, status, host_display_name, ruleset_id")
     .eq("code", code)
     .maybeSingle();
   if (roomError) {
@@ -82,7 +84,7 @@ export async function GET(
 
   return NextResponse.json(
     {
-      script: "Trouble Brewing",
+      script: getScriptOption(room.ruleset_id).name,
       hostName: room.host_display_name,
       playerCount: count ?? 0,
       status:

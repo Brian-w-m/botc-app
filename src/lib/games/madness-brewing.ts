@@ -28,88 +28,14 @@ import {
   sharedSlayerTargetIsDemon,
   sharedStartingInformation,
 } from "@/lib/games/shared-role-mechanics";
-import { sharedRoleDefinition } from "@/lib/games/shared-role-definitions";
-import type { SharedRoleDefinition } from "@/lib/games/shared-role-definitions";
+import type { RoleDefinition } from "@/lib/games/role-definition";
+import { madnessBrewingRoles } from "@/lib/games/madness-brewing-roles";
+
+export { madnessBrewingRoles };
 
 type Team = "Townsfolk" | "Outsider" | "Minion" | "Demon";
-export type MadnessBrewingRole = SharedRoleDefinition;
-const roles: MadnessBrewingRole[] = [
-  {
-    id: "noble",
-    name: "Noble",
-    team: "Townsfolk",
-    ability: "You start knowing 3 players, 1 and only 1 of which is evil.",
-    first: true,
-  },
-  sharedRoleDefinition("librarian", "madness-brewing"),
-  sharedRoleDefinition("empath", "madness-brewing"),
-  sharedRoleDefinition("fortune-teller", "madness-brewing"),
-  {
-    id: "oracle",
-    name: "Oracle",
-    team: "Townsfolk",
-    ability: "Each night, you learn how many dead players are evil.",
-    repeat: true,
-  },
-  sharedRoleDefinition("monk", "madness-brewing"),
-  sharedRoleDefinition("slayer", "madness-brewing"),
-  {
-    id: "seamstress",
-    name: "Seamstress",
-    team: "Townsfolk",
-    ability:
-      "Once per game, at night, choose 2 players (not yourself): you learn if they are the same alignment.",
-    once: true,
-  },
-  sharedRoleDefinition("soldier", "madness-brewing"),
-  sharedRoleDefinition("ravenkeeper", "madness-brewing"),
-  {
-    id: "cannibal",
-    name: "Cannibal",
-    team: "Townsfolk",
-    ability:
-      "You have the ability of the recently killed executee. If they are evil, you are poisoned until a good player dies by execution.",
-    repeat: true,
-  },
-  sharedRoleDefinition("mayor", "madness-brewing"),
-  sharedRoleDefinition("drunk", "madness-brewing"),
-  {
-    id: "lunatic",
-    name: "Lunatic",
-    team: "Outsider",
-    ability:
-      "You think you are a Demon, but you are not. The Demon knows who you are & who you choose at night.",
-  },
-  sharedRoleDefinition("recluse", "madness-brewing"),
-  sharedRoleDefinition("saint", "madness-brewing"),
-  sharedRoleDefinition("baron", "madness-brewing"),
-  {
-    id: "marionette",
-    name: "Marionette",
-    team: "Minion",
-    ability:
-      "You think you are a good character, but you are not. The Demon knows who you are. [You neighbor the Demon]",
-  },
-  sharedRoleDefinition("poisoner", "madness-brewing"),
-  sharedRoleDefinition("spy", "madness-brewing"),
-  {
-    id: "fang-gu",
-    name: "Fang Gu",
-    team: "Demon",
-    ability:
-      "Each night, choose a player: they die. The 1st Outsider this kills becomes an evil Fang Gu & you die instead. [+1 Outsider]",
-    repeat: true,
-  },
-  sharedRoleDefinition("imp", "madness-brewing"),
-  {
-    id: "vigormortis",
-    name: "Vigormortis",
-    team: "Demon",
-    ability:
-      "Each night, choose a player: they die. Minions you kill keep their ability & poison 1 Townsfolk neighbor. [-1 Outsider]",
-    repeat: true,
-  },
-];
+export type MadnessBrewingRole = RoleDefinition;
+const roles: MadnessBrewingRole[] = madnessBrewingRoles;
 const roleMap = Object.fromEntries(roles.map((r) => [r.id, r])) as Record<
   string,
   MadnessBrewingRole
@@ -124,7 +50,6 @@ const shuffle = <T>(values: T[], r: () => number) => {
   }
   return result;
 };
-export const madnessBrewingRoles = roles;
 export const madnessBrewingSetupCounts: Record<
   number,
   [number, number, number, number]

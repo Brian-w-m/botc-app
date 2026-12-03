@@ -42,9 +42,11 @@ export async function GET(
   const { room, player, game } = loaded.context;
 
   if (!game) {
-    const ruleset = getRuleset(TROUBLE_BREWING_RULESET_ID);
+    const rulesetId = room.ruleset_id ?? TROUBLE_BREWING_RULESET_ID;
+    const ruleset = getRuleset(rulesetId);
     return NextResponse.json({
       game: null,
+      rulesetId,
       currentPlayerId: player.id,
       isHost: player.is_host,
       rulesetAvailable: ruleset !== null,

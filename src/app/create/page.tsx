@@ -5,8 +5,18 @@ import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
 import { rememberPlayerSession } from "@/lib/rooms/client-session";
 
+import {
+  getScriptOption,
+  scriptOptions,
+  TROUBLE_BREWING_RULESET_ID,
+} from "@/lib/games/script-options";
+
 export default function CreateRoomPage() {
   const [name, setName] = useState("");
+  const [rulesetId, setRulesetId] = useState<string>(
+    TROUBLE_BREWING_RULESET_ID,
+  );
+  const script = getScriptOption(rulesetId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -18,7 +28,7 @@ export default function CreateRoomPage() {
       const response = await fetch("/api/rooms", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hostName: name.trim() }),
+        body: JSON.stringify({ hostName: name.trim(), rulesetId }),
       });
       const result = await response.json();
       if (!response.ok) {
@@ -48,24 +58,41 @@ export default function CreateRoomPage() {
           <Link href="/" className="text-link">
             ← Home
           </Link>
-          <p className="eyebrow" style={{ marginTop: 20 }}>
-            Trouble Brewing
-          </p>
           <h1 className="page-title page-title--display">Start a table</h1>
           <p className="page-subtitle">
-            Create a Trouble Brewing game for your group. You will play too;
-            Nightfall runs the Storyteller flow.
+            Choose a script for your group. Nightfall runs the Storyteller flow
+            while you play.
           </p>
         </div>
       </header>
       <div className="app-container app-container--narrow">
         <section className="panel">
-          <span className="ribbon">Trouble Brewing</span>
           <p className="section-subtitle" style={{ marginBottom: 18 }}>
-            For 5–15 players. After creating the table, share its room code or
-            invite link. Other players join from their own phones.
+            Share the room code or invite link so players can join from their
+            phones.
           </p>
           <form onSubmit={createRoom}>
+            <div className="field-group">
+              <label htmlFor="script" className="field-label">
+                Script
+              </label>
+              <select
+                id="script"
+                className="field"
+                value={rulesetId}
+                onChange={(event) => setRulesetId(event.target.value)}
+                disabled={busy}
+              >
+                {Object.entries(scriptOptions).map(([id, option]) => (
+                  <option key={id} value={id}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+              <p className="field-help">
+                {script.minPlayers}–{script.maxPlayers} players
+              </p>
+            </div>
             <div className="field-group">
               <label htmlFor="hostName" className="field-label">
                 Your display name

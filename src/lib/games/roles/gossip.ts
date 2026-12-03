@@ -1,0 +1,38 @@
+import { alignmentOf } from "../clocktower-state";
+import type { RoleDefinition } from "../role-definition";
+import type { RoleHooks } from "./hooks";
+
+export const gossip: RoleDefinition = {
+  id: "gossip",
+  name: "Gossip",
+  team: "Townsfolk",
+  ability:
+    "Make a public claim during the day. A true claim may cause a death that night.",
+};
+
+export const gossipHooks: RoleHooks = {
+  publicClaim: {
+    options: (roles) => [
+      { id: "alignment:good", label: "good" },
+      { id: "alignment:evil", label: "evil" },
+      ...roles.map(({ id, name }) => ({ id, label: `the ${name}` })),
+    ],
+    resolve({ p, target, statement }) {
+      p.gossipWasTrue = statement.startsWith("alignment:")
+        ? statement === `alignment:${alignmentOf(target).toLowerCase()}`
+        : statement === target.realRole;
+    },
+  },
+  beforeNightChoice({ s, p, random, storytellerDecisions, services }) {
+    const wasTrue = p.gossipWasTrue;
+    delete p.gossipWasTrue;
+    if (!wasTrue || !services.abilityWorks(p)) return;
+    const candidates = services.alive(s);
+    const victim =
+      candidates.find(
+        ({ id }) => id === storytellerDecisions?.gossipVictimId,
+      ) ?? (candidates.length ? services.pick(candidates, random) : undefined);
+    if (victim)
+      services.kill(s, victim, "gossip", random, storytellerDecisions);
+  },
+};

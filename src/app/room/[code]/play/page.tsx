@@ -11,6 +11,7 @@ import type {
 import RoleSprite from "@/components/RoleSprite";
 import RoundTable, { type RoundTableVote } from "@/components/RoundTable";
 import PrivateRolePanel from "@/components/PrivateRolePanel";
+import { getScriptOption } from "@/lib/games/script-options";
 import ActionChoices from "@/components/ActionChoices";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { formatPublicNotice } from "@/components/public-notice";
@@ -20,6 +21,7 @@ import { createCommandId } from "@/lib/rooms/command-id";
 import { getPlayerSession } from "@/lib/rooms/client-session";
 
 type GameRead = {
+  rulesetId?: string;
   game: {
     id: string;
     roomId: string;
@@ -90,6 +92,7 @@ export default function PlayPage({
   const lastVoteVibration = useRef<string | null>(null);
   const [error, setError] = useState("");
   const [nominationError, setNominationError] = useState("");
+  const [botTurnError, setBotTurnError] = useState("");
   const [realtimeLive, setRealtimeLive] = useState(false);
   const pollInFlight = useRef(false);
   const [activeView, setActiveView] = useState<"town" | "role">("town");
@@ -284,19 +287,41 @@ export default function PlayPage({
   useEffect(() => {
     if (!token || !code || !gameRead?.isHost || !gameRead.botActionPending)
       return;
-    const timer = window.setInterval(() => {
-      void fetch(`/api/rooms/${code}/game/bots/advance`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then(async (response) => {
-          if (!response.ok) return;
-          const result = await response.json();
-          if (result.advanced) await settleCommand(result);
-        })
-        .catch(() => undefined);
+    const controller = new AbortController();
+    let inFlight = false;
+    const timer = window.setInterval(async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const response = await fetch(`/api/rooms/${code}/game/bots/advance`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        const result = await response.json();
+        if (response.status === 409 && result.stale) {
+          await settleCommand(result);
+          return;
+        }
+        if (!response.ok)
+          throw new Error(result.error ?? "Could not advance the bot turn.");
+        setBotTurnError("");
+        if (result.advanced) await settleCommand(result);
+      } catch (cause) {
+        if (!controller.signal.aborted)
+          setBotTurnError(
+            cause instanceof Error
+              ? cause.message
+              : "Could not advance the bot turn.",
+          );
+      } finally {
+        inFlight = false;
+      }
     }, 1000);
-    return () => window.clearInterval(timer);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
   }, [
     code,
     gameRead?.botActionPending,
@@ -744,12 +769,20 @@ export default function PlayPage({
             action.command.type === "CLOSE_NOMINATIONS",
         ) ?? [])
       : [];
+  const hasNightAction =
+    game?.phase === "night" &&
+    Boolean(
+      privateView?.actions.some(
+        (action) => action.command.type === "NIGHT_CHOOSE",
+      ),
+    );
   const roleActions =
     privateView?.actions.filter(
       (action) =>
         action.command.type !== "NOMINATE" &&
         action.command.type !== "VOTE" &&
         action.command.type !== "SLAYER_SHOT" &&
+        action.command.type !== "DAY_ROLE_CLAIM" &&
         action.command.type !== "ADVANCE_VOTE" &&
         action.command.type !== "ADVANCE_NOMINATION" &&
         action.command.type !== "OPEN_NOMINATIONS" &&
@@ -759,6 +792,12 @@ export default function PlayPage({
     game?.phase === "day"
       ? (privateView?.actions.filter(
           (action) => action.command.type === "SLAYER_SHOT",
+        ) ?? [])
+      : [];
+  const gossipClaimActions =
+    game?.phase === "day"
+      ? (privateView?.actions.filter(
+          (action) => action.command.type === "DAY_ROLE_CLAIM",
         ) ?? [])
       : [];
   const discussionSeconds = discussionDeadline
@@ -867,34 +906,19 @@ export default function PlayPage({
             <Link href={"/room/" + code} className="text-link">
               ← Room
             </Link>
-            <Link
-              href={
-                "/room/" +
-                code +
-                "/script?ruleset=" +
-                (game?.rulesetId ?? "trouble-brewing")
-              }
-              className="text-link"
-            >
+            <Link href={"/room/" + code + "/script"} className="text-link">
               Script ↗
             </Link>
           </div>
           <p className="eyebrow" style={{ marginTop: 20 }}>
-            <span className="row row--wrap" style={{ gap: 8 }}>
-              {(game?.rulesetId ?? "trouble-brewing") === "madness-brewing"
-                ? "Madness Brewing"
-                : "Trouble Brewing"}{" "}
-              · Room {code}
-              <span className="status">
-                {publicView?.aiEnabled ? "AI enabled" : "AI disabled"}
-              </span>
-            </span>
+            {getScriptOption(game?.rulesetId ?? gameRead?.rulesetId).name} ·
+            Room {code}
           </p>
           <h1 className="page-title page-title--display">
             {game?.phase === "finished"
               ? "Game over"
               : game?.phase === "night"
-                ? "Night " + game.dayNumber
+                ? "Night " + (game.dayNumber + 1)
                 : game?.phase === "day"
                   ? "Day " + game.dayNumber
                   : "Your game"}
@@ -1084,11 +1108,26 @@ export default function PlayPage({
                       )}
                     {game.phase === "night" ? (
                       <section className="panel">
-                        <span className="ribbon">Night {game.dayNumber}</span>
+                        <span className="ribbon">
+                          Night {game.dayNumber + 1}
+                        </span>
                         <h2 className="section-title">The village sleeps</h2>
                         <p className="section-subtitle">
-                          Keep your phone nearby.
+                          {hasNightAction
+                            ? "You have a private night action."
+                            : gameRead.botActionPending
+                              ? "Waiting for a bot to finish its turn."
+                              : "Keep your phone nearby."}
                         </p>
+                        {hasNightAction && (
+                          <button
+                            className="btn btn--full"
+                            onClick={() => setActiveView("role")}
+                            style={{ marginTop: 16 }}
+                          >
+                            Open your night action
+                          </button>
+                        )}
                       </section>
                     ) : (
                       <section
@@ -1473,6 +1512,25 @@ export default function PlayPage({
                               />
                             </div>
                           )}
+                          {gossipClaimActions.length > 0 && (
+                            <details
+                              className="panel"
+                              style={{ marginTop: 22 }}
+                            >
+                              <summary className="event-summary">
+                                Claim Gossip
+                              </summary>
+                              <div style={{ marginTop: 16 }}>
+                                <ActionChoices
+                                  actions={gossipClaimActions}
+                                  players={publicView?.players ?? []}
+                                  onAction={(action) => void sendAction(action)}
+                                  busy={Boolean(actionId)}
+                                  label="Choose a player to make a statement about"
+                                />
+                              </div>
+                            </details>
+                          )}
                           {slayerClaimActions.length > 0 && (
                             <details
                               className="panel"
@@ -1528,6 +1586,11 @@ export default function PlayPage({
                   </div>
                 )}
               </>
+            )}
+            {gameRead.isHost && gameRead.botActionPending && botTurnError && (
+              <p role="alert" className="alert" style={{ marginTop: 16 }}>
+                {botTurnError} Retrying…
+              </p>
             )}
             {error && (
               <p role="alert" className="alert" style={{ marginTop: 16 }}>

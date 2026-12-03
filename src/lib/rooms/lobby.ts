@@ -1,14 +1,17 @@
 import "server-only";
+import { getScriptOption } from "@/lib/games/script-options";
 import type { JsonValue } from "@/domain/game/types";
-import {
-  getInstalledRulesets,
-  getRuleset,
-  TROUBLE_BREWING_RULESET_ID,
-} from "@/lib/games/rulesets";
+import { getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 
 /** Shape returned by the `lobby_view_json` SQL function. */
 export type LobbyViewRow = {
-  room: { id: string; code: string; status: string; created_at: string };
+  room: {
+    id: string;
+    code: string;
+    status: string;
+    ruleset_id?: string;
+    created_at: string;
+  };
   current_player_id: string;
   players: Array<{
     id: string;
@@ -41,19 +44,14 @@ export type LobbyViewRow = {
 
 /** The lobby payload the room page renders. */
 export function toLobbyResponse(view: LobbyViewRow) {
-  const ruleset = getRuleset(
-    view.game?.ruleset_id ?? TROUBLE_BREWING_RULESET_ID,
-  );
+  const rulesetId =
+    view.game?.ruleset_id ?? view.room.ruleset_id ?? TROUBLE_BREWING_RULESET_ID;
+  const ruleset = getRuleset(rulesetId);
   return {
     room: view.room,
     players: view.players,
     currentPlayerId: view.current_player_id,
-    availableRulesets: getInstalledRulesets().map((item) => ({
-      id: item.id,
-      name: item.name ?? item.id,
-      minPlayers: item.minPlayers,
-      maxPlayers: item.maxPlayers,
-    })),
+    scriptName: getScriptOption(rulesetId).name,
     rulesetAvailable: ruleset !== null,
     rulesetPlayerRange: ruleset
       ? { min: ruleset.minPlayers, max: ruleset.maxPlayers }

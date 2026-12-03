@@ -5,7 +5,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
 import { loadRoomContext } from "@/lib/rooms/context";
 import { createGameRandomSeed, createSeededRandom } from "@/lib/games/random";
-import { getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
+import {
+  getRuleset,
+  MADNESS_BREWING_RULESET_ID,
+  TROUBLE_BREWING_RULESET_ID,
+} from "@/lib/games/rulesets";
 import { scheduleBotAction } from "@/lib/games/bots";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import {
@@ -177,7 +181,7 @@ export async function POST(
     lineupSource = selection.source;
     balanceReviewSucceeded = selection.balanceReviewSucceeded;
     setupOptions = { roleLineup: selection.roleLineup };
-  } else {
+  } else if (ruleset.id === MADNESS_BREWING_RULESET_ID) {
     const { data: history, error: historyError } = await supabase
       .from("game_history")
       .select("public_state")
@@ -223,7 +227,7 @@ export async function POST(
       setupOptions = { ...setupOptions, ...choices };
       setupAiSucceeded =
         Boolean(choices) && !choices?.storytellerDecisions?.aiFailed;
-    } else {
+    } else if (ruleset.id === MADNESS_BREWING_RULESET_ID) {
       const choices = await chooseMadnessBrewingSetup({
         secretState: previewState.secretState,
         random: createSeededRandom(`${seed}:opening-choices`),

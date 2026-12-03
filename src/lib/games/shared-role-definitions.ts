@@ -7,6 +7,7 @@ export type SharedRoleDefinition = {
   first?: boolean;
   repeat?: boolean;
   once?: boolean;
+  outsiderAdjustment?: number;
 };
 
 const sharedRoleDefinitions: Record<
@@ -120,6 +121,7 @@ const sharedRoleDefinitions: Record<
     id: "baron",
     name: "Baron",
     team: "Minion",
+    outsiderAdjustment: 2,
     troubleBrewing: "Two additional Outsiders replace two Townsfolk in setup.",
     madnessBrewing: "There are extra Outsiders in play. [+2 Outsiders]",
   },

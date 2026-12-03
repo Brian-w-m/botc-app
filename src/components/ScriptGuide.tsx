@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import RoleSprite from "@/components/RoleSprite";
 import ScriptSetup from "@/components/ScriptSetup";
-import type { TroubleBrewingRole } from "@/lib/games/trouble-brewing";
+import type { RoleDefinition } from "@/lib/games/role-definition";
 import styles from "./ScriptGuide.module.css";
 
 const teams = [
@@ -38,12 +38,11 @@ const glossary = [
 ] as const;
 
 type ScriptGuideProps = {
-  roles: TroubleBrewingRole[];
+  roles: RoleDefinition[];
   counts: Record<number, [number, number, number, number]>;
-  gameHref: string;
-  roomCode: string;
-  hasRedHerring?: boolean;
-  setupNote?: string;
+  gameHref?: string;
+  roomCode?: string;
+  setupNote: string;
 };
 
 export default function ScriptGuide({
@@ -51,7 +50,6 @@ export default function ScriptGuide({
   counts,
   gameHref,
   roomCode,
-  hasRedHerring = true,
   setupNote,
 }: ScriptGuideProps) {
   const [expandedRoles, setExpandedRoles] = useState<Set<string>>(
@@ -198,14 +196,12 @@ export default function ScriptGuide({
             <span aria-hidden="true">⌄</span>
           </summary>
           <dl className={styles.glossary}>
-            {glossary
-              .filter(([term]) => hasRedHerring || term !== "Red herring")
-              .map(([term, meaning]) => (
-                <div key={term}>
-                  <dt>{term}</dt>
-                  <dd>{meaning}</dd>
-                </div>
-              ))}
+            {glossary.map(([term, meaning]) => (
+              <div key={term}>
+                <dt>{term}</dt>
+                <dd>{meaning}</dd>
+              </div>
+            ))}
           </dl>
         </details>
       </section>
@@ -217,9 +213,11 @@ export default function ScriptGuide({
           setupNote={setupNote}
         />
       </div>
-      <Link href={gameHref} className="btn btn--secondary btn--full">
-        Return to game
-      </Link>
+      {gameHref && (
+        <Link href={gameHref} className="btn btn--secondary btn--full">
+          Return to game
+        </Link>
+      )}
     </>
   );
 }
