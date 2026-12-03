@@ -312,6 +312,24 @@ describe("Trouble Brewing character audit", () => {
     expect(updated.players[2].alive).toBe(false);
   });
 
+  it("prevents an Imp star pass when the Monk protects the Imp", () => {
+    const secret = makeGame(["imp", "monk", "empath", "baron", "saint"]);
+    const imp = secret.players[0];
+    secret.nightPicks[secret.players[1].id] = [imp.id];
+    secret.current = { playerId: imp.id, kind: "imp" };
+
+    const result = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(imp),
+      { type: "NIGHT_CHOOSE", targetPlayerId: imp.id },
+      () => 0.4,
+    );
+    const updated = JSON.parse(JSON.stringify(result.state.secretState)) as TestSecret;
+    expect(updated.players[0].alive).toBe(true);
+    expect(updated.players[3].realRole).toBe("baron");
+    expect(updated.players[3].team).toBe("Minion");
+  });
+
   it("has a player-facing ability for every Trouble Brewing character", () => {
     const characters = Object.keys(teams);
     const secret = makeGame(["washerwoman", "librarian", "imp", "baron", "saint"]);
@@ -457,6 +475,27 @@ describe("Trouble Brewing character audit", () => {
     const updated = result.state.secretState as unknown as TestSecret;
     expect(updated.players.find((player) => player.id === mayor.id)?.alive).toBe(true);
     expect(updated.players.find((player) => player.id === redirectedVictim.id)?.alive).toBe(false);
+  });
+
+  it("allows a Mayor attack to redirect to a dead player without causing another death", () => {
+    const secret = makeGame(["imp", "mayor", "empath", "fortune-teller", "poisoner"]);
+    const imp = secret.players[0];
+    const mayor = secret.players[1];
+    const deadPlayer = secret.players[2];
+    deadPlayer.alive = false;
+    secret.current = { playerId: imp.id, kind: "imp" };
+
+    const result = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(imp),
+      { type: "NIGHT_CHOOSE", targetPlayerId: mayor.id },
+      () => 0.4,
+      { mayorRedirectTargetId: deadPlayer.id },
+    );
+    const updated = JSON.parse(JSON.stringify(result.state.secretState)) as TestSecret;
+    expect(updated.players.find((player) => player.id === mayor.id)?.alive).toBe(true);
+    expect(updated.players.find((player) => player.id === deadPlayer.id)?.alive).toBe(false);
+    expect(updated.winner).toBeNull();
   });
 
   it("uses an AI-selected legal Fortune Teller answer for Recluse misinformation", () => {

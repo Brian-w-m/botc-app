@@ -13,6 +13,7 @@ import { GameCommandError } from "@/domain/game/types";
 import {
   sharedAbilityWorks,
   sharedApplyPoisonerPick,
+  sharedClearPoisonerPick,
   sharedEmpathCount,
   sharedEvilRegistrationChoices,
   sharedFortuneTellerResult,
@@ -791,8 +792,7 @@ function queueNight(
   }
   pushRole("poisoner");
   if (!s.firstNight) pushRole("monk");
-  for (const spy of s.players.filter((player) => player.realRole === "spy"))
-    tasks.push({ playerId: spy.id, kind: "spy" });
+  pushRole("spy");
   if (s.firstNight) {
     for (const p of s.players) {
       if (apparentRole(p) === "noble") giveNobleInformation(s, p, r);
@@ -898,8 +898,19 @@ function kill(
   }
   if (!p.alive) return;
   p.alive = false;
-  // Poison lasts through tomorrow's day even if the Poisoner dies. The next
-  // queueNight call clears it; a Vigor-killed Poisoner also keeps acting.
+  const hasPoisonerAbility =
+    p.realRole === "poisoner" ||
+    (p.realRole === "cannibal" && s.cannibalRole === "poisoner");
+  if (hasPoisonerAbility) {
+    const retainsVigormortisAbility =
+      by === "demon" &&
+      p.team === "Minion" &&
+      s.players.some(
+        (player) =>
+          player.alive && player.realRole === "vigormortis" && !player.poisoned,
+      );
+    sharedClearPoisonerPick(s.players, p.id, retainsVigormortisAbility);
+  }
   if (by === "execution") {
     s.priorExecution = p.id;
     const cannibal = s.players.find((player) => player.realRole === "cannibal");
@@ -960,7 +971,6 @@ function advanceNight(
       !p ||
       (!p.alive &&
         task.kind !== "ravenkeeper" &&
-        task.kind !== "spy" &&
         !s.vigormortisVictims?.includes(p.id))
     )
       continue;

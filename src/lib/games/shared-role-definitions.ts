@@ -42,7 +42,7 @@ const sharedRoleDefinitions: Record<
     troubleBrewing:
       "Each night, choose two players; learn whether either is the Demon or your red herring.",
     madnessBrewing:
-      "Each night, choose 2 players: you learn if either is a Demon. A good player registers as a Demon to you.",
+      "Each night, choose 2 players: you learn if either is a Demon. One good player (the Red Herring) registers as a Demon to you.",
     repeat: true,
   },
   monk: {

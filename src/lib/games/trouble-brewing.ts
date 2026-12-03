@@ -12,6 +12,7 @@ import type {
 import { GameCommandError } from "@/domain/game/types";
 import {
   sharedAbilityWorks,
+  sharedClearPoisonerPick,
   sharedApplyPoisonerPick,
   sharedEmpathCount,
   sharedEvilRegistrationChoices,
@@ -684,7 +685,7 @@ function kill(
     sharedProtectedFromDemon(target, s.players, s.nightPicks);
   if (by === "demon" && protectedFromDemon(p)) return;
   if (by === "demon" && p.realRole === "mayor" && !p.poisoned) {
-    const others = alive(s).filter((x) => x.id !== p.id);
+    const others = s.players.filter((x) => x.id !== p.id);
     p =
       others.find(
         (candidate) =>
@@ -692,14 +693,9 @@ function kill(
       ) ?? pick(others, r);
     if (protectedFromDemon(p)) return;
   }
+  if (!p.alive) return;
   p.alive = false;
-  if (p.realRole === "poisoner") {
-    for (const target of s.players)
-      if (target.poisonedBy === p.id) {
-        target.poisoned = false;
-        delete target.poisonedBy;
-      }
-  }
+  if (p.realRole === "poisoner") sharedClearPoisonerPick(s.players, p.id);
   if (by === "execution") s.priorExecution = p.id;
   if (by === "demon") {
     s.nightDeaths.push(p.name);
@@ -1387,7 +1383,10 @@ export const troubleBrewing: GameRuleset = {
       } else if (k === "imp") {
         s.nightPicks[p.id] = [target.id];
         if (abilityWorks(p)) {
-          if (target.id === p.id) {
+          if (
+            target.id === p.id &&
+            !sharedProtectedFromDemon(p, s.players, s.nightPicks)
+          ) {
             const sw = s.players.find(
               (x) => x.realRole === "scarlet-woman" && x.alive && !x.poisoned,
             );

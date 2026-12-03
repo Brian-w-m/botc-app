@@ -236,6 +236,19 @@ export function sharedApplyPoisonerPick<
   }
 }
 
+/** End a Poisoner's lingering poison when they lose the ability on death. */
+export function sharedClearPoisonerPick<
+  T extends SharedRolePlayer & { poisonedBy?: string },
+>(players: T[], poisonerId: string, retainsAbility = false) {
+  if (retainsAbility) return;
+  for (const player of players) {
+    if (player.poisonedBy === poisonerId) {
+      player.poisoned = false;
+      delete player.poisonedBy;
+    }
+  }
+}
+
 export function sharedPromoteToImp<
   T extends SharedRolePlayer & { role: string },
 >(player: T) {

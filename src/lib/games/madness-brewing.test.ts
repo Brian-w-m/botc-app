@@ -9,9 +9,9 @@ import {
 } from "@/lib/games/madness-brewing";
 
 describe("Madness Brewing", () => {
-  it("defines Fortune Teller without a Trouble Brewing red herring rule", () => {
+  it("describes the Fortune Teller's good-player red herring", () => {
     expect(madnessBrewingRoles.find((role) => role.id === "fortune-teller")?.ability).toBe(
-      "Each night, choose 2 players: you learn if either is a Demon. A good player registers as a Demon to you.",
+      "Each night, choose 2 players: you learn if either is a Demon. One good player (the Red Herring) registers as a Demon to you.",
     );
   });
 
@@ -63,7 +63,7 @@ describe("Madness Brewing", () => {
     expect(madnessBrewing.maxPlayers).toBe(15);
   });
 
-  it("does not assign a permanent red herring in Madness Brewing", () => {
+  it("assigns one permanent good-player red herring in Madness Brewing", () => {
     const participants: GameParticipant[] = Array.from({ length: 8 }, (_, index) => ({
       id: `p${index}`,
       displayName: `Player ${index}`,
@@ -74,10 +74,136 @@ describe("Madness Brewing", () => {
       roleLineup: ["fortune-teller", "empath", "slayer", "noble", "oracle", "drunk", "poisoner", "imp"],
     });
     const secret = JSON.parse(JSON.stringify(initial.secretState)) as {
-      players: Array<{ redHerring: boolean }>;
+      players: Array<{ redHerring: boolean; team: string }>;
     };
-    expect(secret.players.every((player) => !player.redHerring)).toBe(true);
+    const redHerrings = secret.players.filter((player) => player.redHerring);
+    expect(redHerrings).toHaveLength(1);
+    expect(["Townsfolk", "Outsider"]).toContain(redHerrings[0].team);
   });
+
+  it("prevents an Imp star pass when the Monk protects the Imp", () => {
+    const participants: GameParticipant[] = Array.from({ length: 8 }, (_, index) => ({
+      id: `m${index}`,
+      displayName: `Player ${index}`,
+      isHost: index === 0,
+      isBot: false,
+    }));
+    const initialized = madnessBrewing.createInitialState(participants, () => 0, {
+      roleLineup: ["imp", "monk", "empath", "noble", "oracle", "saint", "poisoner", "ravenkeeper"],
+    });
+    const secret = JSON.parse(JSON.stringify(initialized.secretState)) as {
+      players: Array<{ id: string; realRole: string; team: string; alive: boolean }>;
+      firstNight: boolean;
+      nightPicks: Record<string, string[]>;
+      current: { playerId: string; kind: string };
+      queue: Array<{ playerId: string; kind: string }>;
+    };
+    const imp = secret.players.find((player) => player.realRole === "imp")!;
+    const monk = secret.players.find((player) => player.realRole === "monk")!;
+    secret.firstNight = false;
+    secret.nightPicks[monk.id] = [imp.id];
+    secret.current = { playerId: imp.id, kind: "imp" };
+    secret.queue = [];
+
+    const result = madnessBrewing.applyCommand(
+      { ...initialized, secretState: secret as unknown as JsonValue },
+      { id: imp.id, displayName: "Demon", isHost: false },
+      { type: "NIGHT_CHOOSE", targetPlayerId: imp.id },
+      () => 0,
+    );
+    const updated = JSON.parse(JSON.stringify(result.state.secretState)) as typeof secret;
+    expect(updated.players.find((player) => player.id === imp.id)?.alive).toBe(true);
+  });
+
+  it("allows a Mayor attack to redirect to a dead player without causing another death", () => {
+    const participants: GameParticipant[] = Array.from({ length: 8 }, (_, index) => ({
+      id: `r${index}`,
+      displayName: `Player ${index}`,
+      isHost: index === 0,
+      isBot: false,
+    }));
+    const initialized = madnessBrewing.createInitialState(participants, () => 0, {
+      roleLineup: ["imp", "mayor", "empath", "noble", "oracle", "saint", "poisoner", "ravenkeeper"],
+    });
+    const secret = JSON.parse(JSON.stringify(initialized.secretState)) as {
+      players: Array<{ id: string; realRole: string; alive: boolean }>;
+      current: { playerId: string; kind: string };
+      queue: Array<{ playerId: string; kind: string }>;
+      winner: string | null;
+    };
+    const imp = secret.players.find((player) => player.realRole === "imp")!;
+    const mayor = secret.players.find((player) => player.realRole === "mayor")!;
+    const deadPlayer = secret.players.find((player) => player.realRole === "empath")!;
+    deadPlayer.alive = false;
+    secret.current = { playerId: imp.id, kind: "imp" };
+    secret.queue = [];
+
+    const result = madnessBrewing.applyCommand(
+      { ...initialized, secretState: secret as unknown as JsonValue },
+      { id: imp.id, displayName: "Demon", isHost: false },
+      { type: "NIGHT_CHOOSE", targetPlayerId: mayor.id },
+      () => 0,
+      { mayorRedirectTargetId: deadPlayer.id },
+    );
+    const updated = JSON.parse(JSON.stringify(result.state.secretState)) as typeof secret;
+    expect(updated.players.find((player) => player.id === mayor.id)?.alive).toBe(true);
+    expect(updated.players.find((player) => player.id === deadPlayer.id)?.alive).toBe(false);
+    expect(updated.winner).toBeNull();
+  });
+
+  it.each([
+    {
+      demonRole: "imp",
+      roleLineup: ["imp", "empath", "poisoner", "noble", "librarian", "saint", "monk", "oracle"],
+      poisonPersists: false,
+    },
+    {
+      demonRole: "vigormortis",
+      roleLineup: ["vigormortis", "noble", "librarian", "empath", "fortune-teller", "oracle", "monk", "poisoner"],
+      poisonPersists: true,
+    },
+  ])(
+    "clears Poisoner poison on death unless Vigormortis preserves the ability ($demonRole)",
+    ({ demonRole, roleLineup, poisonPersists }) => {
+      const participants: GameParticipant[] = Array.from({ length: 8 }, (_, index) => ({
+        id: `p${index}`,
+        displayName: `Player ${index}`,
+        isHost: index === 0,
+        isBot: false,
+      }));
+      const initialized = madnessBrewing.createInitialState(participants, () => 0, { roleLineup });
+      const secret = JSON.parse(JSON.stringify(initialized.secretState)) as {
+        players: Array<{ id: string; realRole: string; alive: boolean; poisoned: boolean; poisonedBy?: string }>;
+        firstNight: boolean;
+        current: { playerId: string; kind: string };
+        queue: Array<{ playerId: string; kind: string }>;
+        nightPicks: Record<string, string[]>;
+      };
+      const poisoner = secret.players.find((player) => player.realRole === "poisoner")!;
+      const demon = secret.players.find((player) => player.realRole === demonRole)!;
+      const target = secret.players.find((player) => player.realRole === "empath")!;
+      secret.firstNight = false;
+      secret.current = { playerId: poisoner.id, kind: "poisoner" };
+      secret.queue = [{ playerId: demon.id, kind: demonRole }];
+
+      const poisoned = madnessBrewing.applyCommand(
+        { ...initialized, secretState: secret as unknown as JsonValue },
+        { id: poisoner.id, displayName: "Poisoner", isHost: false },
+        { type: "NIGHT_CHOOSE", targetPlayerId: target.id },
+        () => 0,
+      );
+      const beforeAttack = JSON.parse(JSON.stringify(poisoned.state.secretState)) as typeof secret;
+      const killed = madnessBrewing.applyCommand(
+        { ...poisoned.state, secretState: beforeAttack as unknown as JsonValue },
+        { id: demon.id, displayName: "Demon", isHost: false },
+        { type: "NIGHT_CHOOSE", targetPlayerId: poisoner.id },
+        () => 0,
+      );
+      const updated = JSON.parse(JSON.stringify(killed.state.secretState)) as typeof secret;
+      expect(updated.players.find((player) => player.id === poisoner.id)?.alive).toBe(false);
+      expect(updated.players.find((player) => player.id === target.id)?.poisoned).toBe(poisonPersists);
+    },
+  );
 
   it("lets a Cannibal with the Soldier ability survive a Demon attack unless poisoned", () => {
     const participants: GameParticipant[] = Array.from({ length: 8 }, (_, index) => ({
