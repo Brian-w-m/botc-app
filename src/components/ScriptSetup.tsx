@@ -7,13 +7,16 @@ const teams = ["Townsfolk", "Outsiders", "Minions", "Demon"];
 export default function ScriptSetup({
   counts,
   roomCode,
+  setupNote,
 }: {
   counts: Record<number, [number, number, number, number]>;
-  roomCode: string;
+  roomCode?: string;
+  setupNote: string;
 }) {
   const [playerCount, setPlayerCount] = useState(7);
   const manuallyChosen = useRef(false);
   useEffect(() => {
+    if (!roomCode) return;
     const controller = new AbortController();
     void fetch(`/api/rooms/${roomCode}/preview`, {
       signal: controller.signal,
@@ -71,10 +74,7 @@ export default function ScriptSetup({
           </li>
         ))}
       </ul>
-      <p className="muted small">
-        If the Baron is in play, two Outsiders replace two Townsfolk. This guide
-        does not show whether the Baron is in play.
-      </p>
+      <p className="muted small">{setupNote}</p>
     </section>
   );
 }

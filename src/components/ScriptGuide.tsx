@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import RoleSprite from "@/components/RoleSprite";
 import ScriptSetup from "@/components/ScriptSetup";
-import type { TroubleBrewingRole } from "@/lib/games/trouble-brewing";
+import type { RoleDefinition } from "@/lib/games/role-definition";
 import styles from "./ScriptGuide.module.css";
 
 const teams = [
@@ -38,10 +38,11 @@ const glossary = [
 ] as const;
 
 type ScriptGuideProps = {
-  roles: TroubleBrewingRole[];
+  roles: RoleDefinition[];
   counts: Record<number, [number, number, number, number]>;
-  gameHref: string;
-  roomCode: string;
+  gameHref?: string;
+  roomCode?: string;
+  setupNote: string;
 };
 
 export default function ScriptGuide({
@@ -49,6 +50,7 @@ export default function ScriptGuide({
   counts,
   gameHref,
   roomCode,
+  setupNote,
 }: ScriptGuideProps) {
   const [expandedRoles, setExpandedRoles] = useState<Set<string>>(
     () => new Set(),
@@ -205,11 +207,17 @@ export default function ScriptGuide({
       </section>
 
       <div id="setup" className={styles["anchor-target"]}>
-        <ScriptSetup counts={counts} roomCode={roomCode} />
+        <ScriptSetup
+          counts={counts}
+          roomCode={roomCode}
+          setupNote={setupNote}
+        />
       </div>
-      <Link href={gameHref} className="btn btn--secondary btn--full">
-        Return to game
-      </Link>
+      {gameHref && (
+        <Link href={gameHref} className="btn btn--secondary btn--full">
+          Return to game
+        </Link>
+      )}
     </>
   );
 }

@@ -33,7 +33,7 @@ export type ActivePlayer = {
 };
 
 export type RoomContext = {
-  room: { id: string; code: string; status: string };
+  room: { id: string; code: string; status: string; ruleset_id?: string };
   player: ContextPlayer;
   game: ContextGame | null;
   /** Active seats in join order; only loaded with `includePlayers`. */

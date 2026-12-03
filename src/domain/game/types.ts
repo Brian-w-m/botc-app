@@ -62,7 +62,12 @@ export interface PlayerPrivateView {
   role: { id: string; name: string; team: string; ability: string };
   information: string[];
   prompt: string | null;
-  actions: Array<{ id: string; label: string; command: GameCommand }>;
+  actions: Array<{
+    id: string;
+    label: string;
+    command: GameCommand;
+    characterName?: string;
+  }>;
 }
 
 /** This object is server-owned. `secretState` must never be returned to a client. */
@@ -95,6 +100,9 @@ export interface GameInitializationOptions {
 
 export interface StorytellerDecisionOverrides {
   aiFailed?: boolean;
+  pacifistSavesExecution?: boolean;
+  gossipVictimId?: string;
+  tinkerDies?: "day" | "night" | "never";
   mayorRedirectTargetId?: string;
   fortuneTellerResult?: boolean;
   ravenkeeperRevealRole?: string;

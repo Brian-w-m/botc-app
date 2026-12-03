@@ -9,9 +9,6 @@ export default function JoinPage() {
           <Link href="/" className="text-link">
             ← Home
           </Link>
-          <p className="eyebrow" style={{ marginTop: 20 }}>
-            Trouble Brewing
-          </p>
           <h1 className="page-title page-title--display">Take your seat</h1>
           <p className="page-subtitle">
             Enter the six-character code your group shared, then choose the name
@@ -21,7 +18,6 @@ export default function JoinPage() {
       </header>
       <div className="app-container app-container--narrow">
         <section className="panel">
-          <span className="ribbon">Trouble Brewing</span>
           <JoinRoomForm />
         </section>
       </div>

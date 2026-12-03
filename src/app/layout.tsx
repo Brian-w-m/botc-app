@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Nightfall — Trouble Brewing",
+  title: "Nightfall — Clocktower Companion",
   description:
-    "Play Trouble Brewing together with private roles, automated nights, and votes.",
+    "Play Trouble Brewing or Bad Moon Rising with private roles, automated nights, and votes.",
 };
 
 export default function RootLayout({
