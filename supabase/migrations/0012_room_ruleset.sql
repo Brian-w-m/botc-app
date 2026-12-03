@@ -1,5 +1,5 @@
 alter table public.rooms
-  add column ruleset_id text not null default 'trouble-brewing';
+  add column if not exists ruleset_id text not null default 'trouble-brewing';
 
 -- Keep the four-argument RPC available for older clients during deployment.
 create or replace function public.create_room_with_host(
