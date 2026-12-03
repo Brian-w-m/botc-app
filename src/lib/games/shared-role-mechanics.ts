@@ -48,8 +48,13 @@ export function sharedRegistersAs(
     return player.team === team;
   }
   if (player.realRole === "spy") {
-    if (team === "Minion") return random() >= 0.25;
-    if (team === "Townsfolk" || team === "Outsider") return random() < 0.25;
+    if (team === "Minion")
+      return player.team === "Minion" && random() >= 0.25;
+    if (team === "Townsfolk" || team === "Outsider") {
+      if (player.team === "Minion") return random() < 0.25;
+      if (player.team === "Townsfolk" || player.team === "Outsider")
+        return team === player.team || random() < 0.25;
+    }
   }
   return player.team === team;
 }
@@ -61,7 +66,8 @@ export function sharedRegistersAsEvil(
 ) {
   if (player.poisoned) return player.team === "Minion" || player.team === "Demon";
   if (player.realRole === "recluse") return decision ?? random() < 0.5;
-  if (player.realRole === "spy") return decision ?? random() >= 0.25;
+  if (player.realRole === "spy")
+    return player.team === "Minion" ? decision ?? random() >= 0.25 : false;
   return player.team === "Minion" || player.team === "Demon";
 }
 
@@ -114,13 +120,15 @@ export function sharedSlayerTargetIsDemon({
 export function sharedMayorWinsAtThree({
   players,
   executedToday,
+  hasMayorAbility = (player) => player.realRole === "mayor",
 }: {
   players: readonly SharedRolePlayer[];
   executedToday: boolean;
+  hasMayorAbility?: (player: SharedRolePlayer) => boolean;
 }) {
   return !executedToday &&
     players.filter((player) => player.alive).length === 3 &&
-    players.some((player) => player.realRole === "mayor" && player.alive && !player.poisoned);
+    players.some((player) => hasMayorAbility(player) && player.alive && !player.poisoned);
 }
 
 export function sharedSaintWinsEvilOnExecution(
@@ -204,12 +212,13 @@ export function sharedProtectedFromDemon(
   players: readonly SharedRolePlayer[],
   nightPicks: Record<string, string[]>,
   hasSoldierAbility: (player: SharedRolePlayer) => boolean = (player) => player.realRole === "soldier",
+  hasMonkAbility: (player: SharedRolePlayer) => boolean = (player) => player.realRole === "monk",
 ) {
   return (
     (hasSoldierAbility(target) && !target.poisoned) ||
     players.some(
       (player) =>
-        player.realRole === "monk" &&
+        hasMonkAbility(player) &&
         player.alive &&
         !player.poisoned &&
         nightPicks[player.id]?.[0] === target.id,

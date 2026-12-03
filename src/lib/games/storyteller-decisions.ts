@@ -35,6 +35,7 @@ type SecretSnapshot = {
   queue?: Array<{ playerId: string; kind: string }>;
   virginSpent?: boolean;
   nominatedBy?: string[];
+  cannibalRole?: string | null;
 };
 
 const outputSchema = z.object({
@@ -100,7 +101,6 @@ function getNightDecision(
   const playerOrder = state.order?.length ? state.order : state.players?.map((p) => p.id) ?? [];
   const seatById = new Map(playerOrder.map((id, index) => [id, index]));
   const players = state.players ?? [];
-  const isMadnessBrewing = roles.some((role) => role.id === "oracle");
   const anonymizeText = (value: string) => [...players]
     .filter((player) => player.name)
     .sort((a, b) => (b.name?.length ?? 0) - (a.name?.length ?? 0))
@@ -108,11 +108,13 @@ function getNightDecision(
   const actor = players.find((p) => p.id === actorId);
   const current = state.current;
   if (!actor) return null;
+  const effectiveRole = (player: StatePlayer) => player.realRole === "cannibal" ? state.cannibalRole ?? player.realRole : player.realRole;
 
-  if (command.type === "SLAYER_SHOT" && actor.realRole === "slayer" && actor.role === "slayer" && actor.alive && !actor.onceUsed && !actor.poisoned) {
+  const hasSlayerAbility = (actor.realRole === "slayer" && actor.role === "slayer") || (actor.realRole === "cannibal" && state.cannibalRole === "slayer");
+  if (command.type === "SLAYER_SHOT" && hasSlayerAbility && actor.alive && !actor.onceUsed && !actor.poisoned) {
     const targetId = typeof command.targetPlayerId === "string" ? command.targetPlayerId : undefined;
     const target = players.find((player) => player.id === targetId);
-    if (target?.realRole === "recluse" && target.alive) {
+    if (target && effectiveRole(target) === "recluse" && target.alive) {
       return {
         type: "slayer_recluse" as const,
         snapshot: { day: state.day, players: players.map((player) => ({ seat: seatById.get(player.id), role: player.realRole, team: player.team, alive: player.alive, poisoned: player.poisoned })) },
@@ -124,7 +126,9 @@ function getNightDecision(
   if (command.type === "NOMINATE" && actor.realRole === "spy" && !actor.poisoned && !state.nominatedBy?.includes(actor.id)) {
     const nomineeId = typeof command.nomineeId === "string" ? command.nomineeId : undefined;
     const nominee = players.find((player) => player.id === nomineeId);
-    if (nominee?.realRole === "virgin" && nominee.alive && !state.virginSpent) {
+    const hasVirginAbility = nominee?.realRole === "virgin" || (nominee?.realRole === "cannibal" && state.cannibalRole === "virgin");
+    const virginSpent = nominee?.realRole === "cannibal" ? nominee.onceUsed : state.virginSpent;
+    if (hasVirginAbility && nominee?.alive && !virginSpent) {
       return {
         type: "spy_virgin" as const,
         snapshot: { day: state.day, players: players.map((player) => ({ seat: seatById.get(player.id), role: player.realRole, team: player.team, alive: player.alive, poisoned: player.poisoned })) },
@@ -146,8 +150,8 @@ function getNightDecision(
     poisoned: p.poisoned,
     redHerring: p.redHerring === true,
     protectedFromDemon: p.alive && (
-      (p.realRole === "soldier" && !p.poisoned) ||
-      players.some((monk) => monk.realRole === "monk" && monk.alive && !monk.poisoned && state.nightPicks?.[monk.id]?.[0] === p.id)
+      ((p.realRole === "soldier" || (p.realRole === "cannibal" && state.cannibalRole === "soldier")) && !p.poisoned) ||
+      players.some((monk) => (monk.realRole === "monk" || (monk.realRole === "cannibal" && state.cannibalRole === "monk")) && monk.alive && !monk.poisoned && state.nightPicks?.[monk.id]?.[0] === p.id)
     ),
     information: (p.info ?? []).map(anonymizeText),
   }));
@@ -155,6 +159,7 @@ function getNightDecision(
     day: state.day,
     phase: state.phase,
     firstNight: state.firstNight,
+    cannibalAbility: state.cannibalRole ?? null,
     players: publicPlayers,
     previousNightDeaths: (state.nightDeaths ?? []).map((id) => seatById.get(id)),
     previousExecutionSeat: state.priorExecution ? seatById.get(state.priorExecution) : null,
@@ -168,10 +173,10 @@ function getNightDecision(
 
   if (
     ["imp", "fang-gu", "vigormortis"].includes(current.kind ?? "") && actor.team === "Demon" && !actor.poisoned &&
-    target?.realRole === "mayor" && target.alive && !target.poisoned
+    target && effectiveRole(target) === "mayor" && target.alive && !target.poisoned
   ) {
     const choices = players
-      .filter((p) => p.id !== target.id && p.alive)
+      .filter((p) => p.id !== target.id)
       .map((p) => ({ option: `seat-${seatById.get(p.id)}`, seat: seatById.get(p.id), role: p.realRole, team: p.team }));
     return choices.length ? {
       type: "mayor_redirect" as const,
@@ -185,10 +190,9 @@ function getNightDecision(
   if (current.kind === "fortune-teller" && (actor.realRole === "fortune-teller" || actor.role === "fortune-teller")) {
     const secondId = typeof command.secondTargetPlayerId === "string" ? command.secondTargetPlayerId : undefined;
     const targets = [target, players.find((p) => p.id === secondId)].filter((p): p is StatePlayer => Boolean(p));
-    const certainYes = targets.some((p) => p.team === "Demon" || (!isMadnessBrewing && p.redHerring));
-    const canRegisterGood = isMadnessBrewing && targets.some((p) => p.team === "Townsfolk" || p.team === "Outsider");
+    const certainYes = targets.some((p) => p.team === "Demon" || p.redHerring);
     const impaired = actor.realRole === "drunk" || actor.realRole === "marionette" || actor.poisoned;
-    if (impaired || (!certainYes && (canRegisterGood || targets.some((p) => p.realRole === "recluse" && !p.poisoned)))) {
+    if (impaired || (!certainYes && targets.some((p) => effectiveRole(p) === "recluse" && !p.poisoned))) {
       return {
         type: "fortune_teller" as const,
         snapshot,
@@ -206,9 +210,9 @@ function getNightDecision(
     const impaired = actor.realRole === "drunk" || actor.realRole === "marionette" || actor.poisoned;
     let legalRoles: string[] = [];
     if (impaired) legalRoles = roles.map((role) => role.id);
-    else if (target.realRole === "recluse" && !target.poisoned)
+    else if (effectiveRole(target) === "recluse" && !target.poisoned)
       legalRoles = roles.filter((role) => role.team === "Minion" || role.team === "Demon").map((role) => role.id);
-    else if (target.realRole === "spy" && !target.poisoned)
+    else if (effectiveRole(target) === "spy" && !target.poisoned)
       legalRoles = roles.filter((role) => role.team === "Townsfolk" || role.team === "Outsider").map((role) => role.id);
     if (legalRoles.length) {
       return {

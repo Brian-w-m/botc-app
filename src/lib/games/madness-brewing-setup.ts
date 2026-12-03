@@ -164,10 +164,11 @@ const setupSchema = z.object({
   drunkBelievedRole: z.string(),
   lunaticBelievedDemon: z.string(),
   marionetteBelievedRole: z.string(),
+  redHerringSeat: z.number().int(),
   demonBluffs: z.array(z.string()),
 });
 
-export async function chooseMadnessBrewingSetup({ secretState, random }: { secretState: unknown; random: () => number }): Promise<{ options: Pick<GameInitializationOptions, "drunkBelievedRole" | "lunaticBelievedDemon" | "marionetteBelievedRole" | "demonBluffs">; succeeded: boolean }> {
+export async function chooseMadnessBrewingSetup({ secretState, random }: { secretState: unknown; random: () => number }): Promise<{ options: Pick<GameInitializationOptions, "drunkBelievedRole" | "lunaticBelievedDemon" | "marionetteBelievedRole" | "redHerringPlayerId" | "demonBluffs">; succeeded: boolean }> {
   const state = secretState as SetupState;
   const players = state.players ?? [];
   const order = state.order?.length ? state.order : players.map((player) => player.id);
@@ -177,28 +178,32 @@ export async function chooseMadnessBrewingSetup({ secretState, random }: { secre
   const lunatic = players.find((player) => player.realRole === "lunatic");
   const marionette = players.find((player) => player.realRole === "marionette");
   const townsfolk = madnessBrewingRoles.filter((role) => role.team === "Townsfolk");
+  const goodCharacters = madnessBrewingRoles.filter((role) => role.team === "Townsfolk" || role.team === "Outsider");
   const demonRoles = madnessBrewingRoles.filter((role) => role.team === "Demon");
+  const goodPlayers = players.filter((player) => player.team === "Townsfolk" || player.team === "Outsider");
   const legalDrunk = townsfolk.filter((role) => !played.has(role.id));
   const legalBluffs = townsfolk.filter((role) => !played.has(role.id));
   const fallback = () => ({
     drunkBelievedRole: drunk ? pick(legalDrunk.length ? legalDrunk : townsfolk, random).id : "",
     lunaticBelievedDemon: lunatic ? pick(demonRoles.filter((role) => played.has(role.id)), random).id : "",
-    marionetteBelievedRole: marionette ? pick(townsfolk, random).id : "",
+    marionetteBelievedRole: marionette ? pick(goodCharacters, random).id : "",
+    redHerringPlayerId: pick(goodPlayers, random).id,
     demonBluffs: shuffle(legalBluffs, random).slice(0, 3).map((role) => role.id),
   });
   try {
     const choices = await requestJson("setup", [
-      "Choose legal Madness Brewing setup information: a Drunk Townsfolk disguise if present, the Lunatic's believed Demon if present, the Marionette's believed Townsfolk if present, and three distinct out-of-play Townsfolk Demon bluffs.",
+      "Choose legal Madness Brewing setup information: a Drunk Townsfolk disguise if present, the Lunatic's believed Demon if present, the Marionette's believed good character if present, one good player as the Fortune Teller's fixed red herring, and three distinct out-of-play Townsfolk Demon bluffs.",
       "Keep the role assignments and rules unchanged. Use only supplied seats and role IDs. Return an empty role string when that character is absent.",
-      JSON.stringify({ players: players.map((player) => ({ seat: seatById.get(player.id), role: player.realRole, believedRole: player.role, team: player.team })), legalDrunkBeliefs: drunk ? legalDrunk.map((role) => role.id) : [], legalLunaticDemons: lunatic ? demonRoles.filter((role) => played.has(role.id)).map((role) => role.id) : [], legalMarionetteBeliefs: marionette ? townsfolk.map((role) => role.id) : [], legalBluffs: legalBluffs.map((role) => role.id) }),
+      JSON.stringify({ players: players.map((player) => ({ seat: seatById.get(player.id), role: player.realRole, believedRole: player.role, team: player.team })), legalDrunkBeliefs: drunk ? legalDrunk.map((role) => role.id) : [], legalLunaticDemons: lunatic ? demonRoles.filter((role) => played.has(role.id)).map((role) => role.id) : [], legalMarionetteBeliefs: marionette ? goodCharacters.map((role) => role.id) : [], legalRedHerringSeats: goodPlayers.map((player) => seatById.get(player.id)), legalBluffs: legalBluffs.map((role) => role.id) }),
     ].join("\n\n"), {
       type: "OBJECT", properties: {
-        drunkBelievedRole: { type: "STRING" }, lunaticBelievedDemon: { type: "STRING" }, marionetteBelievedRole: { type: "STRING" }, demonBluffs: { type: "ARRAY", items: { type: "STRING" } },
-      }, required: ["drunkBelievedRole", "lunaticBelievedDemon", "marionetteBelievedRole", "demonBluffs"],
+        drunkBelievedRole: { type: "STRING" }, lunaticBelievedDemon: { type: "STRING" }, marionetteBelievedRole: { type: "STRING" }, redHerringSeat: { type: "INTEGER" }, demonBluffs: { type: "ARRAY", items: { type: "STRING" } },
+      }, required: ["drunkBelievedRole", "lunaticBelievedDemon", "marionetteBelievedRole", "redHerringSeat", "demonBluffs"],
     }, (value) => setupSchema.parse(value));
     const valid = (!drunk || legalDrunk.some((role) => role.id === choices.drunkBelievedRole)) &&
       (!lunatic || demonRoles.some((role) => role.id === choices.lunaticBelievedDemon && played.has(role.id))) &&
-      (!marionette || townsfolk.some((role) => role.id === choices.marionetteBelievedRole)) &&
+      (!marionette || goodCharacters.some((role) => role.id === choices.marionetteBelievedRole)) &&
+      goodPlayers.some((player) => seatById.get(player.id) === choices.redHerringSeat) &&
       choices.demonBluffs.length === 3 && new Set(choices.demonBluffs).size === 3 &&
       choices.demonBluffs.every((role) => legalBluffs.some((candidate) => candidate.id === role));
     if (!valid) throw new Error("Gemini returned an illegal Madness Brewing setup choice.");
@@ -208,6 +213,7 @@ export async function chooseMadnessBrewingSetup({ secretState, random }: { secre
         ...(drunk ? { drunkBelievedRole: choices.drunkBelievedRole } : {}),
         ...(lunatic ? { lunaticBelievedDemon: choices.lunaticBelievedDemon } : {}),
         ...(marionette ? { marionetteBelievedRole: choices.marionetteBelievedRole } : {}),
+        redHerringPlayerId: goodPlayers.find((player) => seatById.get(player.id) === choices.redHerringSeat)!.id,
         demonBluffs: choices.demonBluffs,
       },
     };
@@ -222,6 +228,7 @@ export async function chooseMadnessBrewingSetup({ secretState, random }: { secre
         ...(drunk ? { drunkBelievedRole: choices.drunkBelievedRole } : {}),
         ...(lunatic ? { lunaticBelievedDemon: choices.lunaticBelievedDemon } : {}),
         ...(marionette ? { marionetteBelievedRole: choices.marionetteBelievedRole } : {}),
+        redHerringPlayerId: choices.redHerringPlayerId,
         demonBluffs: choices.demonBluffs,
       },
     };
