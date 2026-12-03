@@ -39,6 +39,13 @@ import { zombuulHooks } from "./zombuul";
 import { lunaticHooks } from "./lunatic";
 import { moonchildHooks } from "./moonchild";
 import { gossipHooks } from "./gossip";
+import { nobleHooks } from "./noble";
+import { oracleHooks } from "./oracle";
+import { seamstressHooks } from "./seamstress";
+import { cannibalHooks } from "./cannibal";
+import { fangGuHooks } from "./fang-gu";
+import { vigormortisHooks } from "./vigormortis";
+import { marionetteHooks } from "./marionette";
 
 export const roleHooks = new Map<string, RoleHooks>([
   ["washerwoman", washerwomanHooks],
@@ -80,5 +87,12 @@ export const roleHooks = new Map<string, RoleHooks>([
   ["lunatic", lunaticHooks],
   ["moonchild", moonchildHooks],
   ["gossip", gossipHooks],
+  ["noble", nobleHooks],
+  ["oracle", oracleHooks],
+  ["seamstress", seamstressHooks],
+  ["cannibal", cannibalHooks],
+  ["fang-gu", fangGuHooks],
+  ["vigormortis", vigormortisHooks],
+  ["marionette", marionetteHooks],
   ["virgin", virginHooks],
 ]);

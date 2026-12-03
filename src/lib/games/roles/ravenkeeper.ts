@@ -18,7 +18,7 @@ export const ravenkeeperHooks: RoleHooks = {
       targets,
       random,
       storytellerDecisions,
-      services: { roles, roleMap, byTeam, pick, abilityWorks },
+      services: { roles, roleMap, byTeam, pick, abilityWorks, effectiveRole },
     }) {
       const [target] = targets;
       let revealedRole = target.realRole;
@@ -29,7 +29,7 @@ export const ravenkeeperHooks: RoleHooks = {
           ? (storytellerDecisions?.ravenkeeperRevealRole ??
             pick(roles, random).id)
           : pick(roles, random).id;
-      else if (target.realRole === "recluse" && abilityWorks(target)) {
+      else if (effectiveRole(target) === "recluse" && abilityWorks(target)) {
         const possibleRegistrations = byTeam("Minion").concat(byTeam("Demon"));
         const chosenRegistration = possibleRegistrations.includes(
           storytellerDecisions?.ravenkeeperRevealRole ?? "",
@@ -39,7 +39,7 @@ export const ravenkeeperHooks: RoleHooks = {
         if (chosenRegistration || random() < 0.5)
           revealedRole =
             chosenRegistration ?? pick(possibleRegistrations, random);
-      } else if (target.realRole === "spy" && abilityWorks(target)) {
+      } else if (effectiveRole(target) === "spy" && abilityWorks(target)) {
         const possibleRegistrations = byTeam("Townsfolk").concat(
           byTeam("Outsider"),
         );

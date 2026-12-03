@@ -11,6 +11,11 @@ export const soldier: RoleDefinition = {
 
 export const soldierHooks: RoleHooks = {
   protectsFromDemon(_state, player, target) {
-    return player.id === target.id && abilityWorks(player);
+    return (
+      player.id === target.id &&
+      player.realRole !== "marionette" &&
+      player.realRole !== "lunatic" &&
+      abilityWorks(player)
+    );
   },
 };

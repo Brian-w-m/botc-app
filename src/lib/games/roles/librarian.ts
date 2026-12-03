@@ -11,6 +11,14 @@ export const librarian: RoleDefinition = {
 };
 
 export const librarianHooks: RoleHooks = {
+  shouldWake({ s, p }) {
+    return (
+      s.firstNight ||
+      (p.realRole === "cannibal" &&
+        s.cannibalRole === "librarian" &&
+        !s.cannibalFirstInfoUsed)
+    );
+  },
   automaticNight({ s, p, random, storytellerDecisions, services }) {
     p.info.push(
       services.makeInfo(
@@ -21,5 +29,6 @@ export const librarianHooks: RoleHooks = {
         storytellerDecisions?.playerInformation?.[p.id],
       ),
     );
+    if (p.realRole === "cannibal") s.cannibalFirstInfoUsed = true;
   },
 };

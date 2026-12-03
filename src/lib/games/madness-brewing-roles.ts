@@ -5,6 +5,7 @@ import { fangGu } from "./roles/fang-gu";
 import { marionette } from "./roles/marionette";
 import { noble } from "./roles/noble";
 import { oracle } from "./roles/oracle";
+import { lunatic } from "./roles/lunatic";
 import { seamstress } from "./roles/seamstress";
 import { vigormortis } from "./roles/vigormortis";
 
@@ -22,13 +23,7 @@ export const madnessBrewingRoles: RoleDefinition[] = [
   cannibal,
   sharedRoleDefinition("mayor", "madness-brewing"),
   sharedRoleDefinition("drunk", "madness-brewing"),
-  {
-    id: "lunatic",
-    name: "Lunatic",
-    team: "Outsider",
-    ability:
-      "You think you are a Demon, but you are not. The Demon knows who you are & who you choose at night.",
-  },
+  lunatic,
   sharedRoleDefinition("recluse", "madness-brewing"),
   sharedRoleDefinition("saint", "madness-brewing"),
   sharedRoleDefinition("baron", "madness-brewing"),

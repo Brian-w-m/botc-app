@@ -27,6 +27,7 @@ export type RoleServices = {
     player: ClocktowerPlayer,
   ) => [ClocktowerPlayer, ClocktowerPlayer];
   abilityWorks: (player: ClocktowerPlayer) => boolean;
+  effectiveRole: (player: ClocktowerPlayer) => string;
   registersEvil: (
     player: ClocktowerPlayer,
     random: Random,
@@ -126,6 +127,7 @@ export type RoleHooks = {
     turn: RoleTurn & { actor: ClocktowerPlayer; services: RoleServices },
   ) => void;
   onGameStart?: (context: RoleContext) => void;
+  actsAs?: (turn: RoleTurn, queuedRole: string) => boolean;
   shouldWake?: (turn: RoleTurn) => boolean;
   beforeDusk?: (context: RoleContext) => void;
   onNightWakeBlocked?: (context: RoleContext) => void;
