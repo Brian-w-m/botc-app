@@ -903,10 +903,29 @@ export default function PlayPage({
               Script ↗
             </Link>
           </div>
-          <p className="eyebrow" style={{ marginTop: 20 }}>
-            {getScriptOption(game?.rulesetId ?? gameRead?.rulesetId).name} ·
-            Room {code}
-          </p>
+          <div
+            className="row row--wrap"
+            style={{
+              marginTop: 20,
+              justifyContent: "flex-start",
+              gap: 8,
+            }}
+          >
+            <p className="eyebrow" style={{ margin: 0 }}>
+              {getScriptOption(game?.rulesetId ?? gameRead?.rulesetId).name} ·
+              Room {code}
+            </p>
+            {game && (
+              <span
+                className={
+                  "status" + (publicView?.aiEnabled ? " status--accent" : "")
+                }
+                role="status"
+              >
+                AI {publicView?.aiEnabled ? "enabled" : "disabled"}
+              </span>
+            )}
+          </div>
           <h1 className="page-title page-title--display">
             {game?.phase === "finished"
               ? "Game over"
