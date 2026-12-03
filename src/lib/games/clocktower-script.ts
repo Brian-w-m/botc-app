@@ -480,8 +480,8 @@ export function createClocktowerScript({
     const ambiguous = s.players.filter(
       (player) => player.realRole === "recluse" || player.realRole === "spy",
     );
-    const ring = s.order.map(
-      (id) => s.players.find((player) => player.id === id)!,
+    const ring = s.order.map((id) =>
+      s.players.find((player) => player.id === id)!,
     );
     const [left, right] = neighbors(s, focal);
     for (let mask = 0; mask < 2 ** ambiguous.length; mask++) {
@@ -521,8 +521,7 @@ export function createClocktowerScript({
     kind: string,
     r: () => number,
     storytellerDecision?: StorytellerDecisionOverrides["playerInformation"] extends
-      | Record<string, infer T>
-      | undefined
+      Record<string, infer T> | undefined
       ? T
       : never,
   ) => {
