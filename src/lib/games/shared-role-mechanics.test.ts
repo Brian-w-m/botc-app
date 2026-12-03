@@ -14,10 +14,15 @@ import { sharedRoleDefinition } from "@/lib/games/shared-role-definitions";
 import { troubleBrewingRoles } from "@/lib/games/trouble-brewing";
 import { madnessBrewingRoles } from "@/lib/games/madness-brewing";
 
-const player = (id: string, realRole: string, team: string, overrides: Partial<{
-  alive: boolean;
-  poisoned: boolean;
-}> = {}) => ({ id, realRole, team, alive: overrides.alive ?? true, poisoned: overrides.poisoned ?? false });
+const player = (
+  id: string,
+  realRole: string,
+  team: string,
+  overrides: Partial<{
+    alive: boolean;
+    poisoned: boolean;
+  }> = {},
+) => ({ id, realRole, team, alive: overrides.alive ?? true, poisoned: overrides.poisoned ?? false });
 
 describe("shared role mechanics", () => {
   it("uses script-provided impairment roles and poisoning consistently", () => {
@@ -53,17 +58,35 @@ describe("shared role mechanics", () => {
     const good = player("good", "empath", "Townsfolk");
     const spy = player("spy", "spy", "Minion");
     const demon = player("demon", "imp", "Demon");
-    expect(sharedEvilRegistrationChoices({
-      players: [good, spy, demon],
-      ring: [good, spy, demon],
-      neighbors: [spy, demon],
-      kind: "empath",
-      desiredCount: 1,
-    })).toEqual({ spy: false });
+    expect(
+      sharedEvilRegistrationChoices({
+        players: [good, spy, demon],
+        ring: [good, spy, demon],
+        neighbors: [spy, demon],
+        kind: "empath",
+        desiredCount: 1,
+      }),
+    ).toEqual({ spy: false });
   });
 
   it("provides one shared role catalog with script-specific wording", () => {
-    const sharedIds = ["librarian", "empath", "fortune-teller", "monk", "slayer", "soldier", "ravenkeeper", "mayor", "drunk", "recluse", "saint", "baron", "poisoner", "spy", "imp"] as const;
+    const sharedIds = [
+      "librarian",
+      "empath",
+      "fortune-teller",
+      "monk",
+      "slayer",
+      "soldier",
+      "ravenkeeper",
+      "mayor",
+      "drunk",
+      "recluse",
+      "saint",
+      "baron",
+      "poisoner",
+      "spy",
+      "imp",
+    ] as const;
     for (const id of sharedIds) {
       const trouble = sharedRoleDefinition(id, "trouble-brewing");
       const madness = sharedRoleDefinition(id, "madness-brewing");
@@ -72,19 +95,42 @@ describe("shared role mechanics", () => {
       expect(madness).toMatchObject({ id, name: trouble.name, team: trouble.team });
       expect(madness.ability.length).toBeGreaterThan(0);
     }
-    expect(sharedRoleDefinition("fortune-teller", "madness-brewing").ability)
-      .toContain("A good player registers as a Demon");
+    expect(sharedRoleDefinition("fortune-teller", "madness-brewing").ability).toContain(
+      "A good player registers as a Demon",
+    );
   });
 
   it("resolves shared Fortune Teller, Slayer, Mayor, and Saint rules through the common handlers", () => {
     const demon = player("d", "imp", "Demon");
     const good = player("g", "empath", "Townsfolk");
     const recluse = player("r", "recluse", "Outsider");
-    expect(sharedFortuneTellerResult({ targets: [demon, good], demonRoleIds: ["imp"], impaired: false, random: () => 0 })).toBe(true);
-    expect(sharedFortuneTellerResult({ targets: [good], demonRoleIds: ["imp"], impaired: false, goodMayRegisterAsDemon: true, random: () => 0 })).toBe(true);
-    expect(sharedSlayerTargetIsDemon({ target: demon, demonRoleIds: ["imp"], slayerAbilityWorks: true, random: () => 0 })).toBe(true);
-    expect(sharedSlayerTargetIsDemon({ target: recluse, demonRoleIds: ["imp"], slayerAbilityWorks: true, recluseAsDemon: false, random: () => 0 })).toBe(false);
-    expect(sharedMayorWinsAtThree({ players: [player("m", "mayor", "Townsfolk"), demon, good], executedToday: false })).toBe(true);
+    expect(
+      sharedFortuneTellerResult({ targets: [demon, good], demonRoleIds: ["imp"], impaired: false, random: () => 0 }),
+    ).toBe(true);
+    expect(
+      sharedFortuneTellerResult({
+        targets: [good],
+        demonRoleIds: ["imp"],
+        impaired: false,
+        goodMayRegisterAsDemon: true,
+        random: () => 0,
+      }),
+    ).toBe(true);
+    expect(
+      sharedSlayerTargetIsDemon({ target: demon, demonRoleIds: ["imp"], slayerAbilityWorks: true, random: () => 0 }),
+    ).toBe(true);
+    expect(
+      sharedSlayerTargetIsDemon({
+        target: recluse,
+        demonRoleIds: ["imp"],
+        slayerAbilityWorks: true,
+        recluseAsDemon: false,
+        random: () => 0,
+      }),
+    ).toBe(false);
+    expect(
+      sharedMayorWinsAtThree({ players: [player("m", "mayor", "Townsfolk"), demon, good], executedToday: false }),
+    ).toBe(true);
     expect(sharedSaintWinsEvilOnExecution(player("s", "saint", "Outsider"), "execution")).toBe(true);
   });
 });

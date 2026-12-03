@@ -8,12 +8,21 @@ import { createGameRandomSeed, createSeededRandom } from "@/lib/games/random";
 import { getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 import { scheduleBotAction } from "@/lib/games/bots";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
-import { selectTroubleBrewingLineup, extractRecentTroubleBrewingLineups } from "@/lib/games/storyteller-setup";
+import {
+  selectTroubleBrewingLineup,
+  extractRecentTroubleBrewingLineups,
+} from "@/lib/games/storyteller-setup";
 import { chooseStorytellerSetupDecisions } from "@/lib/games/storyteller-decisions";
-import { chooseMadnessBrewingSetup, selectMadnessBrewingLineup } from "@/lib/games/madness-brewing-setup";
+import {
+  chooseMadnessBrewingSetup,
+  selectMadnessBrewingLineup,
+} from "@/lib/games/madness-brewing-setup";
 import { extractRecentMadnessBrewingLineups } from "@/lib/games/madness-brewing";
 
-const restartSchema = z.object({ commandId: z.string().uuid(), rulesetId: z.string().optional() });
+const restartSchema = z.object({
+  commandId: z.string().uuid(),
+  rulesetId: z.string().optional(),
+});
 
 export async function POST(
   request: Request,
@@ -71,7 +80,10 @@ export async function POST(
     .eq("command_id", parsed.data.commandId)
     .maybeSingle();
   if (priorRestartError) {
-    logSupabaseError("Game restart idempotency lookup failed", priorRestartError);
+    logSupabaseError(
+      "Game restart idempotency lookup failed",
+      priorRestartError,
+    );
     return NextResponse.json(
       { error: "Could not verify the previous restart request." },
       { status: 500 },
@@ -98,7 +110,11 @@ export async function POST(
     );
   }
   const ruleset = getRuleset(parsed.data.rulesetId ?? previousGame.ruleset_id);
-  if (!ruleset || (ruleset.id === previousGame.ruleset_id && ruleset.version !== previousGame.ruleset_version)) {
+  if (
+    !ruleset ||
+    (ruleset.id === previousGame.ruleset_id &&
+      ruleset.version !== previousGame.ruleset_version)
+  ) {
     return NextResponse.json(
       {
         error:
@@ -121,7 +137,8 @@ export async function POST(
 
   const seed = createGameRandomSeed();
   let setupOptions: GameInitializationOptions = {};
-  let lineupSource: "gemini" | "seeded-random-fallback" = "seeded-random-fallback";
+  let lineupSource: "gemini" | "seeded-random-fallback" =
+    "seeded-random-fallback";
   let balanceReviewSucceeded = false;
   let setupAiSucceeded = false;
   const gameParticipants = players.map((player) => ({
@@ -131,12 +148,32 @@ export async function POST(
     isBot: player.is_bot,
   }));
   if (ruleset.id === TROUBLE_BREWING_RULESET_ID) {
-    const { data: history, error: historyError } = await supabase.from("game_history").select("public_state").eq("room_id", room.id).eq("ruleset_id", ruleset.id).order("game_number", { ascending: false }).limit(20);
-    if (historyError) logSupabaseError("Recent game setups lookup failed", historyError);
-    const recentLineups = previousGame.ruleset_id === TROUBLE_BREWING_RULESET_ID
-      ? extractRecentTroubleBrewingLineups([{ publicState: previousGame.public_state, secretState: previousGame.secret_state }, ...(history ?? []).map((game) => ({ publicState: game.public_state }))])
-      : [];
-    const selection = await selectTroubleBrewingLineup({ playerCount: players.length, random: createSeededRandom(`${seed}:opening-lineup`), recentLineups });
+    const { data: history, error: historyError } = await supabase
+      .from("game_history")
+      .select("public_state")
+      .eq("room_id", room.id)
+      .eq("ruleset_id", ruleset.id)
+      .order("game_number", { ascending: false })
+      .limit(20);
+    if (historyError)
+      logSupabaseError("Recent game setups lookup failed", historyError);
+    const recentLineups =
+      previousGame.ruleset_id === TROUBLE_BREWING_RULESET_ID
+        ? extractRecentTroubleBrewingLineups([
+            {
+              publicState: previousGame.public_state,
+              secretState: previousGame.secret_state,
+            },
+            ...(history ?? []).map((game) => ({
+              publicState: game.public_state,
+            })),
+          ])
+        : [];
+    const selection = await selectTroubleBrewingLineup({
+      playerCount: players.length,
+      random: createSeededRandom(`${seed}:opening-lineup`),
+      recentLineups,
+    });
     lineupSource = selection.source;
     balanceReviewSucceeded = selection.balanceReviewSucceeded;
     setupOptions = { roleLineup: selection.roleLineup };
@@ -148,14 +185,27 @@ export async function POST(
       .eq("ruleset_id", ruleset.id)
       .order("game_number", { ascending: false })
       .limit(20);
-    if (historyError) logSupabaseError("Recent Madness Brewing setups lookup failed", historyError);
+    if (historyError)
+      logSupabaseError(
+        "Recent Madness Brewing setups lookup failed",
+        historyError,
+      );
     const recentLineups = extractRecentMadnessBrewingLineups([
       ...(previousGame.ruleset_id === ruleset.id
-        ? [{ publicState: previousGame.public_state, secretState: previousGame.secret_state }]
+        ? [
+            {
+              publicState: previousGame.public_state,
+              secretState: previousGame.secret_state,
+            },
+          ]
         : []),
       ...(history ?? []).map((game) => ({ publicState: game.public_state })),
     ]);
-    const selection = await selectMadnessBrewingLineup({ playerCount: players.length, random: createSeededRandom(`${seed}:opening-lineup`), recentLineups });
+    const selection = await selectMadnessBrewingLineup({
+      playerCount: players.length,
+      random: createSeededRandom(`${seed}:opening-lineup`),
+      recentLineups,
+    });
     lineupSource = selection.source;
     balanceReviewSucceeded = selection.balanceReviewSucceeded;
     setupOptions = { roleLineup: selection.roleLineup };
@@ -167,15 +217,22 @@ export async function POST(
       setupOptions,
     );
     if (ruleset.id === TROUBLE_BREWING_RULESET_ID) {
-      const choices = await chooseStorytellerSetupDecisions({ secretState: previewState.secretState });
+      const choices = await chooseStorytellerSetupDecisions({
+        secretState: previewState.secretState,
+      });
       setupOptions = { ...setupOptions, ...choices };
-      setupAiSucceeded = Boolean(choices) && !choices?.storytellerDecisions?.aiFailed;
+      setupAiSucceeded =
+        Boolean(choices) && !choices?.storytellerDecisions?.aiFailed;
     } else {
-      const choices = await chooseMadnessBrewingSetup({ secretState: previewState.secretState, random: createSeededRandom(`${seed}:opening-choices`) });
+      const choices = await chooseMadnessBrewingSetup({
+        secretState: previewState.secretState,
+        random: createSeededRandom(`${seed}:opening-choices`),
+      });
       setupOptions = { ...setupOptions, ...choices.options };
       setupAiSucceeded = choices.succeeded;
     }
-    setupOptions.aiEnabled = lineupSource === "gemini" && balanceReviewSucceeded && setupAiSucceeded;
+    setupOptions.aiEnabled =
+      lineupSource === "gemini" && balanceReviewSucceeded && setupAiSucceeded;
   }
   const { data: latestPlayers, error: latestPlayersError } = await supabase
     .from("players")
@@ -185,15 +242,26 @@ export async function POST(
     .gt("session_expires_at", new Date().toISOString())
     .order("joined_at", { ascending: true });
   if (latestPlayersError) {
-    logSupabaseError("Lobby recheck after lineup selection failed", latestPlayersError);
-    return NextResponse.json({ error: "Could not confirm the lobby is unchanged." }, { status: 500 });
+    logSupabaseError(
+      "Lobby recheck after lineup selection failed",
+      latestPlayersError,
+    );
+    return NextResponse.json(
+      { error: "Could not confirm the lobby is unchanged." },
+      { status: 500 },
+    );
   }
   if (
     (latestPlayers ?? []).length !== players.length ||
-    (latestPlayers ?? []).some((player, index) => player.id !== players[index]?.id)
+    (latestPlayers ?? []).some(
+      (player, index) => player.id !== players[index]?.id,
+    )
   ) {
     return NextResponse.json(
-      { error: "The player list changed while the opening lineup was being selected. Try starting again." },
+      {
+        error:
+          "The player list changed while the opening lineup was being selected. Try starting again.",
+      },
       { status: 409 },
     );
   }

@@ -10,8 +10,9 @@ import {
 
 describe("Madness Brewing", () => {
   it("defines Fortune Teller without a Trouble Brewing red herring rule", () => {
-    expect(madnessBrewingRoles.find((role) => role.id === "fortune-teller")?.ability)
-      .toBe("Each night, choose 2 players: you learn if either is a Demon. A good player registers as a Demon to you.");
+    expect(madnessBrewingRoles.find((role) => role.id === "fortune-teller")?.ability).toBe(
+      "Each night, choose 2 players: you learn if either is a Demon. A good player registers as a Demon to you.",
+    );
   });
 
   it("generates distinct legal lineups for every supported player count", () => {
@@ -24,10 +25,36 @@ describe("Madness Brewing", () => {
   });
 
   it("accounts for Baron, Fang Gu, and Vigormortis setup modifiers", () => {
-    expect(isValidMadnessBrewingLineup(8, ["baron", "fang-gu", "saint", "drunk", "lunatic", "recluse", "noble", "empath"])).toBe(false);
-    expect(isValidMadnessBrewingLineup(8, ["fang-gu", "noble", "empath", "oracle", "monk", "drunk", "saint", "poisoner"])).toBe(true);
-    expect(isValidMadnessBrewingLineup(8, ["vigormortis", "noble", "librarian", "empath", "fortune-teller", "oracle", "monk", "poisoner"])).toBe(true);
-    expect(isValidMadnessBrewingLineup(8, ["vigormortis", "noble", "librarian", "empath", "fortune-teller", "oracle", "monk", "baron"])).toBe(false);
+    expect(
+      isValidMadnessBrewingLineup(8, ["baron", "fang-gu", "saint", "drunk", "lunatic", "recluse", "noble", "empath"]),
+    ).toBe(false);
+    expect(
+      isValidMadnessBrewingLineup(8, ["fang-gu", "noble", "empath", "oracle", "monk", "drunk", "saint", "poisoner"]),
+    ).toBe(true);
+    expect(
+      isValidMadnessBrewingLineup(8, [
+        "vigormortis",
+        "noble",
+        "librarian",
+        "empath",
+        "fortune-teller",
+        "oracle",
+        "monk",
+        "poisoner",
+      ]),
+    ).toBe(true);
+    expect(
+      isValidMadnessBrewingLineup(8, [
+        "vigormortis",
+        "noble",
+        "librarian",
+        "empath",
+        "fortune-teller",
+        "oracle",
+        "monk",
+        "baron",
+      ]),
+    ).toBe(false);
   });
 
   it("registers as an installable ruleset", () => {

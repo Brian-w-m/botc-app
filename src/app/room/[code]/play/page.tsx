@@ -867,14 +867,27 @@ export default function PlayPage({
             <Link href={"/room/" + code} className="text-link">
               ← Room
             </Link>
-            <Link href={"/room/" + code + "/script?ruleset=" + (game?.rulesetId ?? "trouble-brewing")} className="text-link">
+            <Link
+              href={
+                "/room/" +
+                code +
+                "/script?ruleset=" +
+                (game?.rulesetId ?? "trouble-brewing")
+              }
+              className="text-link"
+            >
               Script ↗
             </Link>
           </div>
           <p className="eyebrow" style={{ marginTop: 20 }}>
             <span className="row row--wrap" style={{ gap: 8 }}>
-              {(game?.rulesetId ?? "trouble-brewing") === "madness-brewing" ? "Madness Brewing" : "Trouble Brewing"} · Room {code}
-              <span className="status">{publicView?.aiEnabled ? "AI enabled" : "AI disabled"}</span>
+              {(game?.rulesetId ?? "trouble-brewing") === "madness-brewing"
+                ? "Madness Brewing"
+                : "Trouble Brewing"}{" "}
+              · Room {code}
+              <span className="status">
+                {publicView?.aiEnabled ? "AI enabled" : "AI disabled"}
+              </span>
             </span>
           </p>
           <h1 className="page-title page-title--display">

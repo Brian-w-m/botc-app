@@ -33,29 +33,81 @@ import type { SharedRoleDefinition } from "@/lib/games/shared-role-definitions";
 type Team = "Townsfolk" | "Outsider" | "Minion" | "Demon";
 export type MadnessBrewingRole = SharedRoleDefinition;
 const roles: MadnessBrewingRole[] = [
-  { id: "noble", name: "Noble", team: "Townsfolk", ability: "You start knowing 3 players, 1 and only 1 of which is evil.", first: true },
+  {
+    id: "noble",
+    name: "Noble",
+    team: "Townsfolk",
+    ability: "You start knowing 3 players, 1 and only 1 of which is evil.",
+    first: true,
+  },
   sharedRoleDefinition("librarian", "madness-brewing"),
   sharedRoleDefinition("empath", "madness-brewing"),
   sharedRoleDefinition("fortune-teller", "madness-brewing"),
-  { id: "oracle", name: "Oracle", team: "Townsfolk", ability: "Each night, you learn how many dead players are evil.", repeat: true },
+  {
+    id: "oracle",
+    name: "Oracle",
+    team: "Townsfolk",
+    ability: "Each night, you learn how many dead players are evil.",
+    repeat: true,
+  },
   sharedRoleDefinition("monk", "madness-brewing"),
   sharedRoleDefinition("slayer", "madness-brewing"),
-  { id: "seamstress", name: "Seamstress", team: "Townsfolk", ability: "Once per game, at night, choose 2 players (not yourself): you learn if they are the same alignment.", once: true },
+  {
+    id: "seamstress",
+    name: "Seamstress",
+    team: "Townsfolk",
+    ability:
+      "Once per game, at night, choose 2 players (not yourself): you learn if they are the same alignment.",
+    once: true,
+  },
   sharedRoleDefinition("soldier", "madness-brewing"),
   sharedRoleDefinition("ravenkeeper", "madness-brewing"),
-  { id: "cannibal", name: "Cannibal", team: "Townsfolk", ability: "You have the ability of the recently killed executee. If they are evil, you are poisoned until a good player dies by execution.", repeat: true },
+  {
+    id: "cannibal",
+    name: "Cannibal",
+    team: "Townsfolk",
+    ability:
+      "You have the ability of the recently killed executee. If they are evil, you are poisoned until a good player dies by execution.",
+    repeat: true,
+  },
   sharedRoleDefinition("mayor", "madness-brewing"),
   sharedRoleDefinition("drunk", "madness-brewing"),
-  { id: "lunatic", name: "Lunatic", team: "Outsider", ability: "You think you are a Demon, but you are not. The Demon knows who you are & who you choose at night." },
+  {
+    id: "lunatic",
+    name: "Lunatic",
+    team: "Outsider",
+    ability:
+      "You think you are a Demon, but you are not. The Demon knows who you are & who you choose at night.",
+  },
   sharedRoleDefinition("recluse", "madness-brewing"),
   sharedRoleDefinition("saint", "madness-brewing"),
   sharedRoleDefinition("baron", "madness-brewing"),
-  { id: "marionette", name: "Marionette", team: "Minion", ability: "You think you are a good character, but you are not. The Demon knows who you are. [You neighbor the Demon]" },
+  {
+    id: "marionette",
+    name: "Marionette",
+    team: "Minion",
+    ability:
+      "You think you are a good character, but you are not. The Demon knows who you are. [You neighbor the Demon]",
+  },
   sharedRoleDefinition("poisoner", "madness-brewing"),
   sharedRoleDefinition("spy", "madness-brewing"),
-  { id: "fang-gu", name: "Fang Gu", team: "Demon", ability: "Each night, choose a player: they die. The 1st Outsider this kills becomes an evil Fang Gu & you die instead. [+1 Outsider]", repeat: true },
+  {
+    id: "fang-gu",
+    name: "Fang Gu",
+    team: "Demon",
+    ability:
+      "Each night, choose a player: they die. The 1st Outsider this kills becomes an evil Fang Gu & you die instead. [+1 Outsider]",
+    repeat: true,
+  },
   sharedRoleDefinition("imp", "madness-brewing"),
-  { id: "vigormortis", name: "Vigormortis", team: "Demon", ability: "Each night, choose a player: they die. Minions you kill keep their ability & poison 1 Townsfolk neighbor. [-1 Outsider]", repeat: true },
+  {
+    id: "vigormortis",
+    name: "Vigormortis",
+    team: "Demon",
+    ability:
+      "Each night, choose a player: they die. Minions you kill keep their ability & poison 1 Townsfolk neighbor. [-1 Outsider]",
+    repeat: true,
+  },
 ];
 const roleMap = Object.fromEntries(roles.map((r) => [r.id, r])) as Record<
   string,
@@ -99,7 +151,11 @@ export function isValidMadnessBrewingLineup(
   lineup: string[],
 ) {
   const setup = counts[playerCount];
-  if (!setup || lineup.length !== playerCount || new Set(lineup).size !== lineup.length) {
+  if (
+    !setup ||
+    lineup.length !== playerCount ||
+    new Set(lineup).size !== lineup.length
+  ) {
     return false;
   }
   if (lineup.some((id) => !roleMap[id])) return false;
@@ -140,7 +196,10 @@ export function generateMadnessBrewingLineupCandidates(
   const candidates = new Map<string, string[]>();
   const add = (lineup: string[]) => {
     const key = canonicalMadnessBrewingLineup(lineup);
-    if (isValidMadnessBrewingLineup(playerCount, lineup) && !excluded.has(key)) {
+    if (
+      isValidMadnessBrewingLineup(playerCount, lineup) &&
+      !excluded.has(key)
+    ) {
       candidates.set(key, lineup);
     }
   };
@@ -154,9 +213,15 @@ export function generateMadnessBrewingLineupCandidates(
   while (candidates.size < desiredCount && attempts < desiredCount * 100) {
     attempts++;
     const minions = shuffle(minionRoles, random).slice(0, minionCount);
-    const includedDemons = new Set([...candidates.values()].map((lineup) => lineup.find((id) => roleMap[id].team === "Demon")));
+    const includedDemons = new Set(
+      [...candidates.values()].map((lineup) =>
+        lineup.find((id) => roleMap[id].team === "Demon"),
+      ),
+    );
     const missingDemons = demonRoles.filter((id) => !includedDemons.has(id));
-    const demonId = missingDemons.length ? missingDemons[0] : shuffle(demonRoles, random)[0];
+    const demonId = missingDemons.length
+      ? missingDemons[0]
+      : shuffle(demonRoles, random)[0];
     const demons = [demonId];
     const modifier = sharedOutsiderSetupModifier({
       minionRoleIds: minions,
@@ -165,9 +230,18 @@ export function generateMadnessBrewingLineupCandidates(
     });
     const townCount = baseTownsfolk - modifier;
     const outsiderCount = baseOutsiders + modifier;
-    if (townCount < 0 || outsiderCount < 0 || outsiderCount > outsiderRoles.length) continue;
-    add([...shuffle(townsfolkRoles, random).slice(0, townCount),
-      ...shuffle(outsiderRoles, random).slice(0, outsiderCount), ...minions, ...demons]);
+    if (
+      townCount < 0 ||
+      outsiderCount < 0 ||
+      outsiderCount > outsiderRoles.length
+    )
+      continue;
+    add([
+      ...shuffle(townsfolkRoles, random).slice(0, townCount),
+      ...shuffle(outsiderRoles, random).slice(0, outsiderCount),
+      ...minions,
+      ...demons,
+    ]);
   }
 
   return [...candidates.values()];
@@ -178,19 +252,38 @@ export function extractRecentMadnessBrewingLineups(
 ) {
   const roleIdByName = new Map(roles.map((role) => [role.name, role.id]));
   const lineups = games.flatMap((game) => {
-    const secret = game.secretState as { players?: Array<{ realRole?: unknown }> } | undefined;
+    const secret = game.secretState as
+      { players?: Array<{ realRole?: unknown }> } | undefined;
     const actualRoles = secret?.players?.map((player) => player.realRole);
-    if (actualRoles?.length && actualRoles.every((id): id is string => typeof id === "string" && Boolean(roleCountById(id)))) {
-      return isValidMadnessBrewingLineup(actualRoles.length, actualRoles) ? [actualRoles] : [];
+    if (
+      actualRoles?.length &&
+      actualRoles.every(
+        (id): id is string =>
+          typeof id === "string" && Boolean(roleCountById(id)),
+      )
+    ) {
+      return isValidMadnessBrewingLineup(actualRoles.length, actualRoles)
+        ? [actualRoles]
+        : [];
     }
-    const publicState = game.publicState as { revealedRoles?: Array<{ roleName?: unknown }> } | undefined;
+    const publicState = game.publicState as
+      { revealedRoles?: Array<{ roleName?: unknown }> } | undefined;
     const revealed = publicState?.revealedRoles?.map((player) =>
-      typeof player.roleName === "string" ? roleIdByName.get(player.roleName) : undefined,
+      typeof player.roleName === "string"
+        ? roleIdByName.get(player.roleName)
+        : undefined,
     );
-    return revealed?.length && revealed.every((id): id is string => Boolean(id)) &&
-      isValidMadnessBrewingLineup(revealed.length, revealed) ? [revealed] : [];
+    return revealed?.length &&
+      revealed.every((id): id is string => Boolean(id)) &&
+      isValidMadnessBrewingLineup(revealed.length, revealed)
+      ? [revealed]
+      : [];
   });
-  return [...new Map(lineups.map((lineup) => [canonicalMadnessBrewingLineup(lineup), lineup])).values()];
+  return [
+    ...new Map(
+      lineups.map((lineup) => [canonicalMadnessBrewingLineup(lineup), lineup]),
+    ).values(),
+  ];
 }
 
 function roleCountById(id: string) {
@@ -495,7 +588,13 @@ function closestTownsfolkNeighbors(s: S, p: P) {
   const found = new Map<string, P>();
   for (const direction of [-1, 1] as const) {
     for (let distance = 1; distance < s.order.length; distance++) {
-      const candidate = s.players.find((player) => player.id === s.order[(index + direction * distance + s.order.length) % s.order.length]);
+      const candidate = s.players.find(
+        (player) =>
+          player.id ===
+          s.order[
+            (index + direction * distance + s.order.length) % s.order.length
+          ],
+      );
       if (candidate?.team === "Townsfolk") {
         found.set(candidate.id, candidate);
         break;
@@ -505,7 +604,9 @@ function closestTownsfolkNeighbors(s: S, p: P) {
   return [...found.values()];
 }
 const apparentRole = (p: P) =>
-  p.realRole === "drunk" || p.realRole === "marionette" || p.realRole === "lunatic"
+  p.realRole === "drunk" ||
+  p.realRole === "marionette" ||
+  p.realRole === "lunatic"
     ? p.role
     : p.realRole;
 const abilityWorks = (p: P) =>
@@ -515,8 +616,12 @@ function protectedFromDemonPlayer(s: S, target: P) {
     target,
     s.players,
     s.nightPicks,
-    (player) => player.realRole === "soldier" || (player.realRole === "cannibal" && s.cannibalRole === "soldier"),
-    (player) => player.realRole === "monk" || (player.realRole === "cannibal" && s.cannibalRole === "monk"),
+    (player) =>
+      player.realRole === "soldier" ||
+      (player.realRole === "cannibal" && s.cannibalRole === "soldier"),
+    (player) =>
+      player.realRole === "monk" ||
+      (player.realRole === "cannibal" && s.cannibalRole === "monk"),
   );
 }
 function registrationPlayer(s: S, player: P): P {
@@ -528,15 +633,29 @@ function registrationPlayer(s: S, player: P): P {
 function registersAs(s: S, player: P, team: Team, random: () => number) {
   return sharedRegistersAs(registrationPlayer(s, player), team, random);
 }
-function registersEvil(s: S, player: P, random: () => number, override?: boolean) {
+function registersEvil(
+  s: S,
+  player: P,
+  random: () => number,
+  override?: boolean,
+) {
   return sharedRegistersAsEvil(registrationPlayer(s, player), random, override);
 }
-function evilRegistrationChoices(s: S, focal: P, kind: "chef" | "empath", desiredCount: number) {
-  const ring = s.order.map((id) => s.players.find((player) => player.id === id)!);
+function evilRegistrationChoices(
+  s: S,
+  focal: P,
+  kind: "chef" | "empath",
+  desiredCount: number,
+) {
+  const ring = s.order.map((id) =>
+    s.players.find((player) => player.id === id)!,
+  );
   return sharedEvilRegistrationChoices({
     players: s.players.map((player) => registrationPlayer(s, player)),
     ring: ring.map((player) => registrationPlayer(s, player)),
-    neighbors: neighbors(s, focal).map((player) => registrationPlayer(s, player)) as [P, P],
+    neighbors: neighbors(s, focal).map((player) =>
+      registrationPlayer(s, player),
+    ) as [P, P],
     kind,
     desiredCount,
   });
@@ -553,20 +672,24 @@ const makeInfo = (
   p: P,
   kind: string,
   random: () => number,
-  decision?: StorytellerDecisionOverrides["playerInformation"] extends Record<string, infer T> | undefined ? T : never,
-) => sharedStartingInformation({
-  players: s.players,
-  order: s.order,
-  actor: p,
-  kind: kind as "washerwoman" | "librarian" | "investigator" | "chef",
-  roles,
-  random,
-  decision,
-  abilityWorks: abilityWorks(p),
-  isEvil: (player, override) => registersEvil(s, player, random, override),
-  evilChoices: (count) => evilRegistrationChoices(s, p, "chef", count),
-  registersAs: (player, team) => registersAs(s, player, team, random),
-});
+  decision?: StorytellerDecisionOverrides["playerInformation"] extends
+    Record<string, infer T> | undefined
+    ? T
+    : never,
+) =>
+  sharedStartingInformation({
+    players: s.players,
+    order: s.order,
+    actor: p,
+    kind: kind as "washerwoman" | "librarian" | "investigator" | "chef",
+    roles,
+    random,
+    decision,
+    abilityWorks: abilityWorks(p),
+    isEvil: (player, override) => registersEvil(s, player, random, override),
+    evilChoices: (count) => evilRegistrationChoices(s, p, "chef", count),
+    registersAs: (player, team) => registersAs(s, player, team, random),
+  });
 function giveNobleInformation(s: S, p: P, random: () => number) {
   const candidates = s.players.filter((player) => player.id !== p.id);
   const triples: P[][] = [];
@@ -574,9 +697,17 @@ function giveNobleInformation(s: S, p: P, random: () => number) {
     for (let j = i + 1; j < candidates.length; j++)
       for (let k = j + 1; k < candidates.length; k++)
         triples.push([candidates[i], candidates[j], candidates[k]]);
-  const accurate = triples.filter((triple) => triple.filter((player) => registersEvil(s, player, random)).length === 1);
-  const selected = abilityWorks(p) && accurate.length ? pick(accurate, random) : pick(triples, random);
-  p.info.push(`Noble: exactly one of ${selected.map((player) => player.name).join(", ")} is evil.`);
+  const accurate = triples.filter(
+    (triple) =>
+      triple.filter((player) => registersEvil(s, player, random)).length === 1,
+  );
+  const selected =
+    abilityWorks(p) && accurate.length
+      ? pick(accurate, random)
+      : pick(triples, random);
+  p.info.push(
+    `Noble: exactly one of ${selected.map((player) => player.name).join(", ")} is evil.`,
+  );
 }
 function queueNight(
   s: S,
@@ -605,9 +736,11 @@ function queueNight(
   const pushRole = (id: string) =>
     s.players.forEach((p) => {
       if (
-        (apparentRole(p) === id || (p.realRole === "cannibal" && s.cannibalRole === id)) &&
+        (apparentRole(p) === id ||
+          (p.realRole === "cannibal" && s.cannibalRole === id)) &&
         !(id === "seamstress" && p.onceUsed)
-      ) push(p.id, id);
+      )
+        push(p.id, id);
     });
   if (s.firstNight) {
     const allMinions = s.players.filter((x) => x.team === "Minion");
@@ -615,18 +748,29 @@ function queueNight(
     const demon = s.players.find((x) => x.team === "Demon");
     if (s.players.length >= 7) {
       for (const p of minions) {
-        const otherMinions = minions.filter((x) => x.id !== p.id).map((x) => x.name);
-        p.info.push(`The Demon is ${demon?.name ?? "unknown"}. ${otherMinions.length ? `Your fellow Minion${otherMinions.length === 1 ? "" : "s"}: ${otherMinions.join(", ")}.` : "You are the only Minion."}`);
+        const otherMinions = minions
+          .filter((x) => x.id !== p.id)
+          .map((x) => x.name);
+        p.info.push(
+          `The Demon is ${demon?.name ?? "unknown"}. ${otherMinions.length ? `Your fellow Minion${otherMinions.length === 1 ? "" : "s"}: ${otherMinions.join(", ")}.` : "You are the only Minion."}`,
+        );
       }
       for (const p of s.players)
         if (p.team === "Demon")
-          p.info.push(`Your Minions: ${allMinions.map((x) => x.name).join(", ")}.${s.players.some((x) => x.realRole === "marionette") ? ` The Marionette is ${s.players.find((x) => x.realRole === "marionette")?.name}.` : ""}${s.players.some((x) => x.realRole === "lunatic") ? ` The Lunatic is ${s.players.find((x) => x.realRole === "lunatic")?.name}.` : ""} Possible bluffs: ${s.demonBluffs.map((x) => roleMap[x].name).join(", ")}.`);
+          p.info.push(
+            `Your Minions: ${allMinions.map((x) => x.name).join(", ")}.${s.players.some((x) => x.realRole === "marionette") ? ` The Marionette is ${s.players.find((x) => x.realRole === "marionette")?.name}.` : ""}${s.players.some((x) => x.realRole === "lunatic") ? ` The Lunatic is ${s.players.find((x) => x.realRole === "lunatic")?.name}.` : ""} Possible bluffs: ${s.demonBluffs.map((x) => roleMap[x].name).join(", ")}.`,
+          );
     } else if (demon) {
       const specialIdentities = [
-        s.players.some((x) => x.realRole === "marionette") ? `The Marionette is ${s.players.find((x) => x.realRole === "marionette")?.name}.` : "",
-        s.players.some((x) => x.realRole === "lunatic") ? `The Lunatic is ${s.players.find((x) => x.realRole === "lunatic")?.name}.` : "",
+        s.players.some((x) => x.realRole === "marionette")
+          ? `The Marionette is ${s.players.find((x) => x.realRole === "marionette")?.name}.`
+          : "",
+        s.players.some((x) => x.realRole === "lunatic")
+          ? `The Lunatic is ${s.players.find((x) => x.realRole === "lunatic")?.name}.`
+          : "",
       ].filter(Boolean);
-      if (specialIdentities.length) demon.info.push(specialIdentities.join(" "));
+      if (specialIdentities.length)
+        demon.info.push(specialIdentities.join(" "));
     }
     const lunatic = s.players.find((player) => player.realRole === "lunatic");
     if (lunatic) {
@@ -635,7 +779,9 @@ function queueNight(
         r,
       ).slice(0, s.players.filter((player) => player.team === "Minion").length);
       const fakeBluffs = shuffle(
-        roles.filter((role) => role.team === "Townsfolk" || role.team === "Outsider"),
+        roles.filter(
+          (role) => role.team === "Townsfolk" || role.team === "Outsider",
+        ),
         r,
       ).slice(0, 3);
       lunatic.info.push(
@@ -650,14 +796,16 @@ function queueNight(
   if (s.firstNight) {
     for (const p of s.players) {
       if (apparentRole(p) === "noble") giveNobleInformation(s, p, r);
-      if (apparentRole(p) === "librarian") p.info.push(makeInfo(s, p, "librarian", r));
+      if (apparentRole(p) === "librarian")
+        p.info.push(makeInfo(s, p, "librarian", r));
     }
   }
   for (const id of s.newDemonIds ?? [])
     if (s.players.some((p) => p.id === id && p.alive && p.team === "Demon"))
       tasks.push({ playerId: id, kind: "new-imp-info" });
   if (!s.firstNight)
-    for (const p of s.players) if (p.realRole === "lunatic") push(p.id, "lunatic");
+    for (const p of s.players)
+      if (p.realRole === "lunatic") push(p.id, "lunatic");
   if (!s.firstNight)
     for (const p of s.players) if (p.team === "Demon") push(p.id, p.realRole);
   pushRole("empath");
@@ -666,17 +814,33 @@ function queueNight(
   if (!s.firstNight) {
     pushRole("oracle");
     const cannibalNightRoles = new Set([
-      "empath", "fortune-teller", "oracle", "monk", "seamstress",
-      "undertaker", "poisoner", "spy", "lunatic",
+      "empath",
+      "fortune-teller",
+      "oracle",
+      "monk",
+      "seamstress",
+      "undertaker",
+      "poisoner",
+      "spy",
+      "lunatic",
     ]);
     const cannibalStartInfoRoles = new Set(["noble", "librarian"]);
     if (
       s.cannibalRole &&
       (cannibalNightRoles.has(s.cannibalRole) ||
-        (cannibalStartInfoRoles.has(s.cannibalRole) && !s.cannibalFirstInfoUsed))
+        (cannibalStartInfoRoles.has(s.cannibalRole) &&
+          !s.cannibalFirstInfoUsed))
     ) {
-      const cannibal = s.players.find((p) => p.realRole === "cannibal" && p.alive);
-      if (cannibal && !tasks.some((task) => task.playerId === cannibal.id && task.kind === s.cannibalRole))
+      const cannibal = s.players.find(
+        (p) => p.realRole === "cannibal" && p.alive,
+      );
+      if (
+        cannibal &&
+        !tasks.some(
+          (task) =>
+            task.playerId === cannibal.id && task.kind === s.cannibalRole,
+        )
+      )
         push(cannibal.id, s.cannibalRole);
     }
   }
@@ -714,16 +878,22 @@ function kill(
       (player) =>
         player.realRole === "soldier" ||
         (player.realRole === "cannibal" && s.cannibalRole === "soldier"),
-      (player) => player.realRole === "monk" || (player.realRole === "cannibal" && s.cannibalRole === "monk"),
+      (player) =>
+        player.realRole === "monk" ||
+        (player.realRole === "cannibal" && s.cannibalRole === "monk"),
     );
   if (by === "demon" && protectedFromDemon(p)) return;
   const cannibalAbilityBeforeDeath = s.cannibalRole;
-  const hasMayorAbility = (player: P) => player.realRole === "mayor" || (player.realRole === "cannibal" && s.cannibalRole === "mayor");
+  const hasMayorAbility = (player: P) =>
+    player.realRole === "mayor" ||
+    (player.realRole === "cannibal" && s.cannibalRole === "mayor");
   if (by === "demon" && hasMayorAbility(p) && !p.poisoned) {
     const others = s.players.filter((x) => x.id !== p.id);
-    p = others.find(
-      (candidate) => candidate.id === storytellerDecisions?.mayorRedirectTargetId,
-    ) ?? pick(others, r);
+    p =
+      others.find(
+        (candidate) =>
+          candidate.id === storytellerDecisions?.mayorRedirectTargetId,
+      ) ?? pick(others, r);
     if (protectedFromDemon(p)) return;
   }
   if (!p.alive) return;
@@ -738,10 +908,18 @@ function kill(
       s.cannibalFirstInfoUsed = false;
       cannibal.onceUsed = false;
     }
-    if (cannibal && cannibal.id !== p.id && (p.team === "Townsfolk" || p.team === "Outsider")) {
+    if (
+      cannibal &&
+      cannibal.id !== p.id &&
+      (p.team === "Townsfolk" || p.team === "Outsider")
+    ) {
       s.cannibalPoisoned = false;
       cannibal.poisoned = false;
-    } else if (cannibal && cannibal.id !== p.id && (p.team === "Minion" || p.team === "Demon")) {
+    } else if (
+      cannibal &&
+      cannibal.id !== p.id &&
+      (p.team === "Minion" || p.team === "Demon")
+    ) {
       s.cannibalPoisoned = true;
       cannibal.poisoned = true;
     }
@@ -755,7 +933,10 @@ function kill(
     )
       s.queue.unshift({ playerId: p.id, kind: "ravenkeeper" });
   }
-  const saintCheckPlayer = p.realRole === "cannibal" && cannibalAbilityBeforeDeath === "saint" ? { ...p, realRole: "saint" } : p;
+  const saintCheckPlayer =
+    p.realRole === "cannibal" && cannibalAbilityBeforeDeath === "saint"
+      ? { ...p, realRole: "saint" }
+      : p;
   if (sharedSaintWinsEvilOnExecution(saintCheckPlayer, by)) {
     s.winner = "Evil";
     s.phase = "finished";
@@ -775,36 +956,61 @@ function advanceNight(
   while (s.queue.length) {
     const task = s.queue.shift()!;
     const p = s.players.find((x) => x.id === task.playerId);
-    if (!p || (!p.alive && task.kind !== "ravenkeeper" && task.kind !== "spy" && !s.vigormortisVictims?.includes(p.id))) continue;
+    if (
+      !p ||
+      (!p.alive &&
+        task.kind !== "ravenkeeper" &&
+        task.kind !== "spy" &&
+        !s.vigormortisVictims?.includes(p.id))
+    )
+      continue;
     if (task.kind === "new-imp-info") {
       const lunatic = s.players.find((player) => player.realRole === "lunatic");
-      p.info.push(`You are now the Imp.${lunatic ? ` The Lunatic is ${lunatic.name}.` : ""}`);
+      p.info.push(
+        `You are now the Imp.${lunatic ? ` The Lunatic is ${lunatic.name}.` : ""}`,
+      );
       s.newDemonIds = (s.newDemonIds ?? []).filter((id) => id !== p.id);
       continue;
     }
     if (task.kind === "noble") {
       giveNobleInformation(s, p, r);
-      if (p.realRole === "cannibal" && s.cannibalRole === "noble") s.cannibalFirstInfoUsed = true;
+      if (p.realRole === "cannibal" && s.cannibalRole === "noble")
+        s.cannibalFirstInfoUsed = true;
       continue;
     }
     if (
       ["washerwoman", "librarian", "investigator", "chef"].includes(task.kind)
     ) {
-      p.info.push(makeInfo(s, p, task.kind, r, storytellerDecisions?.playerInformation?.[p.id]));
-      if (p.realRole === "cannibal" && s.cannibalRole === task.kind) s.cannibalFirstInfoUsed = true;
+      p.info.push(
+        makeInfo(
+          s,
+          p,
+          task.kind,
+          r,
+          storytellerDecisions?.playerInformation?.[p.id],
+        ),
+      );
+      if (p.realRole === "cannibal" && s.cannibalRole === task.kind)
+        s.cannibalFirstInfoUsed = true;
       continue;
     }
     if (task.kind === "empath") {
       const [a, b] = neighbors(s, p);
-      const chosenCount = storytellerDecisions?.playerInformation?.[p.id]?.count;
-      const registrationChoices = abilityWorks(p) && chosenCount !== undefined
-        ? evilRegistrationChoices(s, p, "empath", chosenCount)
-        : undefined;
+      const chosenCount =
+        storytellerDecisions?.playerInformation?.[p.id]?.count;
+      const registrationChoices =
+        abilityWorks(p) && chosenCount !== undefined
+          ? evilRegistrationChoices(s, p, "empath", chosenCount)
+          : undefined;
       const count = abilityWorks(p)
-        ? sharedEmpathCount({ neighbors: [registrationPlayer(s, a), registrationPlayer(s, b)], random: r, registrations: registrationChoices })
-        : (chosenCount !== undefined && chosenCount >= 0 && chosenCount <= 2
+        ? sharedEmpathCount({
+            neighbors: [registrationPlayer(s, a), registrationPlayer(s, b)],
+            random: r,
+            registrations: registrationChoices,
+          })
+        : chosenCount !== undefined && chosenCount >= 0 && chosenCount <= 2
           ? chosenCount
-          : Math.floor(r() * 3));
+          : Math.floor(r() * 3);
       p.info.push(`Empath (Night ${s.day + 1}): ${count}.`);
       continue;
     }
@@ -813,19 +1019,25 @@ function advanceNight(
       if (executed) {
         let shown = executed.realRole;
         if (!abilityWorks(p)) {
-          const chosenRole = storytellerDecisions?.playerInformation?.[p.id]?.roleId;
-          shown = chosenRole && roleMap[chosenRole] ? chosenRole : pick(roles, r).id;
+          const chosenRole =
+            storytellerDecisions?.playerInformation?.[p.id]?.roleId;
+          shown =
+            chosenRole && roleMap[chosenRole] ? chosenRole : pick(roles, r).id;
         } else if (executed.realRole === "recluse" && !executed.poisoned) {
           const possibleRoles = byTeam("Minion").concat("imp");
-          const selectedRole = storytellerDecisions?.playerInformation?.[p.id]?.roleId;
+          const selectedRole =
+            storytellerDecisions?.playerInformation?.[p.id]?.roleId;
           if (selectedRole === "recluse") shown = "recluse";
-          else if (selectedRole && possibleRoles.includes(selectedRole)) shown = selectedRole;
+          else if (selectedRole && possibleRoles.includes(selectedRole))
+            shown = selectedRole;
           else if (r() < 0.5) shown = pick(possibleRoles, r);
         } else if (executed.realRole === "spy" && !executed.poisoned) {
           const possibleRoles = byTeam("Townsfolk").concat(byTeam("Outsider"));
-          const selectedRole = storytellerDecisions?.playerInformation?.[p.id]?.roleId;
+          const selectedRole =
+            storytellerDecisions?.playerInformation?.[p.id]?.roleId;
           if (selectedRole === "spy") shown = "spy";
-          else if (selectedRole && possibleRoles.includes(selectedRole)) shown = selectedRole;
+          else if (selectedRole && possibleRoles.includes(selectedRole))
+            shown = selectedRole;
           else if (r() < 0.25) shown = pick(possibleRoles, r);
         }
         p.info.push(
@@ -846,7 +1058,9 @@ function advanceNight(
       const count = abilityWorks(p)
         ? dead.filter((player) => registersEvil(s, player, r)).length
         : Math.floor(r() * (dead.length + 1));
-      p.info.push(`Oracle (Night ${s.day + 1}): ${count} dead player${count === 1 ? " is" : "s are"} evil.`);
+      p.info.push(
+        `Oracle (Night ${s.day + 1}): ${count} dead player${count === 1 ? " is" : "s are"} evil.`,
+      );
       continue;
     }
     s.current = task;
@@ -881,7 +1095,9 @@ function startNight(s: S, r: () => number) {
     sharedMayorWinsAtThree({
       players: s.players,
       executedToday: s.executedToday,
-      hasMayorAbility: (player) => player.realRole === "mayor" || (player.realRole === "cannibal" && s.cannibalRole === "mayor"),
+      hasMayorAbility: (player) =>
+        player.realRole === "mayor" ||
+        (player.realRole === "cannibal" && s.cannibalRole === "mayor"),
     })
   ) {
     s.winner = "Good";
@@ -1005,9 +1221,28 @@ function project(s: S, id: string): PlayerPrivateView | null {
     const k = s.current.kind;
     prompt = `Night action: ${k.replaceAll("-", " ")}.`;
     const targets = s.players.filter(
-      (x) => x.id !== id || ["imp", "fang-gu", "vigormortis", "lunatic", "ravenkeeper", "poisoner"].includes(k),
+      (x) =>
+        x.id !== id ||
+        [
+          "imp",
+          "fang-gu",
+          "vigormortis",
+          "lunatic",
+          "ravenkeeper",
+          "poisoner",
+        ].includes(k),
     );
-    if (["poisoner", "monk", "imp", "fang-gu", "vigormortis", "lunatic", "ravenkeeper"].includes(k))
+    if (
+      [
+        "poisoner",
+        "monk",
+        "imp",
+        "fang-gu",
+        "vigormortis",
+        "lunatic",
+        "ravenkeeper",
+      ].includes(k)
+    )
       for (const t of targets)
         add(
           `${["imp", "fang-gu", "vigormortis", "lunatic"].includes(k) ? "Choose to kill " : k === "monk" ? "Protect " : k === "poisoner" ? "Poison " : "Learn about "}${t.name}`,
@@ -1023,10 +1258,14 @@ function project(s: S, id: string): PlayerPrivateView | null {
               secondTargetPlayerId: b.id,
             });
     if (k === "seamstress" && !p.onceUsed)
-      add("Save Seamstress ability for another night", { type: "SEAMSTRESS_SKIP" } as GameCommand);
+      add("Save Seamstress ability for another night", {
+        type: "SEAMSTRESS_SKIP",
+      } as GameCommand);
     if (k === "seamstress" && !p.onceUsed)
       for (const first of s.players.filter((player) => player.id !== p.id))
-        for (const second of s.players.filter((player) => player.id !== p.id && player.id !== first.id))
+        for (const second of s.players.filter(
+          (player) => player.id !== p.id && player.id !== first.id,
+        ))
           add(`Compare ${first.name} + ${second.name}`, {
             type: "NIGHT_CHOOSE",
             targetPlayerId: first.id,
@@ -1034,13 +1273,18 @@ function project(s: S, id: string): PlayerPrivateView | null {
           });
   }
   if (s.phase === "day" && p.alive) {
-    const hasSlayerAbility = p.role === "slayer" || (p.realRole === "cannibal" && s.cannibalRole === "slayer");
+    const hasSlayerAbility =
+      p.role === "slayer" ||
+      (p.realRole === "cannibal" && s.cannibalRole === "slayer");
     if (hasSlayerAbility && !p.onceUsed) {
       for (const t of s.players)
         add(`Slay ${t.name}`, { type: "SLAYER_SHOT", targetPlayerId: t.id });
     } else if (!hasSlayerAbility && p.role !== "slayer") {
       for (const t of s.players)
-        add(`Pretend to slay ${t.name}`, { type: "SLAYER_SHOT", targetPlayerId: t.id });
+        add(`Pretend to slay ${t.name}`, {
+          type: "SLAYER_SHOT",
+          targetPlayerId: t.id,
+        });
     }
     if (
       !s.currentNominee &&
@@ -1176,7 +1420,11 @@ export const madnessBrewing: GameRuleset = {
   version: "1.0.0",
   minPlayers: 5,
   maxPlayers: 15,
-  createInitialState(participants, random, options?: GameInitializationOptions) {
+  createInitialState(
+    participants,
+    random,
+    options?: GameInitializationOptions,
+  ) {
     const n = participants.length,
       setup = counts[n];
     if (!setup) throw new Error("Madness Brewing supports 5–15 players.");
@@ -1226,14 +1474,20 @@ export const madnessBrewing: GameRuleset = {
       let role = realRole,
         drunkAs: string | undefined;
       if (realRole === "drunk") {
-        const availableBeliefs = byTeam("Townsfolk").filter((townsfolk) => !chosen.includes(townsfolk));
-        const legalBeliefs = availableBeliefs.length ? availableBeliefs : byTeam("Townsfolk");
+        const availableBeliefs = byTeam("Townsfolk").filter(
+          (townsfolk) => !chosen.includes(townsfolk),
+        );
+        const legalBeliefs = availableBeliefs.length
+          ? availableBeliefs
+          : byTeam("Townsfolk");
         drunkAs = legalBeliefs.includes(options?.drunkBelievedRole ?? "")
           ? options!.drunkBelievedRole!
           : pick(legalBeliefs, random);
         role = drunkAs;
       } else if (realRole === "lunatic") {
-        const demonRoles = chosen.filter((roleId) => roleMap[roleId]?.team === "Demon");
+        const demonRoles = chosen.filter(
+          (roleId) => roleMap[roleId]?.team === "Demon",
+        );
         role = demonRoles.includes(options?.lunaticBelievedDemon ?? "")
           ? options!.lunaticBelievedDemon!
           : pick(demonRoles, random);
@@ -1261,19 +1515,34 @@ export const madnessBrewing: GameRuleset = {
         redHerring: false,
       } as P;
     });
-    const goodPlayers = players.filter((player) => player.team === "Townsfolk" || player.team === "Outsider");
-    const redHerring = goodPlayers.find((player) => player.id === options?.redHerringPlayerId) ?? (goodPlayers.length ? pick(goodPlayers, random) : undefined);
+    const goodPlayers = players.filter(
+      (player) => player.team === "Townsfolk" || player.team === "Outsider",
+    );
+    const redHerring =
+      goodPlayers.find((player) => player.id === options?.redHerringPlayerId) ??
+      (goodPlayers.length ? pick(goodPlayers, random) : undefined);
     if (redHerring) redHerring.redHerring = true;
-    const order = shuffle(players.map((player) => player.id), random);
-    const marionette = players.find((player) => player.realRole === "marionette");
+    const order = shuffle(
+      players.map((player) => player.id),
+      random,
+    );
+    const marionette = players.find(
+      (player) => player.realRole === "marionette",
+    );
     const demon = players.find((player) => player.team === "Demon");
     if (marionette && demon && players.length > 2) {
-      const rest = order.filter((id) => id !== marionette.id && id !== demon.id);
+      const rest = order.filter(
+        (id) => id !== marionette.id && id !== demon.id,
+      );
       const demonIndex = Math.floor(random() * (rest.length + 1));
       rest.splice(demonIndex, 0, demon.id);
       const insertAfterDemon = random() < 0.5;
       const arranged = [...rest];
-      arranged.splice(arranged.indexOf(demon.id) + Number(insertAfterDemon), 0, marionette.id);
+      arranged.splice(
+        arranged.indexOf(demon.id) + Number(insertAfterDemon),
+        0,
+        marionette.id,
+      );
       order.splice(0, order.length, ...arranged);
     }
     const s: S = {
@@ -1316,7 +1585,9 @@ export const madnessBrewing: GameRuleset = {
       winner: null,
       demonBluffs: (() => {
         const rolesInPlay = new Set(
-          players.map((player) => player.realRole === "drunk" ? player.drunkAs : player.realRole),
+          players.map((player) =>
+            player.realRole === "drunk" ? player.drunkAs : player.realRole,
+          ),
         );
         const available = byTeam("Townsfolk").filter(
           (role) => !rolesInPlay.has(role),
@@ -1326,7 +1597,8 @@ export const madnessBrewing: GameRuleset = {
           requested?.length === 3 &&
           new Set(requested).size === 3 &&
           requested.every((role) => available.includes(role))
-        ) return [...requested];
+        )
+          return [...requested];
         return shuffle(available, random).slice(0, 3);
       })(),
       aiEnabled: options?.aiEnabled === true,
@@ -1340,7 +1612,13 @@ export const madnessBrewing: GameRuleset = {
     queueNight(s, random, options?.storytellerDecisions);
     return state(s);
   },
-  applyCommand(current, actor, command, random, storytellerDecisions): GameTransition {
+  applyCommand(
+    current,
+    actor,
+    command,
+    random,
+    storytellerDecisions,
+  ): GameTransition {
     const s = JSON.parse(JSON.stringify(current.secretState)) as S;
     if (storytellerDecisions?.aiFailed) s.aiEnabled = false;
     s.nominationStage ??= s.currentNominee ? "voting" : null;
@@ -1380,11 +1658,25 @@ export const madnessBrewing: GameRuleset = {
       s.voteTurnEndsAt = Date.now() - 1;
     const p = s.players.find((x) => x.id === actor.id);
     if (!p) fail("NOT_PLAYER", "You are not in this game.");
-    if ((command as GameCommand & { type: string }).type === "SEAMSTRESS_SKIP") {
-      if (s.phase !== "night" || s.current?.playerId !== p.id || s.current.kind !== "seamstress" || p.onceUsed)
-        fail("NOT_YOUR_TURN", "There is no Seamstress ability to save right now.");
+    if (
+      (command as GameCommand & { type: string }).type === "SEAMSTRESS_SKIP"
+    ) {
+      if (
+        s.phase !== "night" ||
+        s.current?.playerId !== p.id ||
+        s.current.kind !== "seamstress" ||
+        p.onceUsed
+      )
+        fail(
+          "NOT_YOUR_TURN",
+          "There is no Seamstress ability to save right now.",
+        );
       advanceNight(s, random, storytellerDecisions);
-      return { state: state(s), eventType: "night_action", eventPayload: { kind: "seamstress-skip", actorId: p.id } };
+      return {
+        state: state(s),
+        eventType: "night_action",
+        eventPayload: { kind: "seamstress-skip", actorId: p.id },
+      };
     }
     if (command.type === "NIGHT_CHOOSE") {
       if (s.phase !== "night" || s.current?.playerId !== p.id)
@@ -1402,9 +1694,16 @@ export const madnessBrewing: GameRuleset = {
         if (!second || second.id === target.id)
           fail("BAD_TARGET", "Choose two different players.");
         const yes = sharedFortuneTellerResult({
-          targets: [registrationPlayer(s, target), registrationPlayer(s, second)],
-          demonRoleIds: roles.filter((role) => role.team === "Demon").map((role) => role.id),
-          redHerringIds: s.players.filter((player) => player.redHerring).map((player) => player.id),
+          targets: [
+            registrationPlayer(s, target),
+            registrationPlayer(s, second),
+          ],
+          demonRoleIds: roles
+            .filter((role) => role.team === "Demon")
+            .map((role) => role.id),
+          redHerringIds: s.players
+            .filter((player) => player.redHerring)
+            .map((player) => player.id),
           impaired: !abilityWorks(p),
           goodMayRegisterAsDemon: false,
           resultOverride: storytellerDecisions?.fortuneTellerResult,
@@ -1414,16 +1713,21 @@ export const madnessBrewing: GameRuleset = {
           `Fortune Teller (Night ${s.day + 1}): ${yes ? "yes" : "no"}.`,
         );
       } else if (k === "seamstress") {
-        const second = s.players.find((x) => x.id === command.secondTargetPlayerId);
+        const second = s.players.find(
+          (x) => x.id === command.secondTargetPlayerId,
+        );
         if (!second || second.id === target.id || second.id === p.id)
-          fail("BAD_TARGET", "Choose two different players other than yourself.");
+          fail(
+            "BAD_TARGET",
+            "Choose two different players other than yourself.",
+          );
         p.onceUsed = true;
         const sameAlignment = (player: P) =>
           registersEvil(s, player, random) === registersEvil(s, target, random);
-        const result = abilityWorks(p)
-          ? sameAlignment(second)
-          : random() < 0.5;
-        p.info.push(`Seamstress (Night ${s.day + 1}): ${result ? "same" : "different"} alignment.`);
+        const result = abilityWorks(p) ? sameAlignment(second) : random() < 0.5;
+        p.info.push(
+          `Seamstress (Night ${s.day + 1}): ${result ? "same" : "different"} alignment.`,
+        );
       } else if (k === "ravenkeeper") {
         const revealedRole = sharedRavenkeeperRevealRole({
           actualRole: registrationPlayer(s, target).realRole,
@@ -1445,7 +1749,9 @@ export const madnessBrewing: GameRuleset = {
         s.lunaticChoices ??= {};
         s.lunaticChoices[p.id] = target.id;
         s.nightPicks[p.id] = [target.id];
-        const demon = s.players.find((player) => player.team === "Demon" && player.alive);
+        const demon = s.players.find(
+          (player) => player.team === "Demon" && player.alive,
+        );
         if (demon) {
           demon.info.push(
             `The Lunatic ${p.name} chose to kill ${target.name} tonight.`,
@@ -1457,7 +1763,9 @@ export const madnessBrewing: GameRuleset = {
           if (k === "imp" && target.id === p.id) {
             const protectedFromMonk = protectedFromDemonPlayer(s, target);
             if (!protectedFromMonk) {
-              const next = s.players.find((x) => x.team === "Minion" && x.alive && x.id !== p.id);
+              const next = s.players.find(
+                (x) => x.team === "Minion" && x.alive && x.id !== p.id,
+              );
               p.alive = false;
               s.nightDeaths.push(p.name);
               if (next) {
@@ -1470,7 +1778,12 @@ export const madnessBrewing: GameRuleset = {
                 s.notices.push(`${p.name} died during the night.`);
               }
             }
-          } else if (k === "fang-gu" && target.alive && target.team === "Outsider" && !s.fangGuJumped) {
+          } else if (
+            k === "fang-gu" &&
+            target.alive &&
+            target.team === "Outsider" &&
+            !s.fangGuJumped
+          ) {
             const protectedByMonk = protectedFromDemonPlayer(s, target);
             if (!protectedByMonk) {
               p.alive = false;
@@ -1480,7 +1793,9 @@ export const madnessBrewing: GameRuleset = {
               target.team = "Demon";
               s.fangGuJumped = true;
               if (!checkWin(s)) {
-                const lunatic = s.players.find((player) => player.realRole === "lunatic");
+                const lunatic = s.players.find(
+                  (player) => player.realRole === "lunatic",
+                );
                 const nextDemonInfo = `You are now the Fang Gu.${lunatic ? ` The Lunatic is ${lunatic.name}.` : ""}`;
                 target.info.push(nextDemonInfo);
               }
@@ -1489,13 +1804,23 @@ export const madnessBrewing: GameRuleset = {
             }
           } else {
             kill(s, target, "demon", random, storytellerDecisions);
-            if (k === "vigormortis" && target.team === "Minion" && !target.alive) {
+            if (
+              k === "vigormortis" &&
+              target.team === "Minion" &&
+              !target.alive
+            ) {
               s.vigormortisVictims ??= [];
               s.vigormortisPoisonTargets ??= [];
               s.vigormortisVictims.push(target.id);
               const townsfolkNeighbors = closestTownsfolkNeighbors(s, target);
-              const poisonTarget = townsfolkNeighbors.length ? pick(townsfolkNeighbors, random) : undefined;
-              if (poisonTarget && !s.vigormortisPoisonTargets.includes(poisonTarget.id)) s.vigormortisPoisonTargets.push(poisonTarget.id);
+              const poisonTarget = townsfolkNeighbors.length
+                ? pick(townsfolkNeighbors, random)
+                : undefined;
+              if (
+                poisonTarget &&
+                !s.vigormortisPoisonTargets.includes(poisonTarget.id)
+              )
+                s.vigormortisPoisonTargets.push(poisonTarget.id);
             }
           }
         }
@@ -1584,14 +1909,23 @@ export const madnessBrewing: GameRuleset = {
       s.notices.push(
         `${p.name} nominated ${target.name}${target.alive ? "" : " (dead)"}.`,
       );
-      const virgin = s.players.find((x) => x.id === target.id && (x.realRole === "virgin" || (x.realRole === "cannibal" && s.cannibalRole === "virgin")));
-      const virginSpent = virgin?.realRole === "cannibal" ? virgin.onceUsed : s.virginSpent;
+      const virgin = s.players.find(
+        (x) =>
+          x.id === target.id &&
+          (x.realRole === "virgin" ||
+            (x.realRole === "cannibal" && s.cannibalRole === "virgin")),
+      );
+      const virginSpent =
+        virgin?.realRole === "cannibal" ? virgin.onceUsed : s.virginSpent;
       if (virgin?.alive && !virginSpent) {
         const nominee = p;
-        const registersAsTownsfolk = nominee.team === "Townsfolk" || (
-          ((nominee.realRole === "spy") || (nominee.realRole === "cannibal" && s.cannibalRole === "spy")) && abilityWorks(nominee) &&
-          (storytellerDecisions?.spyVirginRegistersTownsfolk ?? random() < 0.25)
-        );
+        const registersAsTownsfolk =
+          nominee.team === "Townsfolk" ||
+          ((nominee.realRole === "spy" ||
+            (nominee.realRole === "cannibal" && s.cannibalRole === "spy")) &&
+            abilityWorks(nominee) &&
+            (storytellerDecisions?.spyVirginRegistersTownsfolk ??
+              random() < 0.25));
         if (registersAsTownsfolk && abilityWorks(virgin)) {
           if (virgin.realRole === "cannibal") virgin.onceUsed = true;
           else s.virginSpent = true;
@@ -1743,7 +2077,9 @@ export const madnessBrewing: GameRuleset = {
       };
     }
     if (command.type === "SLAYER_SHOT") {
-      const hasSlayerAbility = p.role === "slayer" || (p.realRole === "cannibal" && s.cannibalRole === "slayer");
+      const hasSlayerAbility =
+        p.role === "slayer" ||
+        (p.realRole === "cannibal" && s.cannibalRole === "slayer");
       if (s.phase !== "day" || !p.alive || (hasSlayerAbility && p.onceUsed))
         fail("SLAYER_UNAVAILABLE", "Your Slayer ability is unavailable.");
       const target = s.players.find((x) => x.id === command.targetPlayerId);
@@ -1753,7 +2089,9 @@ export const madnessBrewing: GameRuleset = {
       const slayWorks = isSlayer && abilityWorks(p);
       const isDemon = sharedSlayerTargetIsDemon({
         target: registrationPlayer(s, target),
-        demonRoleIds: roles.filter((role) => role.team === "Demon").map((role) => role.id),
+        demonRoleIds: roles
+          .filter((role) => role.team === "Demon")
+          .map((role) => role.id),
         slayerAbilityWorks: slayWorks,
         recluseAsDemon: storytellerDecisions?.slayerRecluseAsDemon,
         random,
@@ -1820,4 +2158,3 @@ export const madnessBrewing: GameRuleset = {
     return project(JSON.parse(JSON.stringify(secret)) as S, id);
   },
 };
-

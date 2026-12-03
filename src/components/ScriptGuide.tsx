@@ -198,18 +198,24 @@ export default function ScriptGuide({
             <span aria-hidden="true">⌄</span>
           </summary>
           <dl className={styles.glossary}>
-            {glossary.filter(([term]) => hasRedHerring || term !== "Red herring").map(([term, meaning]) => (
-              <div key={term}>
-                <dt>{term}</dt>
-                <dd>{meaning}</dd>
-              </div>
-            ))}
+            {glossary
+              .filter(([term]) => hasRedHerring || term !== "Red herring")
+              .map(([term, meaning]) => (
+                <div key={term}>
+                  <dt>{term}</dt>
+                  <dd>{meaning}</dd>
+                </div>
+              ))}
           </dl>
         </details>
       </section>
 
       <div id="setup" className={styles["anchor-target"]}>
-        <ScriptSetup counts={counts} roomCode={roomCode} setupNote={setupNote} />
+        <ScriptSetup
+          counts={counts}
+          roomCode={roomCode}
+          setupNote={setupNote}
+        />
       </div>
       <Link href={gameHref} className="btn btn--secondary btn--full">
         Return to game

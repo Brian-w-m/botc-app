@@ -1,11 +1,17 @@
 import "server-only";
 import { z } from "zod";
 import { fetchGeminiWith503Retry } from "@/lib/games/gemini-request";
-import type { GameCommand, StorytellerDecisionOverrides } from "@/domain/game/types";
+import type {
+  GameCommand,
+  StorytellerDecisionOverrides,
+} from "@/domain/game/types";
 import type { GameInitializationOptions } from "@/domain/game/types";
 import { troubleBrewingRoles } from "@/lib/games/trouble-brewing";
 import { madnessBrewingRoles } from "@/lib/games/madness-brewing";
-import { MADNESS_BREWING_RULESET_ID, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
+import {
+  MADNESS_BREWING_RULESET_ID,
+  TROUBLE_BREWING_RULESET_ID,
+} from "@/lib/games/rulesets";
 
 type StatePlayer = {
   id: string;
@@ -39,7 +45,13 @@ type SecretSnapshot = {
 };
 
 const outputSchema = z.object({
-  decisionType: z.enum(["mayor_redirect", "fortune_teller", "ravenkeeper", "slayer_recluse", "spy_virgin"]),
+  decisionType: z.enum([
+    "mayor_redirect",
+    "fortune_teller",
+    "ravenkeeper",
+    "slayer_recluse",
+    "spy_virgin",
+  ]),
   selectedOption: z.string(),
   roleId: z.string(),
 });
@@ -49,7 +61,13 @@ const responseJsonSchema = {
   properties: {
     decisionType: {
       type: "STRING",
-      enum: ["mayor_redirect", "fortune_teller", "ravenkeeper", "slayer_recluse", "spy_virgin"],
+      enum: [
+        "mayor_redirect",
+        "fortune_teller",
+        "ravenkeeper",
+        "slayer_recluse",
+        "spy_virgin",
+      ],
     },
     selectedOption: { type: "STRING" },
     roleId: { type: "STRING" },
@@ -59,17 +77,27 @@ const responseJsonSchema = {
 
 const timeoutMs = 6_000;
 
-function legalEvilCounts(state: SecretSnapshot, kind: "chef" | "empath", focal: StatePlayer) {
+function legalEvilCounts(
+  state: SecretSnapshot,
+  kind: "chef" | "empath",
+  focal: StatePlayer,
+) {
   const players = state.players ?? [];
-  const order = state.order?.length ? state.order : players.map((player) => player.id);
-  const ambiguous = players.filter((player) => player.realRole === "recluse" || player.realRole === "spy");
+  const order = state.order?.length
+    ? state.order
+    : players.map((player) => player.id);
+  const ambiguous = players.filter(
+    (player) => player.realRole === "recluse" || player.realRole === "spy",
+  );
   const evilCounts = new Set<number>();
   const byId = new Map(players.map((player) => [player.id, player]));
   const livingNeighbors = () => {
     const index = order.indexOf(focal.id);
     const find = (direction: 1 | -1) => {
       for (let distance = 1; distance < order.length; distance++) {
-        const candidate = byId.get(order[(index + direction * distance + order.length) % order.length]);
+        const candidate = byId.get(
+          order[(index + direction * distance + order.length) % order.length],
+        );
         if (candidate?.alive) return candidate;
       }
       return focal;
@@ -78,15 +106,28 @@ function legalEvilCounts(state: SecretSnapshot, kind: "chef" | "empath", focal: 
   };
   const neighbors = livingNeighbors();
   for (let mask = 0; mask < 2 ** ambiguous.length; mask++) {
-    const evilOverrides = new Map(ambiguous.map((player, index) => [player.id, Boolean(mask & (1 << index))]));
-    const isEvil = (player: StatePlayer) => evilOverrides.get(player.id) ?? (player.team === "Minion" || player.team === "Demon");
-    const count = kind === "empath"
-      ? neighbors.filter(isEvil).length
-      : order.reduce((total, id, index) => {
-          const current = byId.get(id);
-          const next = byId.get(order[(index + 1) % order.length]);
-          return total + Number(Boolean(current && next && isEvil(current) && isEvil(next)));
-        }, 0);
+    const evilOverrides = new Map(
+      ambiguous.map((player, index) => [
+        player.id,
+        Boolean(mask & (1 << index)),
+      ]),
+    );
+    const isEvil = (player: StatePlayer) =>
+      evilOverrides.get(player.id) ??
+      (player.team === "Minion" || player.team === "Demon");
+    const count =
+      kind === "empath"
+        ? neighbors.filter(isEvil).length
+        : order.reduce((total, id, index) => {
+            const current = byId.get(id);
+            const next = byId.get(order[(index + 1) % order.length]);
+            return (
+              total +
+              Number(
+                Boolean(current && next && isEvil(current) && isEvil(next)),
+              )
+            );
+          }, 0);
     evilCounts.add(count);
   }
   return [...evilCounts].sort((a, b) => a - b);
@@ -98,48 +139,112 @@ function getNightDecision(
   command: GameCommand,
   roles = troubleBrewingRoles,
 ) {
-  const playerOrder = state.order?.length ? state.order : state.players?.map((p) => p.id) ?? [];
+  const playerOrder = state.order?.length
+    ? state.order
+    : (state.players?.map((p) => p.id) ?? []);
   const seatById = new Map(playerOrder.map((id, index) => [id, index]));
   const players = state.players ?? [];
-  const anonymizeText = (value: string) => [...players]
-    .filter((player) => player.name)
-    .sort((a, b) => (b.name?.length ?? 0) - (a.name?.length ?? 0))
-    .reduce((text, player) => text.replaceAll(player.name!, `seat-${seatById.get(player.id)}`), value);
+  const anonymizeText = (value: string) =>
+    [...players]
+      .filter((player) => player.name)
+      .sort((a, b) => (b.name?.length ?? 0) - (a.name?.length ?? 0))
+      .reduce(
+        (text, player) =>
+          text.replaceAll(player.name!, `seat-${seatById.get(player.id)}`),
+        value,
+      );
   const actor = players.find((p) => p.id === actorId);
   const current = state.current;
   if (!actor) return null;
-  const effectiveRole = (player: StatePlayer) => player.realRole === "cannibal" ? state.cannibalRole ?? player.realRole : player.realRole;
+  const effectiveRole = (player: StatePlayer) =>
+    player.realRole === "cannibal"
+      ? (state.cannibalRole ?? player.realRole)
+      : player.realRole;
 
-  const hasSlayerAbility = (actor.realRole === "slayer" && actor.role === "slayer") || (actor.realRole === "cannibal" && state.cannibalRole === "slayer");
-  if (command.type === "SLAYER_SHOT" && hasSlayerAbility && actor.alive && !actor.onceUsed && !actor.poisoned) {
-    const targetId = typeof command.targetPlayerId === "string" ? command.targetPlayerId : undefined;
+  const hasSlayerAbility =
+    (actor.realRole === "slayer" && actor.role === "slayer") ||
+    (actor.realRole === "cannibal" && state.cannibalRole === "slayer");
+  if (
+    command.type === "SLAYER_SHOT" &&
+    hasSlayerAbility &&
+    actor.alive &&
+    !actor.onceUsed &&
+    !actor.poisoned
+  ) {
+    const targetId =
+      typeof command.targetPlayerId === "string"
+        ? command.targetPlayerId
+        : undefined;
     const target = players.find((player) => player.id === targetId);
     if (target && effectiveRole(target) === "recluse" && target.alive) {
       return {
         type: "slayer_recluse" as const,
-        snapshot: { day: state.day, players: players.map((player) => ({ seat: seatById.get(player.id), role: player.realRole, team: player.team, alive: player.alive, poisoned: player.poisoned })) },
-        context: { actorSeat: seatById.get(actor.id), targetSeat: seatById.get(target.id), legalAnswers: ["yes", "no"] },
+        snapshot: {
+          day: state.day,
+          players: players.map((player) => ({
+            seat: seatById.get(player.id),
+            role: player.realRole,
+            team: player.team,
+            alive: player.alive,
+            poisoned: player.poisoned,
+          })),
+        },
+        context: {
+          actorSeat: seatById.get(actor.id),
+          targetSeat: seatById.get(target.id),
+          legalAnswers: ["yes", "no"],
+        },
       };
     }
   }
 
-  if (command.type === "NOMINATE" && actor.realRole === "spy" && !actor.poisoned && !state.nominatedBy?.includes(actor.id)) {
-    const nomineeId = typeof command.nomineeId === "string" ? command.nomineeId : undefined;
+  if (
+    command.type === "NOMINATE" &&
+    actor.realRole === "spy" &&
+    !actor.poisoned &&
+    !state.nominatedBy?.includes(actor.id)
+  ) {
+    const nomineeId =
+      typeof command.nomineeId === "string" ? command.nomineeId : undefined;
     const nominee = players.find((player) => player.id === nomineeId);
-    const hasVirginAbility = nominee?.realRole === "virgin" || (nominee?.realRole === "cannibal" && state.cannibalRole === "virgin");
-    const virginSpent = nominee?.realRole === "cannibal" ? nominee.onceUsed : state.virginSpent;
+    const hasVirginAbility =
+      nominee?.realRole === "virgin" ||
+      (nominee?.realRole === "cannibal" && state.cannibalRole === "virgin");
+    const virginSpent =
+      nominee?.realRole === "cannibal" ? nominee.onceUsed : state.virginSpent;
     if (hasVirginAbility && nominee?.alive && !virginSpent) {
       return {
         type: "spy_virgin" as const,
-        snapshot: { day: state.day, players: players.map((player) => ({ seat: seatById.get(player.id), role: player.realRole, team: player.team, alive: player.alive, poisoned: player.poisoned })) },
-        context: { spySeat: seatById.get(actor.id), virginSeat: seatById.get(nominee.id), legalAnswers: ["yes", "no"] },
+        snapshot: {
+          day: state.day,
+          players: players.map((player) => ({
+            seat: seatById.get(player.id),
+            role: player.realRole,
+            team: player.team,
+            alive: player.alive,
+            poisoned: player.poisoned,
+          })),
+        },
+        context: {
+          spySeat: seatById.get(actor.id),
+          virginSeat: seatById.get(nominee.id),
+          legalAnswers: ["yes", "no"],
+        },
       };
     }
   }
 
-  if (!current || current.playerId !== actorId || command.type !== "NIGHT_CHOOSE") return null;
+  if (
+    !current ||
+    current.playerId !== actorId ||
+    command.type !== "NIGHT_CHOOSE"
+  )
+    return null;
 
-  const targetId = typeof command.targetPlayerId === "string" ? command.targetPlayerId : undefined;
+  const targetId =
+    typeof command.targetPlayerId === "string"
+      ? command.targetPlayerId
+      : undefined;
   const target = players.find((p) => p.id === targetId);
   const publicPlayers = players.map((p) => ({
     seat: seatById.get(p.id),
@@ -149,10 +254,20 @@ function getNightDecision(
     alive: p.alive,
     poisoned: p.poisoned,
     redHerring: p.redHerring === true,
-    protectedFromDemon: p.alive && (
-      ((p.realRole === "soldier" || (p.realRole === "cannibal" && state.cannibalRole === "soldier")) && !p.poisoned) ||
-      players.some((monk) => (monk.realRole === "monk" || (monk.realRole === "cannibal" && state.cannibalRole === "monk")) && monk.alive && !monk.poisoned && state.nightPicks?.[monk.id]?.[0] === p.id)
-    ),
+    protectedFromDemon:
+      p.alive &&
+      (((p.realRole === "soldier" ||
+        (p.realRole === "cannibal" && state.cannibalRole === "soldier")) &&
+        !p.poisoned) ||
+        players.some(
+          (monk) =>
+            (monk.realRole === "monk" ||
+              (monk.realRole === "cannibal" &&
+                state.cannibalRole === "monk")) &&
+            monk.alive &&
+            !monk.poisoned &&
+            state.nightPicks?.[monk.id]?.[0] === p.id,
+        )),
     information: (p.info ?? []).map(anonymizeText),
   }));
   const snapshot = {
@@ -161,38 +276,79 @@ function getNightDecision(
     firstNight: state.firstNight,
     cannibalAbility: state.cannibalRole ?? null,
     players: publicPlayers,
-    previousNightDeaths: (state.nightDeaths ?? []).map((id) => seatById.get(id)),
-    previousExecutionSeat: state.priorExecution ? seatById.get(state.priorExecution) : null,
-    nightChoices: Object.entries(state.nightPicks ?? {}).map(([actorId, targetIds]) => ({
-      actorSeat: seatById.get(actorId),
-      targetSeats: targetIds.map((id) => seatById.get(id)),
-    })),
+    previousNightDeaths: (state.nightDeaths ?? []).map((id) =>
+      seatById.get(id),
+    ),
+    previousExecutionSeat: state.priorExecution
+      ? seatById.get(state.priorExecution)
+      : null,
+    nightChoices: Object.entries(state.nightPicks ?? {}).map(
+      ([actorId, targetIds]) => ({
+        actorSeat: seatById.get(actorId),
+        targetSeats: targetIds.map((id) => seatById.get(id)),
+      }),
+    ),
     publicNotices: (state.notices ?? []).map(anonymizeText),
     nominationSeats: (state.nominations ?? []).map((id) => seatById.get(id)),
   };
 
   if (
-    ["imp", "fang-gu", "vigormortis"].includes(current.kind ?? "") && actor.team === "Demon" && !actor.poisoned &&
-    target && effectiveRole(target) === "mayor" && target.alive && !target.poisoned
+    ["imp", "fang-gu", "vigormortis"].includes(current.kind ?? "") &&
+    actor.team === "Demon" &&
+    !actor.poisoned &&
+    target &&
+    effectiveRole(target) === "mayor" &&
+    target.alive &&
+    !target.poisoned
   ) {
     const choices = players
       .filter((p) => p.id !== target.id)
-      .map((p) => ({ option: `seat-${seatById.get(p.id)}`, seat: seatById.get(p.id), role: p.realRole, team: p.team }));
-    return choices.length ? {
-      type: "mayor_redirect" as const,
-      snapshot,
-      context: { mayorSeat: seatById.get(target.id), legalTargets: choices },
-      choices,
-      seatByOption: new Map(choices.map((choice) => [choice.option, players.find((p) => seatById.get(p.id) === choice.seat)!.id])),
-    } : null;
+      .map((p) => ({
+        option: `seat-${seatById.get(p.id)}`,
+        seat: seatById.get(p.id),
+        role: p.realRole,
+        team: p.team,
+      }));
+    return choices.length
+      ? {
+          type: "mayor_redirect" as const,
+          snapshot,
+          context: {
+            mayorSeat: seatById.get(target.id),
+            legalTargets: choices,
+          },
+          choices,
+          seatByOption: new Map(
+            choices.map((choice) => [
+              choice.option,
+              players.find((p) => seatById.get(p.id) === choice.seat)!.id,
+            ]),
+          ),
+        }
+      : null;
   }
 
-  if (current.kind === "fortune-teller" && (actor.realRole === "fortune-teller" || actor.role === "fortune-teller")) {
-    const secondId = typeof command.secondTargetPlayerId === "string" ? command.secondTargetPlayerId : undefined;
-    const targets = [target, players.find((p) => p.id === secondId)].filter((p): p is StatePlayer => Boolean(p));
+  if (
+    current.kind === "fortune-teller" &&
+    (actor.realRole === "fortune-teller" || actor.role === "fortune-teller")
+  ) {
+    const secondId =
+      typeof command.secondTargetPlayerId === "string"
+        ? command.secondTargetPlayerId
+        : undefined;
+    const targets = [target, players.find((p) => p.id === secondId)].filter(
+      (p): p is StatePlayer => Boolean(p),
+    );
     const certainYes = targets.some((p) => p.team === "Demon" || p.redHerring);
-    const impaired = actor.realRole === "drunk" || actor.realRole === "marionette" || actor.poisoned;
-    if (impaired || (!certainYes && targets.some((p) => effectiveRole(p) === "recluse" && !p.poisoned))) {
+    const impaired =
+      actor.realRole === "drunk" ||
+      actor.realRole === "marionette" ||
+      actor.poisoned;
+    if (
+      impaired ||
+      (!certainYes &&
+        targets.some((p) => effectiveRole(p) === "recluse" && !p.poisoned))
+    ) {
       return {
         type: "fortune_teller" as const,
         snapshot,
@@ -206,14 +362,25 @@ function getNightDecision(
     }
   }
 
-  if (current.kind === "ravenkeeper" && target && (actor.realRole === "ravenkeeper" || actor.role === "ravenkeeper")) {
-    const impaired = actor.realRole === "drunk" || actor.realRole === "marionette" || actor.poisoned;
+  if (
+    current.kind === "ravenkeeper" &&
+    target &&
+    (actor.realRole === "ravenkeeper" || actor.role === "ravenkeeper")
+  ) {
+    const impaired =
+      actor.realRole === "drunk" ||
+      actor.realRole === "marionette" ||
+      actor.poisoned;
     let legalRoles: string[] = [];
     if (impaired) legalRoles = roles.map((role) => role.id);
     else if (effectiveRole(target) === "recluse" && !target.poisoned)
-      legalRoles = roles.filter((role) => role.team === "Minion" || role.team === "Demon").map((role) => role.id);
+      legalRoles = roles
+        .filter((role) => role.team === "Minion" || role.team === "Demon")
+        .map((role) => role.id);
     else if (effectiveRole(target) === "spy" && !target.poisoned)
-      legalRoles = roles.filter((role) => role.team === "Townsfolk" || role.team === "Outsider").map((role) => role.id);
+      legalRoles = roles
+        .filter((role) => role.team === "Townsfolk" || role.team === "Outsider")
+        .map((role) => role.id);
     if (legalRoles.length) {
       return {
         type: "ravenkeeper" as const,
@@ -222,7 +389,10 @@ function getNightDecision(
           actorSeat: seatById.get(actor.id),
           targetSeat: seatById.get(target.id),
           impaired,
-          legalRoles: legalRoles.map((id) => ({ id, name: roles.find((role) => role.id === id)?.name })),
+          legalRoles: legalRoles.map((id) => ({
+            id,
+            name: roles.find((role) => role.id === id)?.name,
+          })),
         },
       };
     }
@@ -243,7 +413,10 @@ export async function chooseStorytellerNightDecision({
   rulesetId?: string;
 }): Promise<StorytellerDecisionOverrides | undefined> {
   const state = secretState as SecretSnapshot;
-  const roles = rulesetId === MADNESS_BREWING_RULESET_ID ? madnessBrewingRoles : troubleBrewingRoles;
+  const roles =
+    rulesetId === MADNESS_BREWING_RULESET_ID
+      ? madnessBrewingRoles
+      : troubleBrewingRoles;
   const decision = getNightDecision(state, actorId, command, roles);
   if (!decision) return undefined;
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -255,7 +428,11 @@ export async function chooseStorytellerNightDecision({
     "Choose only among the legal options provided. Never change a rule or invent a player/role.",
     "Use the current hidden game state to choose a fair, engaging outcome that helps preserve a plausible path for the currently weaker team, without guaranteeing either team's victory.",
     "Player identities are anonymized as seat numbers. For mayor_redirect, put one legal seat-N option in selectedOption. For fortune_teller, slayer_recluse, and spy_virgin, put yes or no in selectedOption. For ravenkeeper, put one legal role id in roleId. Keep the other selection field empty.",
-    JSON.stringify({ decisionType: decision.type, game: decision.snapshot, decision: decision.context }),
+    JSON.stringify({
+      decisionType: decision.type,
+      game: decision.snapshot,
+      decision: decision.context,
+    }),
   ].join("\n\n");
   console.info("Gemini Storyteller decision request", { model, input: prompt });
 
@@ -264,7 +441,10 @@ export async function chooseStorytellerNightDecision({
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
@@ -277,42 +457,61 @@ export async function chooseStorytellerNightDecision({
       },
       timeoutMs,
     );
-    const responseBody = await response.json().catch(() => null) as {
+    const responseBody = (await response.json().catch(() => null)) as {
       error?: { message?: string };
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     } | null;
-    if (!response.ok) throw new Error(`HTTP ${response.status}: ${responseBody?.error?.message ?? "Gemini request failed."}`);
-    const text = responseBody?.candidates?.[0]?.content?.parts?.find((part) => part.text)?.text;
+    if (!response.ok)
+      throw new Error(
+        `HTTP ${response.status}: ${responseBody?.error?.message ?? "Gemini request failed."}`,
+      );
+    const text = responseBody?.candidates?.[0]?.content?.parts?.find(
+      (part) => part.text,
+    )?.text;
     if (!text) throw new Error("Gemini returned no decision.");
-    console.info("Gemini Storyteller decision response", { model, output: text });
+    console.info("Gemini Storyteller decision response", {
+      model,
+      output: text,
+    });
     const output = outputSchema.parse(JSON.parse(text));
-    if (output.decisionType !== decision.type) throw new Error("Gemini returned the wrong decision type.");
+    if (output.decisionType !== decision.type)
+      throw new Error("Gemini returned the wrong decision type.");
 
     if (decision.type === "mayor_redirect") {
       const targetId = decision.seatByOption?.get(output.selectedOption);
-      return targetId ? { mayorRedirectTargetId: targetId } : { aiFailed: true };
+      return targetId
+        ? { mayorRedirectTargetId: targetId }
+        : { aiFailed: true };
     }
     if (decision.type === "fortune_teller") {
-      if (output.selectedOption !== "yes" && output.selectedOption !== "no") return { aiFailed: true };
+      if (output.selectedOption !== "yes" && output.selectedOption !== "no")
+        return { aiFailed: true };
       return { fortuneTellerResult: output.selectedOption === "yes" };
     }
     if (decision.type === "slayer_recluse") {
-      if (output.selectedOption !== "yes" && output.selectedOption !== "no") return { aiFailed: true };
+      if (output.selectedOption !== "yes" && output.selectedOption !== "no")
+        return { aiFailed: true };
       return { slayerRecluseAsDemon: output.selectedOption === "yes" };
     }
     if (decision.type === "spy_virgin") {
-      if (output.selectedOption !== "yes" && output.selectedOption !== "no") return { aiFailed: true };
+      if (output.selectedOption !== "yes" && output.selectedOption !== "no")
+        return { aiFailed: true };
       return { spyVirginRegistersTownsfolk: output.selectedOption === "yes" };
     }
-    const legalRoles = (decision.context as { legalRoles: Array<{ id: string }> }).legalRoles;
+    const legalRoles = (
+      decision.context as { legalRoles: Array<{ id: string }> }
+    ).legalRoles;
     return legalRoles.some((role) => role.id === output.roleId)
       ? { ravenkeeperRevealRole: output.roleId }
       : { aiFailed: true };
   } catch (error) {
-    console.warn("Gemini Storyteller decision unavailable; using seeded-random rules.", {
-      model,
-      reason: error instanceof Error ? error.message : String(error),
-    });
+    console.warn(
+      "Gemini Storyteller decision unavailable; using seeded-random rules.",
+      {
+        model,
+        reason: error instanceof Error ? error.message : String(error),
+      },
+    );
     return { aiFailed: true };
   }
 }
@@ -321,40 +520,74 @@ export async function chooseStorytellerSetupDecisions({
   secretState,
 }: {
   secretState: unknown;
-}): Promise<Pick<GameInitializationOptions, "drunkBelievedRole" | "redHerringPlayerId" | "demonBluffs" | "storytellerDecisions"> | undefined> {
+}): Promise<
+  | Pick<
+      GameInitializationOptions,
+      | "drunkBelievedRole"
+      | "redHerringPlayerId"
+      | "demonBluffs"
+      | "storytellerDecisions"
+    >
+  | undefined
+> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return undefined;
   const state = secretState as SecretSnapshot;
   const players = state.players ?? [];
-  const order = state.order?.length ? state.order : players.map((player) => player.id);
+  const order = state.order?.length
+    ? state.order
+    : players.map((player) => player.id);
   const seatById = new Map(order.map((id, index) => [id, index]));
-  const usedRoles = new Set(players.map((player) => player.realRole === "drunk" ? player.role : player.realRole));
+  const usedRoles = new Set(
+    players.map((player) =>
+      player.realRole === "drunk" ? player.role : player.realRole,
+    ),
+  );
   const drunk = players.find((player) => player.realRole === "drunk");
   const availableDrunkRoles = troubleBrewingRoles
     .filter((role) => role.team === "Townsfolk" && !usedRoles.has(role.id))
     .map((role) => ({ id: role.id, name: role.name }));
   const goodPlayers = players
-    .filter((player) => player.team === "Townsfolk" || player.team === "Outsider")
-    .map((player) => ({ seat: seatById.get(player.id), role: player.realRole, team: player.team }));
+    .filter(
+      (player) => player.team === "Townsfolk" || player.team === "Outsider",
+    )
+    .map((player) => ({
+      seat: seatById.get(player.id),
+      role: player.realRole,
+      team: player.team,
+    }));
   const availableBluffs = troubleBrewingRoles
     .filter((role) => role.team === "Townsfolk" && !usedRoles.has(role.id))
     .map((role) => ({ id: role.id, name: role.name }));
   if (!goodPlayers.length || availableBluffs.length < 3) return undefined;
 
   const initialInfoKind = drunk?.role;
-  const initialInfoTeam = initialInfoKind === "washerwoman"
-    ? "Townsfolk"
-    : initialInfoKind === "librarian"
-      ? "Outsider"
-      : initialInfoKind === "investigator"
-        ? "Minion"
-        : undefined;
+  const initialInfoTeam =
+    initialInfoKind === "washerwoman"
+      ? "Townsfolk"
+      : initialInfoKind === "librarian"
+        ? "Outsider"
+        : initialInfoKind === "investigator"
+          ? "Minion"
+          : undefined;
   const hasInitialInfoDecision = Boolean(
-    drunk?.info?.length && ["chef", "empath", "washerwoman", "librarian", "investigator"].includes(initialInfoKind ?? ""),
+    drunk?.info?.length &&
+    ["chef", "empath", "washerwoman", "librarian", "investigator"].includes(
+      initialInfoKind ?? "",
+    ),
   );
-  const initialInfoCounts = initialInfoKind === "chef"
-    ? Array.from({ length: players.filter((player) => player.team === "Minion" || player.team === "Demon").length + 1 }, (_, index) => index)
-    : [0, 1, 2];
+  const initialInfoCounts =
+    initialInfoKind === "chef"
+      ? Array.from(
+          {
+            length:
+              players.filter(
+                (player) => player.team === "Minion" || player.team === "Demon",
+              ).length + 1,
+          },
+          (_, index) => index,
+        )
+      : [0, 1, 2];
 
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
   const prompt = [
@@ -363,25 +596,43 @@ export async function chooseStorytellerSetupDecisions({
     "Use the anonymized current setup to make these choices support an engaging, plausibly balanced game. Do not change roles, player assignments, or rules. The red herring must be a good player. Drunk disguise and all bluffs must be out-of-play Townsfolk. If there is no Drunk, use an empty drunkBelievedRole.",
     "If the preview includes an already-resolved first-night Drunk information result, also choose a legal replacement result for that ability. For Chef or Empath choose count 0, 1, or 2. For Washerwoman, Librarian, or Investigator choose two distinct other seats and a role from the listed team. If there is no such preview result, use count -1, target seats -1, and an empty role id. Only return this information choice when the chosen Drunk disguise equals the preview's believed role.",
     JSON.stringify({
-      players: players.map((player) => ({ seat: seatById.get(player.id), role: player.realRole, team: player.team })),
+      players: players.map((player) => ({
+        seat: seatById.get(player.id),
+        role: player.realRole,
+        team: player.team,
+      })),
       legalDrunkDisguises: drunk ? availableDrunkRoles : [],
       legalRedHerringSeats: goodPlayers.map((player) => player.seat),
       legalDemonBluffs: availableBluffs,
-      previewFirstNightDrunkInfo: hasInitialInfoDecision && drunk
-        ? {
-            seat: seatById.get(drunk.id),
-            believedRole: drunk.role,
-            existingInformation: drunk.info?.map((line) => players
-              .filter((player) => player.name)
-              .sort((a, b) => (b.name?.length ?? 0) - (a.name?.length ?? 0))
-              .reduce((text, player) => text.replaceAll(player.name!, `seat-${seatById.get(player.id)}`), line)),
-            legalCounts: initialInfoCounts,
-            legalTargetSeats: players.filter((player) => player.id !== drunk.id).map((player) => seatById.get(player.id)),
-            legalRoleIds: initialInfoTeam
-              ? troubleBrewingRoles.filter((role) => role.team === initialInfoTeam).map((role) => role.id)
-              : [],
-          }
-        : null,
+      previewFirstNightDrunkInfo:
+        hasInitialInfoDecision && drunk
+          ? {
+              seat: seatById.get(drunk.id),
+              believedRole: drunk.role,
+              existingInformation: drunk.info?.map((line) =>
+                players
+                  .filter((player) => player.name)
+                  .sort((a, b) => (b.name?.length ?? 0) - (a.name?.length ?? 0))
+                  .reduce(
+                    (text, player) =>
+                      text.replaceAll(
+                        player.name!,
+                        `seat-${seatById.get(player.id)}`,
+                      ),
+                    line,
+                  ),
+              ),
+              legalCounts: initialInfoCounts,
+              legalTargetSeats: players
+                .filter((player) => player.id !== drunk.id)
+                .map((player) => seatById.get(player.id)),
+              legalRoleIds: initialInfoTeam
+                ? troubleBrewingRoles
+                    .filter((role) => role.team === initialInfoTeam)
+                    .map((role) => role.id)
+                : [],
+            }
+          : null,
     }),
   ].join("\n\n");
   console.info("Gemini Storyteller setup request", { model, input: prompt });
@@ -391,7 +642,10 @@ export async function chooseStorytellerSetupDecisions({
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
@@ -407,7 +661,15 @@ export async function chooseStorytellerSetupDecisions({
                 initialInfoSecondTargetSeat: { type: "INTEGER" },
                 initialInfoRoleId: { type: "STRING" },
               },
-              required: ["drunkBelievedRole", "redHerringSeat", "demonBluffs", "initialInfoCount", "initialInfoFirstTargetSeat", "initialInfoSecondTargetSeat", "initialInfoRoleId"],
+              required: [
+                "drunkBelievedRole",
+                "redHerringSeat",
+                "demonBluffs",
+                "initialInfoCount",
+                "initialInfoFirstTargetSeat",
+                "initialInfoSecondTargetSeat",
+                "initialInfoRoleId",
+              ],
             },
             thinkingConfig: { thinkingLevel: "low" },
           },
@@ -416,44 +678,79 @@ export async function chooseStorytellerSetupDecisions({
       },
       timeoutMs,
     );
-    const body = await response.json().catch(() => null) as {
+    const body = (await response.json().catch(() => null)) as {
       error?: { message?: string };
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     } | null;
-    if (!response.ok) throw new Error(`HTTP ${response.status}: ${body?.error?.message ?? "Gemini request failed."}`);
-    const text = body?.candidates?.[0]?.content?.parts?.find((part) => part.text)?.text;
+    if (!response.ok)
+      throw new Error(
+        `HTTP ${response.status}: ${body?.error?.message ?? "Gemini request failed."}`,
+      );
+    const text = body?.candidates?.[0]?.content?.parts?.find(
+      (part) => part.text,
+    )?.text;
     if (!text) throw new Error("Gemini returned no setup decisions.");
     console.info("Gemini Storyteller setup response", { model, output: text });
-    const parsed = z.object({
-      drunkBelievedRole: z.string(),
-      redHerringSeat: z.number().int(),
-      demonBluffs: z.array(z.string()),
-      initialInfoCount: z.number().int(),
-      initialInfoFirstTargetSeat: z.number().int(),
-      initialInfoSecondTargetSeat: z.number().int(),
-      initialInfoRoleId: z.string(),
-    }).parse(JSON.parse(text));
-    const redHerring = goodPlayers.find((player) => player.seat === parsed.redHerringSeat);
+    const parsed = z
+      .object({
+        drunkBelievedRole: z.string(),
+        redHerringSeat: z.number().int(),
+        demonBluffs: z.array(z.string()),
+        initialInfoCount: z.number().int(),
+        initialInfoFirstTargetSeat: z.number().int(),
+        initialInfoSecondTargetSeat: z.number().int(),
+        initialInfoRoleId: z.string(),
+      })
+      .parse(JSON.parse(text));
+    const redHerring = goodPlayers.find(
+      (player) => player.seat === parsed.redHerringSeat,
+    );
     const validDrunkBelief = Boolean(
-      drunk && availableDrunkRoles.some((role) => role.id === parsed.drunkBelievedRole),
+      drunk &&
+      availableDrunkRoles.some((role) => role.id === parsed.drunkBelievedRole),
     );
     const legalBluffIds = new Set(
       availableBluffs
-        .filter((role) => !validDrunkBelief || role.id !== parsed.drunkBelievedRole)
+        .filter(
+          (role) => !validDrunkBelief || role.id !== parsed.drunkBelievedRole,
+        )
         .map((role) => role.id),
     );
-    const validBluffs = parsed.demonBluffs.length === 3 &&
+    const validBluffs =
+      parsed.demonBluffs.length === 3 &&
       new Set(parsed.demonBluffs).size === 3 &&
       parsed.demonBluffs.every((role) => legalBluffIds.has(role));
     let initialPlayerInformation: StorytellerDecisionOverrides["playerInformation"];
-    if (drunk && drunk.info?.length && parsed.drunkBelievedRole === drunk.role) {
-      if ((initialInfoKind === "chef" || initialInfoKind === "empath") && initialInfoCounts.includes(parsed.initialInfoCount)) {
-        initialPlayerInformation = { [drunk.id]: { count: parsed.initialInfoCount } };
+    if (
+      drunk &&
+      drunk.info?.length &&
+      parsed.drunkBelievedRole === drunk.role
+    ) {
+      if (
+        (initialInfoKind === "chef" || initialInfoKind === "empath") &&
+        initialInfoCounts.includes(parsed.initialInfoCount)
+      ) {
+        initialPlayerInformation = {
+          [drunk.id]: { count: parsed.initialInfoCount },
+        };
       } else if (
         initialInfoTeam &&
-        players.some((player) => seatById.get(player.id) === parsed.initialInfoFirstTargetSeat && player.id !== drunk.id) &&
-        players.some((player) => seatById.get(player.id) === parsed.initialInfoSecondTargetSeat && player.id !== drunk.id && seatById.get(player.id) !== parsed.initialInfoFirstTargetSeat) &&
-        troubleBrewingRoles.some((role) => role.id === parsed.initialInfoRoleId && role.team === initialInfoTeam)
+        players.some(
+          (player) =>
+            seatById.get(player.id) === parsed.initialInfoFirstTargetSeat &&
+            player.id !== drunk.id,
+        ) &&
+        players.some(
+          (player) =>
+            seatById.get(player.id) === parsed.initialInfoSecondTargetSeat &&
+            player.id !== drunk.id &&
+            seatById.get(player.id) !== parsed.initialInfoFirstTargetSeat,
+        ) &&
+        troubleBrewingRoles.some(
+          (role) =>
+            role.id === parsed.initialInfoRoleId &&
+            role.team === initialInfoTeam,
+        )
       ) {
         initialPlayerInformation = {
           [drunk.id]: {
@@ -464,22 +761,51 @@ export async function chooseStorytellerSetupDecisions({
         };
       }
     }
-    const setupChoicesComplete = (!drunk || validDrunkBelief) && Boolean(redHerring) && validBluffs &&
-      (!hasInitialInfoDecision || parsed.drunkBelievedRole !== drunk?.role || Boolean(initialPlayerInformation));
+    const setupChoicesComplete =
+      (!drunk || validDrunkBelief) &&
+      Boolean(redHerring) &&
+      validBluffs &&
+      (!hasInitialInfoDecision ||
+        parsed.drunkBelievedRole !== drunk?.role ||
+        Boolean(initialPlayerInformation));
     return {
       ...(validDrunkBelief
         ? { drunkBelievedRole: parsed.drunkBelievedRole }
         : {}),
-      ...(redHerring ? { redHerringPlayerId: players.find((player) => seatById.get(player.id) === redHerring.seat)!.id } : {}),
+      ...(redHerring
+        ? {
+            redHerringPlayerId: players.find(
+              (player) => seatById.get(player.id) === redHerring.seat,
+            )!.id,
+          }
+        : {}),
       ...(validBluffs ? { demonBluffs: parsed.demonBluffs } : {}),
-      ...(initialPlayerInformation ? { storytellerDecisions: { playerInformation: initialPlayerInformation } } : {}),
-      ...(!setupChoicesComplete ? { storytellerDecisions: { ...(initialPlayerInformation ? { playerInformation: initialPlayerInformation } : {}), aiFailed: true } } : {}),
+      ...(initialPlayerInformation
+        ? {
+            storytellerDecisions: {
+              playerInformation: initialPlayerInformation,
+            },
+          }
+        : {}),
+      ...(!setupChoicesComplete
+        ? {
+            storytellerDecisions: {
+              ...(initialPlayerInformation
+                ? { playerInformation: initialPlayerInformation }
+                : {}),
+              aiFailed: true,
+            },
+          }
+        : {}),
     };
   } catch (error) {
-    console.warn("Gemini Storyteller setup decisions unavailable; using seeded-random choices.", {
-      model,
-      reason: error instanceof Error ? error.message : String(error),
-    });
+    console.warn(
+      "Gemini Storyteller setup decisions unavailable; using seeded-random choices.",
+      {
+        model,
+        reason: error instanceof Error ? error.message : String(error),
+      },
+    );
     return { storytellerDecisions: { aiFailed: true } };
   }
 }
@@ -494,16 +820,37 @@ export async function chooseStorytellerInformationDecisions({
   command: GameCommand;
 }): Promise<StorytellerDecisionOverrides | undefined> {
   const state = secretState as SecretSnapshot;
-  if (command.type !== "NIGHT_CHOOSE" || state.current?.playerId !== actorId) return undefined;
+  if (command.type !== "NIGHT_CHOOSE" || state.current?.playerId !== actorId)
+    return undefined;
   const players = state.players ?? [];
-  const order = state.order?.length ? state.order : players.map((player) => player.id);
+  const order = state.order?.length
+    ? state.order
+    : players.map((player) => player.id);
   const seatById = new Map(order.map((id, index) => [id, index]));
   const actor = players.find((player) => player.id === actorId);
-  const poisonTarget = state.current.kind === "poisoner" && actor?.realRole === "poisoner" && !actor.poisoned && typeof command.targetPlayerId === "string"
-    ? command.targetPlayerId
-    : undefined;
-  const automaticKinds = new Set(["washerwoman", "librarian", "investigator", "chef", "empath", "undertaker"]);
-  const interactionKinds = new Set(["poisoner", "monk", "imp", "butler", "fortune-teller", "ravenkeeper"]);
+  const poisonTarget =
+    state.current.kind === "poisoner" &&
+    actor?.realRole === "poisoner" &&
+    !actor.poisoned &&
+    typeof command.targetPlayerId === "string"
+      ? command.targetPlayerId
+      : undefined;
+  const automaticKinds = new Set([
+    "washerwoman",
+    "librarian",
+    "investigator",
+    "chef",
+    "empath",
+    "undertaker",
+  ]);
+  const interactionKinds = new Set([
+    "poisoner",
+    "monk",
+    "imp",
+    "butler",
+    "fortune-teller",
+    "ravenkeeper",
+  ]);
   const requests: Array<{
     playerId: string;
     playerSeat: number;
@@ -518,30 +865,65 @@ export async function chooseStorytellerInformationDecisions({
     const player = players.find((candidate) => candidate.id === task.playerId);
     if (!player || !player.alive) continue;
     if (task.kind === "undertaker" && !state.priorExecution) continue;
-    const executed = task.kind === "undertaker"
-      ? players.find((candidate) => candidate.id === state.priorExecution)
-      : undefined;
-    const impaired = player.realRole === "drunk" || player.poisoned || player.id === poisonTarget;
-    const registrationChoice = task.kind === "undertaker" && !executed?.poisoned &&
+    const executed =
+      task.kind === "undertaker"
+        ? players.find((candidate) => candidate.id === state.priorExecution)
+        : undefined;
+    const impaired =
+      player.realRole === "drunk" ||
+      player.poisoned ||
+      player.id === poisonTarget;
+    const registrationChoice =
+      task.kind === "undertaker" &&
+      !executed?.poisoned &&
       (executed?.realRole === "recluse" || executed?.realRole === "spy");
     const playerSeat = seatById.get(player.id);
     if (playerSeat === undefined) continue;
     if (task.kind === "chef" || task.kind === "empath") {
       const legalCounts = impaired
         ? task.kind === "chef"
-          ? Array.from({ length: players.filter((candidate) => candidate.team === "Minion" || candidate.team === "Demon").length + 1 }, (_, index) => index)
+          ? Array.from(
+              {
+                length:
+                  players.filter(
+                    (candidate) =>
+                      candidate.team === "Minion" || candidate.team === "Demon",
+                  ).length + 1,
+              },
+              (_, index) => index,
+            )
           : [0, 1, 2]
         : legalEvilCounts(state, task.kind, player);
       if (impaired || legalCounts.length > 1) {
-        requests.push({ playerId: player.id, playerSeat, kind: task.kind, legalCounts });
+        requests.push({
+          playerId: player.id,
+          playerSeat,
+          kind: task.kind,
+          legalCounts,
+        });
       }
     } else if (task.kind === "undertaker") {
       if (!impaired && !registrationChoice) continue;
       const legalRoleIds = impaired
         ? troubleBrewingRoles.map((role) => role.id)
         : executed?.realRole === "recluse" && !executed.poisoned
-          ? ["recluse", ...troubleBrewingRoles.filter((role) => role.team === "Minion" || role.team === "Demon").map((role) => role.id)]
-          : ["spy", ...troubleBrewingRoles.filter((role) => role.team === "Townsfolk" || role.team === "Outsider").map((role) => role.id)];
+          ? [
+              "recluse",
+              ...troubleBrewingRoles
+                .filter(
+                  (role) => role.team === "Minion" || role.team === "Demon",
+                )
+                .map((role) => role.id),
+            ]
+          : [
+              "spy",
+              ...troubleBrewingRoles
+                .filter(
+                  (role) =>
+                    role.team === "Townsfolk" || role.team === "Outsider",
+                )
+                .map((role) => role.id),
+            ];
       requests.push({
         playerId: player.id,
         playerSeat,
@@ -549,18 +931,32 @@ export async function chooseStorytellerInformationDecisions({
         legalRoleIds,
       });
     } else {
-      const team = task.kind === "washerwoman" ? "Townsfolk" : task.kind === "librarian" ? "Outsider" : "Minion";
-      const hasRegistrationOption = players.some((candidate) => candidate.id !== player.id && (
-        (candidate.realRole === "spy" && !candidate.poisoned) ||
-        (candidate.realRole === "recluse" && !candidate.poisoned && (team === "Outsider" || team === "Minion"))
-      ));
+      const team =
+        task.kind === "washerwoman"
+          ? "Townsfolk"
+          : task.kind === "librarian"
+            ? "Outsider"
+            : "Minion";
+      const hasRegistrationOption = players.some(
+        (candidate) =>
+          candidate.id !== player.id &&
+          ((candidate.realRole === "spy" && !candidate.poisoned) ||
+            (candidate.realRole === "recluse" &&
+              !candidate.poisoned &&
+              (team === "Outsider" || team === "Minion"))),
+      );
       if (!impaired && !hasRegistrationOption) continue;
       requests.push({
         playerId: player.id,
         playerSeat,
         kind: task.kind,
-        legalTargets: players.filter((candidate) => candidate.id !== player.id).map((candidate) => seatById.get(candidate.id)!).filter(Number.isInteger),
-        legalRoleIds: troubleBrewingRoles.filter((role) => role.team === team).map((role) => role.id),
+        legalTargets: players
+          .filter((candidate) => candidate.id !== player.id)
+          .map((candidate) => seatById.get(candidate.id)!)
+          .filter(Number.isInteger),
+        legalRoleIds: troubleBrewingRoles
+          .filter((role) => role.team === team)
+          .map((role) => role.id),
       });
     }
   }
@@ -570,13 +966,15 @@ export async function chooseStorytellerInformationDecisions({
 
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
   const playerById = new Map(players.map((player) => [player.id, player]));
-  const context = requests.map(({ playerSeat, kind, legalCounts, legalTargets, legalRoleIds }) => ({
-    playerSeat,
-    kind,
-    legalCounts,
-    legalTargets,
-    legalRoleIds,
-  }));
+  const context = requests.map(
+    ({ playerSeat, kind, legalCounts, legalTargets, legalRoleIds }) => ({
+      playerSeat,
+      kind,
+      legalCounts,
+      legalTargets,
+      legalRoleIds,
+    }),
+  );
   const prompt = [
     "You are the Storyteller choosing upcoming Trouble Brewing information outcomes and legal Recluse/Spy registrations.",
     "The game state includes hidden roles and the current action. Aim to create plausible outcomes that help keep a close, engaging game without guaranteeing a winner. Never change rules. Impaired abilities may receive any legal result. For sober abilities, keep information truthful except for permitted Recluse/Spy registration.",
@@ -592,26 +990,48 @@ export async function chooseStorytellerInformationDecisions({
           team: player.team,
           alive: player.alive,
           poisoned: player.poisoned || player.id === poisonTarget,
-          information: (player.info ?? []).map((line) => players
-            .filter((person) => person.name)
-            .sort((a, b) => (b.name?.length ?? 0) - (a.name?.length ?? 0))
-            .reduce((text, person) => text.replaceAll(person.name!, `seat-${seatById.get(person.id)}`), line)),
+          information: (player.info ?? []).map((line) =>
+            players
+              .filter((person) => person.name)
+              .sort((a, b) => (b.name?.length ?? 0) - (a.name?.length ?? 0))
+              .reduce(
+                (text, person) =>
+                  text.replaceAll(
+                    person.name!,
+                    `seat-${seatById.get(person.id)}`,
+                  ),
+                line,
+              ),
+          ),
         })),
-        remainingTasks: (state.queue ?? []).map((task) => ({ seat: seatById.get(task.playerId), kind: task.kind })),
-        previousNightDeaths: (state.nightDeaths ?? []).map((id) => seatById.get(id)),
-        previousExecutionSeat: state.priorExecution ? seatById.get(state.priorExecution) : null,
+        remainingTasks: (state.queue ?? []).map((task) => ({
+          seat: seatById.get(task.playerId),
+          kind: task.kind,
+        })),
+        previousNightDeaths: (state.nightDeaths ?? []).map((id) =>
+          seatById.get(id),
+        ),
+        previousExecutionSeat: state.priorExecution
+          ? seatById.get(state.priorExecution)
+          : null,
       },
       decisions: context,
     }),
   ].join("\n\n");
-  console.info("Gemini Storyteller information request", { model, input: prompt });
+  console.info("Gemini Storyteller information request", {
+    model,
+    input: prompt,
+  });
 
   try {
     const response = await fetchGeminiWith503Retry(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
@@ -631,7 +1051,14 @@ export async function chooseStorytellerInformationDecisions({
                       secondTargetSeat: { type: "INTEGER" },
                       roleId: { type: "STRING" },
                     },
-                    required: ["playerSeat", "kind", "count", "firstTargetSeat", "secondTargetSeat", "roleId"],
+                    required: [
+                      "playerSeat",
+                      "kind",
+                      "count",
+                      "firstTargetSeat",
+                      "secondTargetSeat",
+                      "roleId",
+                    ],
                   },
                 },
               },
@@ -644,26 +1071,45 @@ export async function chooseStorytellerInformationDecisions({
       },
       timeoutMs,
     );
-    const body = await response.json().catch(() => null) as {
+    const body = (await response.json().catch(() => null)) as {
       error?: { message?: string };
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     } | null;
-    if (!response.ok) throw new Error(`HTTP ${response.status}: ${body?.error?.message ?? "Gemini request failed."}`);
-    const text = body?.candidates?.[0]?.content?.parts?.find((part) => part.text)?.text;
+    if (!response.ok)
+      throw new Error(
+        `HTTP ${response.status}: ${body?.error?.message ?? "Gemini request failed."}`,
+      );
+    const text = body?.candidates?.[0]?.content?.parts?.find(
+      (part) => part.text,
+    )?.text;
     if (!text) throw new Error("Gemini returned no information decisions.");
-    console.info("Gemini Storyteller information response", { model, output: text });
-    const parsed = z.object({
-      decisions: z.array(z.object({
-        playerSeat: z.number().int(),
-        kind: z.string(),
-        count: z.number().int(),
-        firstTargetSeat: z.number().int(),
-        secondTargetSeat: z.number().int(),
-        roleId: z.string(),
-      })),
-    }).parse(JSON.parse(text));
-    const result: NonNullable<StorytellerDecisionOverrides["playerInformation"]> = {};
-    const requestByKey = new Map(requests.map((request) => [`${request.playerSeat}:${request.kind}`, request]));
+    console.info("Gemini Storyteller information response", {
+      model,
+      output: text,
+    });
+    const parsed = z
+      .object({
+        decisions: z.array(
+          z.object({
+            playerSeat: z.number().int(),
+            kind: z.string(),
+            count: z.number().int(),
+            firstTargetSeat: z.number().int(),
+            secondTargetSeat: z.number().int(),
+            roleId: z.string(),
+          }),
+        ),
+      })
+      .parse(JSON.parse(text));
+    const result: NonNullable<
+      StorytellerDecisionOverrides["playerInformation"]
+    > = {};
+    const requestByKey = new Map(
+      requests.map((request) => [
+        `${request.playerSeat}:${request.kind}`,
+        request,
+      ]),
+    );
     for (const choice of parsed.decisions) {
       const request = requestByKey.get(`${choice.playerSeat}:${choice.kind}`);
       const player = request ? playerById.get(request.playerId) : undefined;
@@ -683,22 +1129,39 @@ export async function chooseStorytellerInformationDecisions({
           secondTargetPlayerId: order[choice.secondTargetSeat!],
           roleId: choice.roleId,
         };
-      } else if (request.kind === "undertaker" && request.legalRoleIds?.includes(choice.roleId ?? "")) {
+      } else if (
+        request.kind === "undertaker" &&
+        request.legalRoleIds?.includes(choice.roleId ?? "")
+      ) {
         result[player.id] = { roleId: choice.roleId };
       }
     }
     const complete = requests.every(({ playerId, playerSeat, kind }) => {
-      const request = requests.find((candidate) => candidate.playerId === playerId && candidate.playerSeat === playerSeat && candidate.kind === kind);
+      const request = requests.find(
+        (candidate) =>
+          candidate.playerId === playerId &&
+          candidate.playerSeat === playerSeat &&
+          candidate.kind === kind,
+      );
       if (!request || !result[playerId]) return false;
-      const choice = parsed.decisions.find((candidate) => candidate.playerSeat === playerSeat && candidate.kind === kind);
+      const choice = parsed.decisions.find(
+        (candidate) =>
+          candidate.playerSeat === playerSeat && candidate.kind === kind,
+      );
       return Boolean(choice);
     });
-    return { ...(Object.keys(result).length ? { playerInformation: result } : {}), ...(!complete ? { aiFailed: true } : {}) };
+    return {
+      ...(Object.keys(result).length ? { playerInformation: result } : {}),
+      ...(!complete ? { aiFailed: true } : {}),
+    };
   } catch (error) {
-    console.warn("Gemini Storyteller information unavailable; using seeded-random results.", {
-      model,
-      reason: error instanceof Error ? error.message : String(error),
-    });
+    console.warn(
+      "Gemini Storyteller information unavailable; using seeded-random results.",
+      {
+        model,
+        reason: error instanceof Error ? error.message : String(error),
+      },
+    );
     return { aiFailed: true };
   }
 }

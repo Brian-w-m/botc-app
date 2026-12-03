@@ -74,7 +74,8 @@ export default function ScriptSetup({
         ))}
       </ul>
       <p className="muted small">
-        {setupNote ?? "If the Baron is in play, two Outsiders replace two Townsfolk. This guide does not show whether the Baron is in play."}
+        {setupNote ??
+          "If the Baron is in play, two Outsiders replace two Townsfolk. This guide does not show whether the Baron is in play."}
       </p>
     </section>
   );

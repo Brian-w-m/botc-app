@@ -6,4 +6,7 @@ import { madnessBrewing } from "@/lib/games/madness-brewing";
  * Add rights-cleared server-side ruleset implementations here. Keep this list
  * empty until the approved content and its tested resolution code are available.
  */
-export const installedRulesets: GameRuleset[] = [troubleBrewing, madnessBrewing];
+export const installedRulesets: GameRuleset[] = [
+  troubleBrewing,
+  madnessBrewing,
+];

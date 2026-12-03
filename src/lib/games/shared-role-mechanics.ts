@@ -13,7 +13,11 @@ export type SharedRoleInfoDecision = {
   secondTargetPlayerId?: string;
   roleId?: string;
 };
-export type SharedRoleCatalogEntry = { id: string; name: string; team: SharedRoleTeam };
+export type SharedRoleCatalogEntry = {
+  id: string;
+  name: string;
+  team: SharedRoleTeam;
+};
 
 export function sharedOutsiderSetupModifier({
   minionRoleIds,
@@ -24,7 +28,10 @@ export function sharedOutsiderSetupModifier({
   demonRoleId?: string;
   demonModifiers?: Readonly<Record<string, number>>;
 }) {
-  return (minionRoleIds.includes("baron") ? 2 : 0) + (demonModifiers[demonRoleId ?? ""] ?? 0);
+  return (
+    (minionRoleIds.includes("baron") ? 2 : 0) +
+    (demonModifiers[demonRoleId ?? ""] ?? 0)
+  );
 }
 
 /** Shared status rule used by both scripts; script-specific false-belief roles are supplied by the caller. */
@@ -48,8 +55,7 @@ export function sharedRegistersAs(
     return player.team === team;
   }
   if (player.realRole === "spy") {
-    if (team === "Minion")
-      return player.team === "Minion" && random() >= 0.25;
+    if (team === "Minion") return player.team === "Minion" && random() >= 0.25;
     if (team === "Townsfolk" || team === "Outsider") {
       if (player.team === "Minion") return random() < 0.25;
       if (player.team === "Townsfolk" || player.team === "Outsider")
@@ -64,10 +70,11 @@ export function sharedRegistersAsEvil(
   random: () => number,
   decision?: boolean,
 ) {
-  if (player.poisoned) return player.team === "Minion" || player.team === "Demon";
+  if (player.poisoned)
+    return player.team === "Minion" || player.team === "Demon";
   if (player.realRole === "recluse") return decision ?? random() < 0.5;
   if (player.realRole === "spy")
-    return player.team === "Minion" ? decision ?? random() >= 0.25 : false;
+    return player.team === "Minion" ? (decision ?? random() >= 0.25) : false;
   return player.team === "Minion" || player.team === "Demon";
 }
 
@@ -91,12 +98,23 @@ export function sharedFortuneTellerResult({
   random: () => number;
 }) {
   if (impaired) return resultOverride ?? random() < 0.5;
-  if (targets.some((player) => demonRoleIds.includes(player.realRole) || redHerringIds.includes(player.id))) return true;
-  const possibleFalsePositive = targets.some((player) =>
-    (recluseMayRegisterAsDemon && player.realRole === "recluse" && !player.poisoned) ||
-    (goodMayRegisterAsDemon && (player.team === "Townsfolk" || player.team === "Outsider")),
+  if (
+    targets.some(
+      (player) =>
+        demonRoleIds.includes(player.realRole) ||
+        redHerringIds.includes(player.id),
+    )
+  )
+    return true;
+  const possibleFalsePositive = targets.some(
+    (player) =>
+      (recluseMayRegisterAsDemon &&
+        player.realRole === "recluse" &&
+        !player.poisoned) ||
+      (goodMayRegisterAsDemon &&
+        (player.team === "Townsfolk" || player.team === "Outsider")),
   );
-  return possibleFalsePositive ? resultOverride ?? random() < 0.5 : false;
+  return possibleFalsePositive ? (resultOverride ?? random() < 0.5) : false;
 }
 
 export function sharedSlayerTargetIsDemon({
@@ -114,7 +132,11 @@ export function sharedSlayerTargetIsDemon({
 }) {
   if (!slayerAbilityWorks || !target.alive) return false;
   if (demonRoleIds.includes(target.realRole)) return true;
-  return target.realRole === "recluse" && !target.poisoned && (recluseAsDemon ?? random() < 0.5);
+  return (
+    target.realRole === "recluse" &&
+    !target.poisoned &&
+    (recluseAsDemon ?? random() < 0.5)
+  );
 }
 
 export function sharedMayorWinsAtThree({
@@ -126,16 +148,22 @@ export function sharedMayorWinsAtThree({
   executedToday: boolean;
   hasMayorAbility?: (player: SharedRolePlayer) => boolean;
 }) {
-  return !executedToday &&
+  return (
+    !executedToday &&
     players.filter((player) => player.alive).length === 3 &&
-    players.some((player) => hasMayorAbility(player) && player.alive && !player.poisoned);
+    players.some(
+      (player) => hasMayorAbility(player) && player.alive && !player.poisoned,
+    )
+  );
 }
 
 export function sharedSaintWinsEvilOnExecution(
   player: SharedRolePlayer,
   cause: "demon" | "execution" | "slayer",
 ) {
-  return player.realRole === "saint" && cause === "execution" && !player.poisoned;
+  return (
+    player.realRole === "saint" && cause === "execution" && !player.poisoned
+  );
 }
 
 export function sharedEmpathCount({
@@ -147,7 +175,9 @@ export function sharedEmpathCount({
   random: () => number;
   registrations?: Record<string, boolean>;
 }) {
-  return neighbors.filter((player) => sharedRegistersAsEvil(player, random, registrations?.[player.id])).length;
+  return neighbors.filter((player) =>
+    sharedRegistersAsEvil(player, random, registrations?.[player.id]),
+  ).length;
 }
 
 export function sharedRavenkeeperRevealRole({
@@ -169,24 +199,30 @@ export function sharedRavenkeeperRevealRole({
   override?: string;
   random: () => number;
 }) {
-  if (impaired) return override && allRoleIds.includes(override) ? override : allRoleIds[Math.floor(random() * allRoleIds.length)];
+  if (impaired)
+    return override && allRoleIds.includes(override)
+      ? override
+      : allRoleIds[Math.floor(random() * allRoleIds.length)];
   if (target.realRole === "recluse" && !target.poisoned) {
-    const chosen = override && recluseRoleIds.includes(override) ? override : undefined;
-    return chosen || random() < 0.5 ? chosen ?? recluseRoleIds[Math.floor(random() * recluseRoleIds.length)] : actualRole;
+    const chosen =
+      override && recluseRoleIds.includes(override) ? override : undefined;
+    return chosen || random() < 0.5
+      ? (chosen ?? recluseRoleIds[Math.floor(random() * recluseRoleIds.length)])
+      : actualRole;
   }
   if (target.realRole === "spy" && !target.poisoned) {
-    const chosen = override && spyRoleIds.includes(override) ? override : undefined;
-    return chosen || random() < 0.25 ? chosen ?? spyRoleIds[Math.floor(random() * spyRoleIds.length)] : actualRole;
+    const chosen =
+      override && spyRoleIds.includes(override) ? override : undefined;
+    return chosen || random() < 0.25
+      ? (chosen ?? spyRoleIds[Math.floor(random() * spyRoleIds.length)])
+      : actualRole;
   }
   return actualRole;
 }
 
-export function sharedApplyPoisonerPick<T extends SharedRolePlayer & { poisonedBy?: string }>(
-  players: T[],
-  poisonerId: string,
-  targetId: string,
-  abilityWorks: boolean,
-) {
+export function sharedApplyPoisonerPick<
+  T extends SharedRolePlayer & { poisonedBy?: string },
+>(players: T[], poisonerId: string, targetId: string, abilityWorks: boolean) {
   for (const player of players) {
     if (player.poisonedBy === poisonerId) {
       player.poisoned = false;
@@ -200,7 +236,9 @@ export function sharedApplyPoisonerPick<T extends SharedRolePlayer & { poisonedB
   }
 }
 
-export function sharedPromoteToImp<T extends SharedRolePlayer & { role: string }>(player: T) {
+export function sharedPromoteToImp<
+  T extends SharedRolePlayer & { role: string },
+>(player: T) {
   player.realRole = "imp";
   player.role = "imp";
   player.team = "Demon";
@@ -211,8 +249,10 @@ export function sharedProtectedFromDemon(
   target: SharedRolePlayer,
   players: readonly SharedRolePlayer[],
   nightPicks: Record<string, string[]>,
-  hasSoldierAbility: (player: SharedRolePlayer) => boolean = (player) => player.realRole === "soldier",
-  hasMonkAbility: (player: SharedRolePlayer) => boolean = (player) => player.realRole === "monk",
+  hasSoldierAbility: (player: SharedRolePlayer) => boolean = (player) =>
+    player.realRole === "soldier",
+  hasMonkAbility: (player: SharedRolePlayer) => boolean = (player) =>
+    player.realRole === "monk",
 ) {
   return (
     (hasSoldierAbility(target) && !target.poisoned) ||
@@ -245,24 +285,31 @@ export function sharedEvilRegistrationChoices<T extends SharedRolePlayer>({
   );
   for (let mask = 0; mask < 2 ** ambiguous.length; mask++) {
     const choices = new Map(
-      ambiguous.map((player, index) => [player.id, Boolean(mask & (1 << index))]),
+      ambiguous.map((player, index) => [
+        player.id,
+        Boolean(mask & (1 << index)),
+      ]),
     );
     const isEvil = (player: T) =>
       choices.get(player.id) ??
       (player.team === "Minion" || player.team === "Demon");
-    const count = kind === "empath"
-      ? neighbors.filter(isEvil).length
-      : ring.reduce(
-          (total, player, index) =>
-            total + Number(isEvil(player) && isEvil(ring[(index + 1) % ring.length])),
-          0,
-        );
+    const count =
+      kind === "empath"
+        ? neighbors.filter(isEvil).length
+        : ring.reduce(
+            (total, player, index) =>
+              total +
+              Number(isEvil(player) && isEvil(ring[(index + 1) % ring.length])),
+            0,
+          );
     if (count === desiredCount) return Object.fromEntries(choices);
   }
   return undefined;
 }
 
-export function sharedStartingInformation<T extends SharedRolePlayer & { name: string }>({
+export function sharedStartingInformation<
+  T extends SharedRolePlayer & { name: string },
+>({
   players,
   order,
   actor,
@@ -287,22 +334,46 @@ export function sharedStartingInformation<T extends SharedRolePlayer & { name: s
   evilChoices: (count: number) => Record<string, boolean> | undefined;
   registersAs: (player: T, team: SharedRoleTeam) => boolean;
 }) {
-  const pick = <V,>(values: readonly V[]) => values[Math.floor(random() * values.length)];
-  const ring = order.map((id) => players.find((player) => player.id === id)!).filter(Boolean);
+  const pick = <V>(values: readonly V[]) =>
+    values[Math.floor(random() * values.length)];
+  const ring = order
+    .map((id) => players.find((player) => player.id === id)!)
+    .filter(Boolean);
   const roleById = new Map(roles.map((role) => [role.id, role]));
-  const team: SharedRoleTeam = kind === "washerwoman" ? "Townsfolk" : kind === "librarian" ? "Outsider" : "Minion";
+  const team: SharedRoleTeam =
+    kind === "washerwoman"
+      ? "Townsfolk"
+      : kind === "librarian"
+        ? "Outsider"
+        : "Minion";
   if (!abilityWorks) {
     if (kind === "chef") {
-      const maxCount = players.filter((player) => player.team === "Minion" || player.team === "Demon").length;
-      const count = decision?.count !== undefined && decision.count >= 0 && decision.count <= maxCount
-        ? decision.count
-        : Math.floor(random() * (maxCount + 1));
+      const maxCount = players.filter(
+        (player) => player.team === "Minion" || player.team === "Demon",
+      ).length;
+      const count =
+        decision?.count !== undefined &&
+        decision.count >= 0 &&
+        decision.count <= maxCount
+          ? decision.count
+          : Math.floor(random() * (maxCount + 1));
       return `You sense ${count} neighboring evil pair${count === 1 ? "" : "s"}.`;
     }
-    const first = players.find((player) => player.id === decision?.firstTargetPlayerId && player.id !== actor.id);
-    const second = players.find((player) => player.id === decision?.secondTargetPlayerId && player.id !== actor.id && player.id !== first?.id);
-    const selectedRole = decision?.roleId ? roleById.get(decision.roleId) : undefined;
-    if (first && second && selectedRole?.team === team) return `One of ${first.name} or ${second.name} is the ${selectedRole.name}.`;
+    const first = players.find(
+      (player) =>
+        player.id === decision?.firstTargetPlayerId && player.id !== actor.id,
+    );
+    const second = players.find(
+      (player) =>
+        player.id === decision?.secondTargetPlayerId &&
+        player.id !== actor.id &&
+        player.id !== first?.id,
+    );
+    const selectedRole = decision?.roleId
+      ? roleById.get(decision.roleId)
+      : undefined;
+    if (first && second && selectedRole?.team === team)
+      return `One of ${first.name} or ${second.name} is the ${selectedRole.name}.`;
     const candidates = players.filter((player) => player.id !== actor.id);
     const target = pick(candidates);
     const other = pick(candidates.filter((player) => player.id !== target.id));
@@ -310,34 +381,66 @@ export function sharedStartingInformation<T extends SharedRolePlayer & { name: s
     return `One of ${target.name} or ${other.name} is the ${shownRole.name}.`;
   }
   if (kind !== "chef") {
-    const first = players.find((player) => player.id === decision?.firstTargetPlayerId && player.id !== actor.id);
-    const second = players.find((player) => player.id === decision?.secondTargetPlayerId && player.id !== actor.id && player.id !== first?.id);
+    const first = players.find(
+      (player) =>
+        player.id === decision?.firstTargetPlayerId && player.id !== actor.id,
+    );
+    const second = players.find(
+      (player) =>
+        player.id === decision?.secondTargetPlayerId &&
+        player.id !== actor.id &&
+        player.id !== first?.id,
+    );
     const shown = decision?.roleId ? roleById.get(decision.roleId) : undefined;
-    const canRegister = first && (
-      first.realRole === "recluse" && !first.poisoned
+    const canRegister =
+      first &&
+      (first.realRole === "recluse" && !first.poisoned
         ? team === "Outsider" || team === "Minion"
         : first.realRole === "spy" && !first.poisoned
           ? true
-          : registersAs(first, team)
-    );
-    const validRole = first && shown && ((first.realRole === "recluse" || first.realRole === "spy") && !first.poisoned
-      ? shown.team === team
-      : shown.id === first.realRole);
-    if (first && second?.alive && shown && canRegister && validRole) return `One of ${first.name} or ${second.name} is the ${shown.name}.`;
+          : registersAs(first, team));
+    const validRole =
+      first &&
+      shown &&
+      ((first.realRole === "recluse" || first.realRole === "spy") &&
+      !first.poisoned
+        ? shown.team === team
+        : shown.id === first.realRole);
+    if (first && second?.alive && shown && canRegister && validRole)
+      return `One of ${first.name} or ${second.name} is the ${shown.name}.`;
     const candidates = players.filter((player) => player.id !== actor.id);
     const target = candidates.find((player) => registersAs(player, team));
-    if (!target) return kind === "librarian" ? "No Outsiders are in play." : "No information is available.";
-    const decoys = candidates.filter((player) => player.id !== target.id && player.alive);
+    if (!target)
+      return kind === "librarian"
+        ? "No Outsiders are in play."
+        : "No information is available.";
+    const decoys = candidates.filter(
+      (player) => player.id !== target.id && player.alive,
+    );
     const other = decoys.length ? pick(decoys) : target;
     let shownId = target.realRole;
-    if ((target.realRole === "recluse" || target.realRole === "spy") && !target.poisoned) {
+    if (
+      (target.realRole === "recluse" || target.realRole === "spy") &&
+      !target.poisoned
+    ) {
       const possible = roles.filter((role) => role.team === team);
       if (possible.length) shownId = pick(possible).id;
     }
     return `One of ${target.name} or ${other.name} is the ${roleById.get(shownId)?.name ?? shownId}.`;
   }
-  const overrides = decision?.count !== undefined ? evilChoices(decision.count) : undefined;
-  const count = ring.reduce((total, player, index) =>
-    total + Number(isEvil(player, overrides?.[player.id]) && isEvil(ring[(index + 1) % ring.length], overrides?.[ring[(index + 1) % ring.length].id])), 0);
+  const overrides =
+    decision?.count !== undefined ? evilChoices(decision.count) : undefined;
+  const count = ring.reduce(
+    (total, player, index) =>
+      total +
+      Number(
+        isEvil(player, overrides?.[player.id]) &&
+          isEvil(
+            ring[(index + 1) % ring.length],
+            overrides?.[ring[(index + 1) % ring.length].id],
+          ),
+      ),
+    0,
+  );
   return `You sense ${count} neighboring evil pair${count === 1 ? "" : "s"}.`;
 }

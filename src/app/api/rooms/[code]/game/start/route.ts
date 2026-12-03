@@ -8,12 +8,21 @@ import { getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 import { createGameRandomSeed, createSeededRandom } from "@/lib/games/random";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { scheduleBotAction } from "@/lib/games/bots";
-import { extractRecentTroubleBrewingLineups, selectTroubleBrewingLineup } from "@/lib/games/storyteller-setup";
+import {
+  extractRecentTroubleBrewingLineups,
+  selectTroubleBrewingLineup,
+} from "@/lib/games/storyteller-setup";
 import { chooseStorytellerSetupDecisions } from "@/lib/games/storyteller-decisions";
-import { chooseMadnessBrewingSetup, selectMadnessBrewingLineup } from "@/lib/games/madness-brewing-setup";
+import {
+  chooseMadnessBrewingSetup,
+  selectMadnessBrewingLineup,
+} from "@/lib/games/madness-brewing-setup";
 import { extractRecentMadnessBrewingLineups } from "@/lib/games/madness-brewing";
 
-const startSchema = z.object({ commandId: z.string().uuid(), rulesetId: z.string().optional() });
+const startSchema = z.object({
+  commandId: z.string().uuid(),
+  rulesetId: z.string().optional(),
+});
 
 export async function POST(
   request: Request,
@@ -57,7 +66,13 @@ export async function POST(
     logLabel: "Game start",
   });
   if (!loaded.ok) return loaded.response;
-  const { room, player: actor, game: existingGame, commandSeen, players: activePlayers } = loaded.context;
+  const {
+    room,
+    player: actor,
+    game: existingGame,
+    commandSeen,
+    players: activePlayers,
+  } = loaded.context;
   if (!actor.is_host)
     return NextResponse.json(
       { error: "Only the room creator can start this game." },
@@ -66,17 +81,25 @@ export async function POST(
 
   if (existingGame) {
     if (commandSeen) {
-      return NextResponse.json({ gameId: existingGame.id, version: existingGame.version, duplicate: true });
+      return NextResponse.json({
+        gameId: existingGame.id,
+        version: existingGame.version,
+        duplicate: true,
+      });
     }
-    return NextResponse.json({ error: "A game has already started in this room." }, { status: 409 });
+    return NextResponse.json(
+      { error: "A game has already started in this room." },
+      { status: 409 },
+    );
   }
 
-  const ruleset = getRuleset(parsed.data.rulesetId ?? TROUBLE_BREWING_RULESET_ID);
+  const ruleset = getRuleset(
+    parsed.data.rulesetId ?? TROUBLE_BREWING_RULESET_ID,
+  );
   if (!ruleset) {
     return NextResponse.json(
       {
-        error:
-          "That script is not installed on the server.",
+        error: "That script is not installed on the server.",
       },
       { status: 503 },
     );
@@ -105,21 +128,36 @@ export async function POST(
     .eq("ruleset_id", ruleset.id)
     .order("game_number", { ascending: false })
     .limit(20);
-  if (historyError) logSupabaseError("Recent game setups lookup failed", historyError);
-  const historyGames = (history ?? []).map((game) => ({ publicState: game.public_state }));
-  const recentLineups = ruleset.id === TROUBLE_BREWING_RULESET_ID
-    ? extractRecentTroubleBrewingLineups(historyGames)
-    : extractRecentMadnessBrewingLineups(historyGames);
-  const lineupSelection = ruleset.id === TROUBLE_BREWING_RULESET_ID
-    ? await selectTroubleBrewingLineup({ playerCount: activePlayers.length, random: createSeededRandom(`${seed}:opening-lineup`), recentLineups })
-    : await selectMadnessBrewingLineup({ playerCount: activePlayers.length, random: createSeededRandom(`${seed}:opening-lineup`), recentLineups });
+  if (historyError)
+    logSupabaseError("Recent game setups lookup failed", historyError);
+  const historyGames = (history ?? []).map((game) => ({
+    publicState: game.public_state,
+  }));
+  const recentLineups =
+    ruleset.id === TROUBLE_BREWING_RULESET_ID
+      ? extractRecentTroubleBrewingLineups(historyGames)
+      : extractRecentMadnessBrewingLineups(historyGames);
+  const lineupSelection =
+    ruleset.id === TROUBLE_BREWING_RULESET_ID
+      ? await selectTroubleBrewingLineup({
+          playerCount: activePlayers.length,
+          random: createSeededRandom(`${seed}:opening-lineup`),
+          recentLineups,
+        })
+      : await selectMadnessBrewingLineup({
+          playerCount: activePlayers.length,
+          random: createSeededRandom(`${seed}:opening-lineup`),
+          recentLineups,
+        });
   const gameParticipants = activePlayers.map((player) => ({
     id: player.id,
     displayName: player.display_name,
     isHost: player.is_host,
     isBot: player.is_bot,
   }));
-  let initializationOptions: GameInitializationOptions = { roleLineup: lineupSelection.roleLineup };
+  let initializationOptions: GameInitializationOptions = {
+    roleLineup: lineupSelection.roleLineup,
+  };
   let setupAiSucceeded = false;
   try {
     const previewState = ruleset.createInitialState(
@@ -130,11 +168,17 @@ export async function POST(
       },
     );
     if (ruleset.id === TROUBLE_BREWING_RULESET_ID) {
-      const choices = await chooseStorytellerSetupDecisions({ secretState: previewState.secretState });
+      const choices = await chooseStorytellerSetupDecisions({
+        secretState: previewState.secretState,
+      });
       initializationOptions = { ...initializationOptions, ...choices };
-      setupAiSucceeded = Boolean(choices) && !choices?.storytellerDecisions?.aiFailed;
+      setupAiSucceeded =
+        Boolean(choices) && !choices?.storytellerDecisions?.aiFailed;
     } else {
-      const choices = await chooseMadnessBrewingSetup({ secretState: previewState.secretState, random: createSeededRandom(`${seed}:opening-choices`) });
+      const choices = await chooseMadnessBrewingSetup({
+        secretState: previewState.secretState,
+        random: createSeededRandom(`${seed}:opening-choices`),
+      });
       initializationOptions = { ...initializationOptions, ...choices.options };
       setupAiSucceeded = choices.succeeded;
     }
@@ -149,15 +193,26 @@ export async function POST(
     .gt("session_expires_at", new Date().toISOString())
     .order("joined_at", { ascending: true });
   if (latestPlayersError) {
-    logSupabaseError("Lobby recheck after lineup selection failed", latestPlayersError);
-    return NextResponse.json({ error: "Could not confirm the lobby is unchanged." }, { status: 500 });
+    logSupabaseError(
+      "Lobby recheck after lineup selection failed",
+      latestPlayersError,
+    );
+    return NextResponse.json(
+      { error: "Could not confirm the lobby is unchanged." },
+      { status: 500 },
+    );
   }
   if (
     (latestPlayers ?? []).length !== activePlayers.length ||
-    (latestPlayers ?? []).some((player, index) => player.id !== activePlayers[index]?.id)
+    (latestPlayers ?? []).some(
+      (player, index) => player.id !== activePlayers[index]?.id,
+    )
   ) {
     return NextResponse.json(
-      { error: "The lobby changed while the opening lineup was being selected. Try starting again." },
+      {
+        error:
+          "The lobby changed while the opening lineup was being selected. Try starting again.",
+      },
       { status: 409 },
     );
   }
@@ -166,7 +221,13 @@ export async function POST(
     initialState = ruleset.createInitialState(
       gameParticipants,
       createSeededRandom(seed),
-      { ...initializationOptions, aiEnabled: lineupSelection.source === "gemini" && lineupSelection.balanceReviewSucceeded && setupAiSucceeded },
+      {
+        ...initializationOptions,
+        aiEnabled:
+          lineupSelection.source === "gemini" &&
+          lineupSelection.balanceReviewSucceeded &&
+          setupAiSucceeded,
+      },
     );
     initialState = scheduleBotAction(ruleset, initialState, Date.now() + 5000);
   } catch (cause) {

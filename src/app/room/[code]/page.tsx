@@ -39,7 +39,12 @@ type Lobby = {
   currentPlayerId: string;
   rulesetAvailable: boolean;
   rulesetPlayerRange: { min: number; max: number } | null;
-  availableRulesets: Array<{ id: string; name: string; minPlayers: number; maxPlayers: number }>;
+  availableRulesets: Array<{
+    id: string;
+    name: string;
+    minPlayers: number;
+    maxPlayers: number;
+  }>;
   game: {
     id: string;
     phase: string;
@@ -118,7 +123,13 @@ export default function RoomPage({
         throw new Error(result.error ?? "Unable to load the room.");
       }
       setLobby(result);
-      setSelectedRulesetId((current) => current || result.game?.rulesetId || result.availableRulesets?.[0]?.id || "");
+      setSelectedRulesetId(
+        (current) =>
+          current ||
+          result.game?.rulesetId ||
+          result.availableRulesets?.[0]?.id ||
+          "",
+      );
       setError("");
     } catch (cause) {
       setError(
@@ -249,7 +260,10 @@ export default function RoomPage({
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ commandId: createCommandId(), rulesetId: selectedRulesetId }),
+        body: JSON.stringify({
+          commandId: createCommandId(),
+          rulesetId: selectedRulesetId,
+        }),
       });
       const result = await response.json();
       if (!response.ok)
@@ -300,8 +314,12 @@ export default function RoomPage({
       .length ?? 0;
   const humanCount =
     lobby?.players.filter((player) => !player.is_bot).length ?? 0;
-  const selectedRuleset = lobby?.availableRulesets.find((ruleset) => ruleset.id === selectedRulesetId);
-  const selectedRange = selectedRuleset ? { min: selectedRuleset.minPlayers, max: selectedRuleset.maxPlayers } : lobby?.rulesetPlayerRange;
+  const selectedRuleset = lobby?.availableRulesets.find(
+    (ruleset) => ruleset.id === selectedRulesetId,
+  );
+  const selectedRange = selectedRuleset
+    ? { min: selectedRuleset.minPlayers, max: selectedRuleset.maxPlayers }
+    : lobby?.rulesetPlayerRange;
 
   return (
     <main className="app-shell">
@@ -326,7 +344,10 @@ export default function RoomPage({
             {lobby?.game ? "Your table" : "Gather around"}
           </h1>
           <p className="page-subtitle">
-            {lobby?.game?.rulesetId ?? selectedRuleset?.name ?? "Trouble Brewing"} · {lobby?.players.length ?? 0} players
+            {lobby?.game?.rulesetId ??
+              selectedRuleset?.name ??
+              "Trouble Brewing"}{" "}
+            · {lobby?.players.length ?? 0} players
           </p>
         </div>
       </header>
@@ -408,14 +429,28 @@ export default function RoomPage({
               <p className="muted small" style={{ margin: "5px 0 0" }}>
                 {selectedRange?.min ?? 5}–{selectedRange?.max ?? 15} seats
               </p>
-              {me?.is_host && (!lobby.game || lobby.game.phase === "finished") && (
-                <div className="field-group" style={{ marginTop: 16 }}>
-                  <label className="field-label" htmlFor="room-ruleset">Script</label>
-                  <select id="room-ruleset" className="field" value={selectedRulesetId} onChange={(event) => setSelectedRulesetId(event.target.value)}>
-                    {lobby.availableRulesets.map((ruleset) => <option key={ruleset.id} value={ruleset.id}>{ruleset.name}</option>)}
-                  </select>
-                </div>
-              )}
+              {me?.is_host &&
+                (!lobby.game || lobby.game.phase === "finished") && (
+                  <div className="field-group" style={{ marginTop: 16 }}>
+                    <label className="field-label" htmlFor="room-ruleset">
+                      Script
+                    </label>
+                    <select
+                      id="room-ruleset"
+                      className="field"
+                      value={selectedRulesetId}
+                      onChange={(event) =>
+                        setSelectedRulesetId(event.target.value)
+                      }
+                    >
+                      {lobby.availableRulesets.map((ruleset) => (
+                        <option key={ruleset.id} value={ruleset.id}>
+                          {ruleset.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               {me?.is_host &&
                 (!lobby.game || lobby.game.phase === "finished") && (
                   <div style={{ marginTop: 20 }}>
@@ -448,12 +483,9 @@ export default function RoomPage({
                     {selectedRange &&
                       lobby.players.length < selectedRange.min && (
                         <p className="muted small">
-                          Add{" "}
-                          {selectedRange.min - lobby.players.length}{" "}
-                          more seat
-                          {selectedRange.min -
-                            lobby.players.length ===
-                          1
+                          Add {selectedRange.min - lobby.players.length} more
+                          seat
+                          {selectedRange.min - lobby.players.length === 1
                             ? ""
                             : "s"}{" "}
                           to start.
@@ -570,8 +602,7 @@ export default function RoomPage({
                       onClick={() => void manageBot("add")}
                       disabled={
                         botBusy ||
-                        lobby.players.length >=
-                          (selectedRange?.max ?? 15)
+                        lobby.players.length >= (selectedRange?.max ?? 15)
                       }
                       className="btn btn--secondary btn--full"
                     >

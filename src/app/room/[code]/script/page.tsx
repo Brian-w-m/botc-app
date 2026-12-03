@@ -21,7 +21,9 @@ export default async function TroubleBrewingScriptPage({
   const code = rawCode.toUpperCase();
   const isMadness = ruleset === "madness-brewing";
   const roles = isMadness ? madnessBrewingRoles : troubleBrewingRoles;
-  const counts = isMadness ? madnessBrewingSetupCounts : troubleBrewingSetupCounts;
+  const counts = isMadness
+    ? madnessBrewingSetupCounts
+    : troubleBrewingSetupCounts;
   const scriptName = isMadness ? "Madness Brewing" : "Trouble Brewing";
   const gameHref = "/room/" + code + "/play";
 
@@ -47,7 +49,11 @@ export default async function TroubleBrewingScriptPage({
           gameHref={gameHref}
           roomCode={code}
           hasRedHerring={!isMadness}
-          setupNote={isMadness ? "Character abilities can modify these base counts. The Baron adds two Outsiders, the Fang Gu adds one, and the Vigormortis removes one." : undefined}
+          setupNote={
+            isMadness
+              ? "Character abilities can modify these base counts. The Baron adds two Outsiders, the Fang Gu adds one, and the Vigormortis removes one."
+              : undefined
+          }
         />
       </div>
     </main>

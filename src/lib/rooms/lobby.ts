@@ -1,6 +1,10 @@
 import "server-only";
 import type { JsonValue } from "@/domain/game/types";
-import { getInstalledRulesets, getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
+import {
+  getInstalledRulesets,
+  getRuleset,
+  TROUBLE_BREWING_RULESET_ID,
+} from "@/lib/games/rulesets";
 
 /** Shape returned by the `lobby_view_json` SQL function. */
 export type LobbyViewRow = {
@@ -44,7 +48,12 @@ export function toLobbyResponse(view: LobbyViewRow) {
     room: view.room,
     players: view.players,
     currentPlayerId: view.current_player_id,
-    availableRulesets: getInstalledRulesets().map((item) => ({ id: item.id, name: item.name ?? item.id, minPlayers: item.minPlayers, maxPlayers: item.maxPlayers })),
+    availableRulesets: getInstalledRulesets().map((item) => ({
+      id: item.id,
+      name: item.name ?? item.id,
+      minPlayers: item.minPlayers,
+      maxPlayers: item.maxPlayers,
+    })),
     rulesetAvailable: ruleset !== null,
     rulesetPlayerRange: ruleset
       ? { min: ruleset.minPlayers, max: ruleset.maxPlayers }

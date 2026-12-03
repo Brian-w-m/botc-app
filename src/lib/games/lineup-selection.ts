@@ -17,7 +17,8 @@ export function chooseBalancedLineup({
   recentLineups: string[][];
   random: () => number;
 }) {
-  if (!scoredLineups.length) throw new Error("No scored lineups were provided.");
+  if (!scoredLineups.length)
+    throw new Error("No scored lineups were provided.");
   const roleById = new Map(roles.map((role) => [role.id, role]));
   const demonRoles = roles.filter((role) => role.team === "Demon");
   const demonIds = new Set(demonRoles.map((role) => role.id));
@@ -35,25 +36,54 @@ export function chooseBalancedLineup({
     }
   }
 
-  const availableDemons = [...new Set(scoredLineups.flatMap(({ lineup }) => lineup.filter((id) => demonIds.has(id))))];
-  const leastPlayedDemonCount = Math.min(...availableDemons.map((id) => demonCounts.get(id) ?? 0));
-  const leastPlayedDemons = availableDemons.filter((id) => (demonCounts.get(id) ?? 0) === leastPlayedDemonCount);
-  const selectedDemon = leastPlayedDemons.length ? pick(leastPlayedDemons, random) : undefined;
+  const availableDemons = [
+    ...new Set(
+      scoredLineups.flatMap(({ lineup }) =>
+        lineup.filter((id) => demonIds.has(id)),
+      ),
+    ),
+  ];
+  const leastPlayedDemonCount = Math.min(
+    ...availableDemons.map((id) => demonCounts.get(id) ?? 0),
+  );
+  const leastPlayedDemons = availableDemons.filter(
+    (id) => (demonCounts.get(id) ?? 0) === leastPlayedDemonCount,
+  );
+  const selectedDemon = leastPlayedDemons.length
+    ? pick(leastPlayedDemons, random)
+    : undefined;
   const demonCandidates = selectedDemon
     ? scoredLineups.filter(({ lineup }) => lineup.includes(selectedDemon))
     : scoredLineups;
   const roleCountsByTeam = new Map<string, number>();
-  for (const role of roles) roleCountsByTeam.set(role.team, (roleCountsByTeam.get(role.team) ?? 0) + 1);
+  for (const role of roles)
+    roleCountsByTeam.set(role.team, (roleCountsByTeam.get(role.team) ?? 0) + 1);
 
   const balancedCandidates = demonCandidates.map((candidate) => ({
     ...candidate,
-    balanceScore: getRoleExposureScore(candidate.lineup, roleById, roleCountsByTeam, playedCounts, teamSlotCounts),
+    balanceScore: getRoleExposureScore(
+      candidate.lineup,
+      roleById,
+      roleCountsByTeam,
+      playedCounts,
+      teamSlotCounts,
+    ),
   }));
 
-  const bestBalanceScore = Math.max(...balancedCandidates.map((candidate) => candidate.balanceScore));
-  const balanceShortlist = balancedCandidates.filter((candidate) => candidate.balanceScore >= bestBalanceScore - 0.5);
+  const bestBalanceScore = Math.max(
+    ...balancedCandidates.map((candidate) => candidate.balanceScore),
+  );
+  const balanceShortlist = balancedCandidates.filter(
+    (candidate) => candidate.balanceScore >= bestBalanceScore - 0.5,
+  );
   balanceShortlist.sort((a, b) => b.score - a.score);
-  return pick(balanceShortlist.slice(0, Math.max(1, Math.ceil(balanceShortlist.length / 3))), random).lineup;
+  return pick(
+    balanceShortlist.slice(
+      0,
+      Math.max(1, Math.ceil(balanceShortlist.length / 3)),
+    ),
+    random,
+  ).lineup;
 }
 
 export function generateSingleRoleSwapCandidates({
@@ -66,15 +96,22 @@ export function generateSingleRoleSwapCandidates({
   isLegal: (candidate: string[]) => boolean;
 }) {
   const roleById = new Map(roles.map((role) => [role.id, role]));
-  const candidates = new Map<string, string[]>([[[...lineup].sort().join(","), lineup]]);
+  const candidates = new Map<string, string[]>([
+    [[...lineup].sort().join(","), lineup],
+  ]);
   for (let index = 0; index < lineup.length; index++) {
     const currentRole = roleById.get(lineup[index]);
     if (!currentRole || currentRole.team === "Demon") continue;
     for (const replacement of roles) {
-      if (replacement.team !== currentRole.team || lineup.includes(replacement.id)) continue;
+      if (
+        replacement.team !== currentRole.team ||
+        lineup.includes(replacement.id)
+      )
+        continue;
       const candidate = [...lineup];
       candidate[index] = replacement.id;
-      if (isLegal(candidate)) candidates.set([...candidate].sort().join(","), candidate);
+      if (isLegal(candidate))
+        candidates.set([...candidate].sort().join(","), candidate);
     }
   }
   return [...candidates.values()];
@@ -106,14 +143,26 @@ export function chooseOppositeFavoredLineup({
     }
   }
   const roleCountsByTeam = new Map<string, number>();
-  for (const role of roles) roleCountsByTeam.set(role.team, (roleCountsByTeam.get(role.team) ?? 0) + 1);
+  for (const role of roles)
+    roleCountsByTeam.set(role.team, (roleCountsByTeam.get(role.team) ?? 0) + 1);
   const assessedWithBalance = assessedLineups.map((candidate) => ({
     ...candidate,
-    balanceScore: getRoleExposureScore(candidate.lineup, roleById, roleCountsByTeam, playedCounts, teamSlotCounts),
+    balanceScore: getRoleExposureScore(
+      candidate.lineup,
+      roleById,
+      roleCountsByTeam,
+      playedCounts,
+      teamSlotCounts,
+    ),
   }));
   const originalKey = [...originalLineup].sort().join(",");
-  const original = assessedWithBalance.find((candidate) => [...candidate.lineup].sort().join(",") === originalKey);
-  if (!original) throw new Error("The final balance review did not score the original lineup.");
+  const original = assessedWithBalance.find(
+    (candidate) => [...candidate.lineup].sort().join(",") === originalKey,
+  );
+  if (!original)
+    throw new Error(
+      "The final balance review did not score the original lineup.",
+    );
   const favoredTeam = getFavoredTeam(original.goodAdvantage);
   if (favoredTeam === "balanced") {
     return {
@@ -125,10 +174,11 @@ export function chooseOppositeFavoredLineup({
     };
   }
   const targetTeam = favoredTeam === "good" ? "evil" : "good";
-  const eligible = assessedWithBalance.filter((candidate) =>
-    [...candidate.lineup].sort().join(",") !== originalKey &&
-    candidate.balanceScore >= original.balanceScore - 0.5 &&
-    getFavoredTeam(candidate.goodAdvantage) === targetTeam,
+  const eligible = assessedWithBalance.filter(
+    (candidate) =>
+      [...candidate.lineup].sort().join(",") !== originalKey &&
+      candidate.balanceScore >= original.balanceScore - 0.5 &&
+      getFavoredTeam(candidate.goodAdvantage) === targetTeam,
   );
   if (!eligible.length) {
     return {
@@ -139,10 +189,13 @@ export function chooseOppositeFavoredLineup({
       adjusted: false,
     };
   }
-  const closestToEven = targetTeam === "good"
-    ? Math.min(...eligible.map((candidate) => candidate.goodAdvantage))
-    : Math.max(...eligible.map((candidate) => candidate.goodAdvantage));
-  const best = eligible.filter((candidate) => candidate.goodAdvantage === closestToEven);
+  const closestToEven =
+    targetTeam === "good"
+      ? Math.min(...eligible.map((candidate) => candidate.goodAdvantage))
+      : Math.max(...eligible.map((candidate) => candidate.goodAdvantage));
+  const best = eligible.filter(
+    (candidate) => candidate.goodAdvantage === closestToEven,
+  );
   const selected = pick(best, random);
   return {
     lineup: selected.lineup,
@@ -171,7 +224,10 @@ function getRoleExposureScore(
     const role = roleById.get(id);
     if (!role) return total;
     const teamRoleCount = roleCountsByTeam.get(role.team) ?? 1;
-    const expected = Math.max(1, (teamSlotCounts.get(role.team) ?? 0) / teamRoleCount);
+    const expected = Math.max(
+      1,
+      (teamSlotCounts.get(role.team) ?? 0) / teamRoleCount,
+    );
     const actual = playedCounts.get(id) ?? 0;
     return total + Math.max(-1, Math.min(1, (expected - actual) / expected));
   }, 0);
