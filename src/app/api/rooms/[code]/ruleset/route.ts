@@ -54,34 +54,31 @@ export async function PATCH(
       { status: 403 },
     );
 
-  const { error } = await supabase.rpc("select_room_ruleset", {
-    p_room_id: room.id,
-    p_host_player_id: host.id,
-    p_ruleset_id: body.data.rulesetId,
-  });
+  const { data: updatedRoom, error } = await supabase
+    .from("rooms")
+    .update({
+      ruleset_id: body.data.rulesetId,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", room.id)
+    .in("status", ["lobby", "finished"])
+    .select("id")
+    .maybeSingle();
   if (error) {
-    if (error.code === "42501")
-      return NextResponse.json(
-        { error: "Only the host can choose the script." },
-        { status: 403 },
-      );
-    if (error.code === "P0001" && error.message === "ROOM_NOT_SELECTABLE")
-      return NextResponse.json(
-        {
-          error:
-            "The script can only be changed while the room is waiting for a game.",
-        },
-        { status: 409 },
-      );
     logSupabaseError("Script selection failed", error);
     return NextResponse.json(
-      {
-        error:
-          "Could not save the script selection. Apply supabase/migrations/0015_room_ruleset_selection.sql if it has not been applied.",
-      },
+      { error: "Could not save the script selection." },
       { status: 500 },
     );
   }
+  if (!updatedRoom)
+    return NextResponse.json(
+      {
+        error:
+          "The script can only be changed while the room is waiting for a game.",
+      },
+      { status: 409 },
+    );
 
   publishRoomVersionAfterResponse(supabase, room.id, Date.now());
   const { data: view, error: viewError } = await supabase.rpc(
