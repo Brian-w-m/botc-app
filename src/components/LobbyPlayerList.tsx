@@ -34,11 +34,6 @@ export default function LobbyPlayerList({
 
   return (
     <>
-      {canReorder && (
-        <p className="muted small" style={{ marginTop: 8 }}>
-          Drag the dots to reorder players.
-        </p>
-      )}
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}
       </p>

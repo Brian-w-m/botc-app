@@ -591,6 +591,7 @@ a {
   }
 
   .player-row__identity {
+    flex: 2;
     gap: 8px;
   }
 
@@ -601,14 +602,19 @@ a {
   }
 
   .player-row__actions {
+    display: flex;
+    flex: 1;
+    min-width: max-content;
     gap: 6px;
   }
 
   .player-row__ready {
+    flex: 1 0 auto;
     width: auto;
+    min-width: max-content;
     min-height: 28px;
     justify-content: center;
-    padding: 2px 4px;
+    padding: 2px 0;
     font-size: 13px;
   }
 
