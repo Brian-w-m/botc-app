@@ -295,10 +295,10 @@ export default function RoomPage({
     setError("");
     try {
       const endpoint = lobby?.game?.phase === "finished" ? "restart" : "start";
-      const body: { commandId: string; rulesetId?: string } = {
+      const body: { commandId: string; rulesetId: string } = {
         commandId: createCommandId(),
+        rulesetId: selectedRulesetId,
       };
-      if (endpoint === "restart") body.rulesetId = selectedRulesetId;
       const response = await fetch(`/api/rooms/${code}/game/${endpoint}`, {
         method: "POST",
         headers: {
@@ -420,13 +420,10 @@ export default function RoomPage({
   const selectedRulesetRange = selectedRuleset
     ? { min: selectedRuleset.minPlayers, max: selectedRuleset.maxPlayers }
     : lobby?.rulesetPlayerRange;
-  const isRestarting = lobby?.game?.phase === "finished";
   const canReorderSeats = Boolean(
     me?.is_host && (!lobby?.game || lobby.game.phase === "finished"),
   );
-  const selectedScriptAvailable = isRestarting
-    ? Boolean(selectedRuleset)
-    : Boolean(selectedRuleset || lobby?.rulesetAvailable);
+  const selectedScriptAvailable = Boolean(selectedRuleset);
 
   return (
     <main className="app-shell">

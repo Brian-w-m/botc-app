@@ -1551,6 +1551,8 @@ export function createClocktowerScript({
     }
     const projectedInfo = isCannibal
       ? info.map((value) => {
+          if (value.startsWith("Your grandchild is "))
+            return value.replace("Your grandchild is ", "Your information: ");
           const match = value.match(/^(.+?)(?: \(Night (\d+)\))?: (.*)$/);
           if (!match || !roles.some((candidate) => candidate.name === match[1]))
             return value;

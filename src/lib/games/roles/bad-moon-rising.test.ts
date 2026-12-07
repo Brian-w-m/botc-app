@@ -8,6 +8,7 @@ import { troubleBrewingRoles } from "../trouble-brewing";
 import { assassin } from "./assassin";
 import { exorcist } from "./exorcist";
 import { grandmother } from "./grandmother";
+import { cannibal, cannibalHooks } from "./cannibal";
 import { innkeeper } from "./innkeeper";
 import { minstrel } from "./minstrel";
 import { sailor } from "./sailor";
@@ -220,6 +221,51 @@ const { ruleset: interactionRules } = createClocktowerScript({
   },
 });
 
+const cannibalGrandmotherRoles = [grandmother, cannibal, chambermaid, fool, teaLady, goon, assassin, roles[4]];
+const { ruleset: cannibalGrandmotherRules } = createClocktowerScript({
+  id: "cannibal-grandmother-test",
+  version: "1.0.0",
+  name: "Cannibal Grandmother Test",
+  minPlayers: 8,
+  maxPlayers: 8,
+  roles: cannibalGrandmotherRoles,
+  counts: { 8: [5, 1, 1, 1] },
+  apparentRole: (s, p) => (p.realRole === "cannibal" && s.cannibalRole ? s.cannibalRole : p.realRole),
+  nightOrder: { first: ["grandmother", "imp"], other: ["grandmother", "imp"] },
+});
+
+function cannibalAfterEatingGrandmother() {
+  const lineup = ["grandmother", "cannibal", "chambermaid", "fool", "tea-lady", "goon", "assassin", "imp"];
+  const participants = lineup.map((_, index) => ({
+    id: `cg${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const initial = cannibalGrandmotherRules.createInitialState(participants, () => 0, { roleLineup: lineup });
+  const state = secret(initial);
+  state.players = lineup.map((role) => state.players.find(({ realRole }) => realRole === role)!);
+  state.order = state.players.map(({ id }) => id);
+  const grandmotherPlayer = state.players[0];
+  state.phase = "day";
+  state.dayStage = "nominations";
+  state.firstNight = false;
+  state.current = null;
+  state.queue = [];
+  state.executionBlock = grandmotherPlayer.id;
+  state.executionBlockVotes = 1;
+  state.executionBlockTied = false;
+  state.executedToday = false;
+
+  const game = cannibalGrandmotherRules.applyCommand(
+    initial,
+    participants[0],
+    { type: "CLOSE_NOMINATIONS" },
+    () => 0,
+  ).state;
+  const next = secret(game);
+  return { game, next, participants };
+}
+
 function startInteractionGame() {
   const seats = interactionRoles.map((_, index) => ({
     id: `p${index}`,
@@ -282,6 +328,52 @@ it.each([false, true])("triggers the Grandmother only when sober (poisoned: %s)"
   const after = choose(ready, "imp", { targetPlayerId: child.id });
   expect(player("grandmother", after).alive).toBe(poisoned);
   expect(secret(after).nightDeaths).toEqual(poisoned ? [child.name] : [child.name, grandma.name]);
+});
+
+it("gives a Cannibal Grandmother a living grandchild and links the Demon kill", () => {
+  const { game, next, participants } = cannibalAfterEatingGrandmother();
+  const cannibalPlayer = next.players.find(({ realRole }) => realRole === "cannibal")!;
+  const grandchild = next.players.find(({ id }) => id === cannibalPlayer.grandchildId)!;
+
+  expect(cannibalPlayer.abilityRole).toBe("grandmother");
+  expect(grandchild).toMatchObject({ realRole: "chambermaid", alive: true });
+  const privateView = cannibalGrandmotherRules.projectPrivateState(game.secretState, cannibalPlayer.id);
+  expect(privateView?.information.at(-1)).toContain("Your information:");
+  expect(privateView?.information.at(-1)).not.toMatch(/grandmother|grandchild/i);
+
+  const imp = next.players.find(({ realRole }) => realRole === "imp")!;
+  const killed = cannibalGrandmotherRules.applyCommand(
+    game,
+    participants.find(({ id }) => id === imp.id)!,
+    { type: "NIGHT_CHOOSE", targetPlayerId: grandchild.id },
+    () => 0,
+  ).state;
+  expect(secret(killed).players.find(({ id }) => id === grandchild.id)?.alive).toBe(false);
+  expect(secret(killed).players.find(({ id }) => id === cannibalPlayer.id)?.alive).toBe(false);
+});
+
+it("clears a Cannibal's Grandmother link at the next execution", () => {
+  const p = {
+    id: "cannibal",
+    name: "Cannibal",
+    realRole: "cannibal",
+    abilityRole: "grandmother",
+    grandchildId: "child",
+    onceUsed: true,
+    poisoned: false,
+  };
+  const context = {
+    s: { cannibalRole: "grandmother" },
+    p,
+    target: { realRole: "goon", team: "Outsider" },
+    cause: "execution",
+    random: () => 0,
+    services: {},
+  } as unknown as Parameters<NonNullable<typeof cannibalHooks.afterDeath>>[0];
+
+  cannibalHooks.afterDeath?.(context);
+  expect(p).toMatchObject({ abilityRole: "goon", onceUsed: false, poisoned: false });
+  expect(p).not.toHaveProperty("grandchildId");
 });
 
 const drunkennessRoles = [sailor, innkeeper, minstrel, fool, chambermaid, assassin, roles[4]];

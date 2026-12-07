@@ -20,7 +20,10 @@ import {
 import { extractRecentMadnessBrewingLineups } from "@/lib/games/madness-brewing";
 import { MADNESS_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 
-const startSchema = z.object({ commandId: z.string().uuid() });
+const startSchema = z.object({
+  commandId: z.string().uuid(),
+  rulesetId: z.string().optional(),
+});
 
 export async function POST(
   request: Request,
@@ -91,7 +94,9 @@ export async function POST(
     );
   }
 
-  const ruleset = getRuleset(room.ruleset_id ?? TROUBLE_BREWING_RULESET_ID);
+  const ruleset = getRuleset(
+    parsed.data.rulesetId ?? room.ruleset_id ?? TROUBLE_BREWING_RULESET_ID,
+  );
   if (!ruleset) {
     return NextResponse.json(
       {

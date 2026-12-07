@@ -999,6 +999,49 @@ describe("Trouble Brewing character audit", () => {
     expect((passed.state.secretState as unknown as TestSecret).currentVoterId).toBe("p3");
   });
 
+  it("lets only the host start voting and enforces the five-second buffer", () => {
+    const secret = makeGame(["washerwoman", "librarian", "imp", "baron", "saint"]);
+    secret.phase = "day";
+    secret.dayStage = "nominations";
+    secret.currentNominee = secret.players[1].id;
+    secret.nominationStage = "accusation-defense";
+    secret.nominationEndsAt = Date.now() - 1;
+    const command = {
+      type: "ADVANCE_NOMINATION" as const,
+      nomineeId: secret.currentNominee,
+      stage: "accusation-defense" as const,
+    };
+
+    expect(troubleBrewing.projectPublicState(secret as unknown as JsonValue)).toMatchObject({
+      nominationStage: "accusation-defense",
+    });
+    expect(() => troubleBrewing.applyCommand(asGame(secret), actor(secret.players[1]), command, () => 0.4)).toThrow(
+      /only the host/i,
+    );
+
+    const countdown = troubleBrewing.applyCommand(asGame(secret), actor(secret.players[0]), command, () => 0.4);
+    const waiting = countdown.state.secretState as unknown as TestSecret;
+    expect(waiting.nominationStage).toBe("vote-countdown");
+    expect(waiting.nominationEndsAt).toBeGreaterThan(Date.now());
+    expect(() =>
+      troubleBrewing.applyCommand(
+        asGame(waiting),
+        actor(waiting.players[0]),
+        { ...command, stage: "vote-countdown" },
+        () => 0.4,
+      ),
+    ).toThrow(/five-second vote buffer/i);
+
+    waiting.nominationEndsAt = Date.now() - 1;
+    const voting = troubleBrewing.applyCommand(
+      asGame(waiting),
+      actor(waiting.players[0]),
+      { ...command, stage: "vote-countdown" },
+      () => 0.4,
+    );
+    expect((voting.state.secretState as unknown as TestSecret).nominationStage).toBe("voting");
+  });
+
   it("keeps nominations open after a vote and executes only the highest vote getter when the host closes", () => {
     const secret = makeGame(["washerwoman", "librarian", "imp", "baron", "saint"]);
     secret.phase = "day";
