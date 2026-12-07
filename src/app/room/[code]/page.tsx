@@ -89,6 +89,7 @@ export default function RoomPage({
   const [readyBusy, setReadyBusy] = useState(false);
   const [leaveBusy, setLeaveBusy] = useState(false);
   const [startBusy, setStartBusy] = useState(false);
+  const [scriptBusy, setScriptBusy] = useState(false);
   const [botBusy, setBotBusy] = useState(false);
   const [seatingBusy, setSeatingBusy] = useState(false);
   const [seatingAnnouncement, setSeatingAnnouncement] = useState("");
@@ -130,8 +131,8 @@ export default function RoomPage({
       setSelectedRulesetId(
         (current) =>
           current ||
-          result.game?.rulesetId ||
           result.rulesetId ||
+          result.game?.rulesetId ||
           result.availableRulesets?.[0]?.id ||
           "",
       );
@@ -224,6 +225,41 @@ export default function RoomPage({
       setError(
         "Copy wasn’t available. Share this room code with your friends.",
       );
+    }
+  }
+
+  async function selectRuleset(rulesetId: string) {
+    const previousRulesetId = selectedRulesetId;
+    setSelectedRulesetId(rulesetId);
+    setScriptBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/rooms/${code}/ruleset`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ rulesetId }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error ?? "Unable to save the script choice.");
+      if (result.lobby) {
+        setLobby(result.lobby);
+        setSelectedRulesetId(result.lobby.rulesetId ?? rulesetId);
+      } else {
+        await refresh();
+      }
+    } catch (cause) {
+      setSelectedRulesetId(previousRulesetId);
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to save the script choice.",
+      );
+    } finally {
+      setScriptBusy(false);
     }
   }
 
@@ -390,7 +426,7 @@ export default function RoomPage({
   );
   const selectedScriptAvailable = isRestarting
     ? Boolean(selectedRuleset)
-    : Boolean(lobby?.rulesetAvailable);
+    : Boolean(selectedRuleset || lobby?.rulesetAvailable);
 
   return (
     <main className="app-shell">
@@ -506,36 +542,34 @@ export default function RoomPage({
               {me?.is_host &&
                 (!lobby.game || lobby.game.phase === "finished") && (
                   <div style={{ marginTop: 20 }}>
-                    {lobby.game?.phase === "finished" && (
-                      <div className="field-group" style={{ marginBottom: 16 }}>
-                        <label
-                          className="field-label"
-                          htmlFor="next-game-script"
-                        >
-                          Script for next game
-                        </label>
-                        <select
-                          id="next-game-script"
-                          className="field"
-                          value={selectedRulesetId}
-                          onChange={(event) =>
-                            setSelectedRulesetId(event.target.value)
-                          }
-                          disabled={startBusy}
-                        >
-                          {lobby.availableRulesets.map((ruleset) => (
-                            <option key={ruleset.id} value={ruleset.id}>
-                              {ruleset.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
+                    <div className="field-group" style={{ marginBottom: 16 }}>
+                      <label className="field-label" htmlFor="lobby-script">
+                        {lobby.game?.phase === "finished"
+                          ? "Script for next game"
+                          : "Script"}
+                      </label>
+                      <select
+                        id="lobby-script"
+                        className="field"
+                        value={selectedRulesetId}
+                        onChange={(event) =>
+                          void selectRuleset(event.target.value)
+                        }
+                        disabled={startBusy || scriptBusy}
+                      >
+                        {lobby.availableRulesets.map((ruleset) => (
+                          <option key={ruleset.id} value={ruleset.id}>
+                            {ruleset.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                     <button
                       onClick={() => void startGame()}
                       className="btn btn--full"
                       disabled={
                         startBusy ||
+                        scriptBusy ||
                         seatingBusy ||
                         !selectedScriptAvailable ||
                         !selectedRulesetRange ||
@@ -551,9 +585,7 @@ export default function RoomPage({
                         ? "Start a new game"
                         : "Start game"}
                     </button>
-                    {(lobby.game?.phase === "finished"
-                      ? !selectedRuleset
-                      : !lobby.rulesetAvailable) && (
+                    {!selectedScriptAvailable && (
                       <p className="muted small">
                         The selected script is unavailable on the server.
                       </p>

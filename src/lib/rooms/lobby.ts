@@ -49,7 +49,7 @@ export type LobbyViewRow = {
 /** The lobby payload the room page renders. */
 export function toLobbyResponse(view: LobbyViewRow) {
   const rulesetId =
-    view.game?.ruleset_id ?? view.room.ruleset_id ?? TROUBLE_BREWING_RULESET_ID;
+    view.room.ruleset_id ?? view.game?.ruleset_id ?? TROUBLE_BREWING_RULESET_ID;
   const ruleset = getRuleset(rulesetId);
   return {
     room: view.room,

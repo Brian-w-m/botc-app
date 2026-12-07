@@ -5,18 +5,8 @@ import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
 import { rememberPlayerSession } from "@/lib/rooms/client-session";
 
-import {
-  getScriptOption,
-  scriptOptions,
-  TROUBLE_BREWING_RULESET_ID,
-} from "@/lib/games/script-options";
-
 export default function CreateRoomPage() {
   const [name, setName] = useState("");
-  const [rulesetId, setRulesetId] = useState<string>(
-    TROUBLE_BREWING_RULESET_ID,
-  );
-  const script = getScriptOption(rulesetId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -28,7 +18,7 @@ export default function CreateRoomPage() {
       const response = await fetch("/api/rooms", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hostName: name.trim(), rulesetId }),
+        body: JSON.stringify({ hostName: name.trim() }),
       });
       const result = await response.json();
       if (!response.ok) {
@@ -60,8 +50,8 @@ export default function CreateRoomPage() {
           </Link>
           <h1 className="page-title page-title--display">Start a table</h1>
           <p className="page-subtitle">
-            Choose a script for your group. Nightfall runs the Storyteller flow
-            while you play.
+            Create a room, invite your group, then choose a script in the lobby
+            before starting the game.
           </p>
         </div>
       </header>
@@ -72,27 +62,6 @@ export default function CreateRoomPage() {
             phones.
           </p>
           <form onSubmit={createRoom}>
-            <div className="field-group">
-              <label htmlFor="script" className="field-label">
-                Script
-              </label>
-              <select
-                id="script"
-                className="field"
-                value={rulesetId}
-                onChange={(event) => setRulesetId(event.target.value)}
-                disabled={busy}
-              >
-                {Object.entries(scriptOptions).map(([id, option]) => (
-                  <option key={id} value={id}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
-              <p className="field-help">
-                {script.minPlayers}–{script.maxPlayers} players
-              </p>
-            </div>
             <div className="field-group">
               <label htmlFor="hostName" className="field-label">
                 Your display name
