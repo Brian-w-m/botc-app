@@ -140,7 +140,9 @@ export async function POST(
     );
 
   const seed = createGameRandomSeed();
-  let setupOptions: GameInitializationOptions = {};
+  let setupOptions: GameInitializationOptions = {
+    seatingOrder: players.map((player) => player.id),
+  };
   let lineupSource: "gemini" | "seeded-random-fallback" =
     "seeded-random-fallback";
   let balanceReviewSucceeded = false;
@@ -180,7 +182,7 @@ export async function POST(
     });
     lineupSource = selection.source;
     balanceReviewSucceeded = selection.balanceReviewSucceeded;
-    setupOptions = { roleLineup: selection.roleLineup };
+    setupOptions = { ...setupOptions, roleLineup: selection.roleLineup };
   } else if (ruleset.id === MADNESS_BREWING_RULESET_ID) {
     const { data: history, error: historyError } = await supabase
       .from("game_history")
@@ -212,7 +214,7 @@ export async function POST(
     });
     lineupSource = selection.source;
     balanceReviewSucceeded = selection.balanceReviewSucceeded;
-    setupOptions = { roleLineup: selection.roleLineup };
+    setupOptions = { ...setupOptions, roleLineup: selection.roleLineup };
   }
   {
     const previewState = ruleset.createInitialState(
@@ -240,11 +242,11 @@ export async function POST(
   }
   const { data: latestPlayers, error: latestPlayersError } = await supabase
     .from("players")
-    .select("id")
+    .select("id, seat_order")
     .eq("room_id", room.id)
     .is("session_revoked_at", null)
     .gt("session_expires_at", new Date().toISOString())
-    .order("joined_at", { ascending: true });
+    .order("seat_order", { ascending: true });
   if (latestPlayersError) {
     logSupabaseError(
       "Lobby recheck after lineup selection failed",
