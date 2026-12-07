@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import JoinRoomForm from "@/components/JoinRoomForm";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
+import ScriptMenu from "@/components/ScriptMenu";
 import RoleSprite from "@/components/RoleSprite";
 import RoundTable from "@/components/RoundTable";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
@@ -337,13 +338,16 @@ export default function RoomPage({
             <Link href="/" className="text-link">
               ← Home
             </Link>
-            <span className="status">
-              {lobby?.game?.phase === "finished"
-                ? "Game finished"
-                : lobby?.game
-                  ? "Game in progress"
-                  : "Gathering"}
-            </span>
+            <div className="row" style={{ gap: 8 }}>
+              <span className="status">
+                {lobby?.game?.phase === "finished"
+                  ? "Game finished"
+                  : lobby?.game
+                    ? "Game in progress"
+                    : "Gathering"}
+              </span>
+              <ScriptMenu />
+            </div>
           </div>
           <p className="eyebrow" style={{ marginTop: 20 }}>
             The Lantern Room

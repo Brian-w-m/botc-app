@@ -86,7 +86,6 @@ export default function PlayPage({
   const [clockNow, setClockNow] = useState(0);
   const autoOpenPending = useRef(false);
   const keepRoleVisibleAfterActionRef = useRef<string | null>(null);
-  const nominationAdvancePending = useRef<string | null>(null);
   const voteAdvancePending = useRef<string | null>(null);
   const lastNightVibration = useRef<string | null>(null);
   const lastVoteVibration = useRef<string | null>(null);
@@ -421,78 +420,6 @@ export default function PlayPage({
   useEffect(() => {
     const game = gameRead?.game;
     const nomination = game?.publicState.currentNomination;
-    const stage = game?.publicState.nominationStage;
-    if (
-      !game ||
-      !token ||
-      !code ||
-      !nomination ||
-      !stage ||
-      !nominationDeadline
-    )
-      return;
-    const requestKey = `${game.id}:${nomination.nomineeId}:${stage}:${nominationDeadline}`;
-    const timer = window.setInterval(() => {
-      if (
-        Date.now() < nominationDeadline ||
-        nominationAdvancePending.current === requestKey
-      )
-        return;
-      const latest = gameReadRef.current;
-      if (
-        !latest?.game ||
-        latest.game.id !== game.id ||
-        latest.game.publicState.currentNomination?.nomineeId !==
-          nomination.nomineeId ||
-        latest.game.publicState.nominationStage !== stage
-      )
-        return;
-      nominationAdvancePending.current = requestKey;
-      void fetch(`/api/rooms/${code}/game/commands`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          commandId: createCommandId(),
-          expectedVersion: latest.game.version,
-          command: {
-            type: "ADVANCE_NOMINATION",
-            nomineeId: nomination.nomineeId,
-            stage,
-          },
-        }),
-      })
-        .then(async (response) => {
-          if (!response.ok)
-            setError(
-              "The nomination timer could not advance. Refreshing the game…",
-            );
-          const result = await response.json();
-          await settleCommand(result);
-          if (result.pending)
-            window.setTimeout(() => {
-              if (nominationAdvancePending.current === requestKey)
-                nominationAdvancePending.current = null;
-            }, 500);
-        })
-        .catch(() =>
-          setError("The nomination timer could not advance. Retrying…"),
-        )
-        .finally(() => {
-          window.setTimeout(() => {
-            if (nominationAdvancePending.current === requestKey)
-              nominationAdvancePending.current = null;
-          }, 500);
-        });
-    }, 100);
-    return () => window.clearInterval(timer);
-  }, [code, gameRead?.game, nominationDeadline, settleCommand, token]);
-
-  useEffect(() => {
-    const game = gameRead?.game;
-    const nomination = game?.publicState.currentNomination;
     const voter = game?.publicState.currentVoter;
     if (!game || !token || !code || !nomination || !voter || !voteTurnDeadline)
       return;
@@ -787,6 +714,10 @@ export default function PlayPage({
           (action) => action.command.type === "SLAYER_SHOT",
         ) ?? [])
       : [];
+  const cannibalAbilityActions =
+    privateView?.role.id === "cannibal" &&
+    slayerClaimActions.length > 0 &&
+    slayerClaimActions.every((action) => action.label.startsWith("Choose "));
   const gossipClaimActions =
     game?.phase === "day"
       ? (privateView?.actions.filter(
@@ -875,15 +806,11 @@ export default function PlayPage({
   const dayTitle =
     publicView?.dayStage === "discussion"
       ? "Discussion · " + discussionClock
-      : publicView?.nominationStage === "accusation"
-        ? "Accusation · " + nominationClock
-        : publicView?.nominationStage === "defense"
-          ? "Defence · " + nominationClock
-          : publicView?.nominationStage === "countdown"
-            ? "Vote begins · " + nominationClock
-            : publicView?.nominationStage === "voting"
-              ? "Vote in progress"
-              : "Nominations open";
+      : publicView?.nominationStage === "accusation-defense"
+        ? "Accusation and defence · " + nominationClock
+        : publicView?.nominationStage === "voting"
+          ? "Vote in progress"
+          : "Nominations open";
 
   return (
     <main
@@ -1273,53 +1200,16 @@ export default function PlayPage({
                                 </p>
                               </>
                             )}
-                            {publicView.nominationStage === "accusation" && (
-                              <p className="muted">Nominator speaks.</p>
-                            )}
-                            {publicView.nominationStage === "defense" && (
-                              <p className="muted">Nominee responds.</p>
-                            )}
-                            {publicView.nominationStage === "countdown" && (
-                              <p className="muted">Vote starts with nominee.</p>
-                            )}
-                            {roundTableVote && (
-                              <RoundTable
-                                players={publicView.players}
-                                currentPlayerId={gameRead?.currentPlayerId}
-                                highlightedPlayerId={
-                                  publicView.highlightedPlayerId
-                                }
-                                vote={roundTableVote}
-                              />
+                            {publicView.nominationStage ===
+                              "accusation-defense" && (
+                              <p className="muted">
+                                The nominator can make an accusation and the
+                                nominee can respond. This timer is a suggestion;
+                                the host starts the vote when everyone is ready.
+                              </p>
                             )}
                           </div>
                         )}
-                        {publicView?.nominationStage === "countdown" &&
-                          voteActions.length > 0 && (
-                            <div
-                              className="stack vote-actions"
-                              style={{ marginTop: 18 }}
-                            >
-                              {voteActions.map((action) => (
-                                <button
-                                  key={action.id}
-                                  onClick={() => void sendAction(action)}
-                                  disabled={Boolean(actionId)}
-                                  className={
-                                    "btn btn--full" +
-                                    (action.command.vote === false
-                                      ? " btn--secondary"
-                                      : "")
-                                  }
-                                >
-                                  {action.label}
-                                </button>
-                              ))}
-                              <p className="muted small">
-                                You can raise your hand before your seat.
-                              </p>
-                            </div>
-                          )}
                         {nominationActions.length > 0 && (
                           <div style={{ marginTop: 18 }}>
                             <ActionChoices
@@ -1380,19 +1270,20 @@ export default function PlayPage({
                       </p>
                     )}
 
-                    {publicView?.nominationStage !== "voting" && (
-                      <section className="panel table-panel">
-                        <h2 className="section-title">Around the table</h2>
-                        <p className="section-subtitle">
-                          Seats run clockwise from the top.
-                        </p>
-                        <RoundTable
-                          players={publicView?.players ?? []}
-                          currentPlayerId={gameRead?.currentPlayerId}
-                          highlightedPlayerId={publicView?.highlightedPlayerId}
-                        />
-                      </section>
-                    )}
+                    <section className="panel table-panel">
+                      <h2 className="section-title">Around the table</h2>
+                      <p className="section-subtitle">
+                        {roundTableVote
+                          ? "Follow the vote clockwise around the table."
+                          : "Seats run clockwise from the top."}
+                      </p>
+                      <RoundTable
+                        players={publicView?.players ?? []}
+                        currentPlayerId={gameRead?.currentPlayerId}
+                        highlightedPlayerId={publicView?.highlightedPlayerId}
+                        vote={roundTableVote}
+                      />
+                    </section>
                   </div>
                 ) : (
                   <div
@@ -1536,12 +1427,14 @@ export default function PlayPage({
                               style={{ marginTop: 22 }}
                             >
                               <summary className="event-summary">
-                                Claim Slayer (optional)
+                                {cannibalAbilityActions
+                                  ? "Use your ability"
+                                  : "Claim Slayer (optional)"}
                               </summary>
                               <p className="section-subtitle">
-                                Anyone can claim Slayer during the day. Your
-                                shot is announced to the table; only a real
-                                Slayer can kill.
+                                {cannibalAbilityActions
+                                  ? "Choose a target. You are not told which character's ability you have."
+                                  : "Anyone can claim Slayer during the day. Your shot is announced to the table; only a real Slayer can kill."}
                               </p>
                               <div style={{ marginTop: 16 }}>
                                 <ActionChoices

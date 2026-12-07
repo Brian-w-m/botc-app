@@ -238,6 +238,13 @@ export function createClocktowerScript({
   }
 
   const makePublic = (s: S): PublicGameView => {
+    const storedNominationStage =
+      s.nominationStage ?? (s.currentNominee ? "voting" : null);
+    const nominationStage = !s.currentNominee
+      ? null
+      : storedNominationStage === "voting"
+        ? "voting"
+        : "accusation-defense";
     const isPubliclyAlive = (p: P) =>
       s.phase === "night"
         ? (s.nightPublicAliveIds?.includes(p.id) ??
@@ -258,26 +265,10 @@ export function createClocktowerScript({
           : `Day ${s.day}: discuss, nominate, and vote`,
       aiEnabled: s.aiEnabled === true,
       dayStage: s.phase === "day" ? (s.dayStage ?? "nominations") : null,
-      nominationStage:
-        s.phase === "day"
-          ? (s.nominationStage ?? (s.currentNominee ? "voting" : null))
-          : null,
+      nominationStage: s.phase === "day" ? nominationStage : null,
       nominationEndsAt:
         s.phase === "day" && s.currentNominee ? s.nominationEndsAt : null,
-      voteStartsAt:
-        s.phase === "day" &&
-        (s.nominationStage ?? (s.currentNominee ? "voting" : null)) ===
-          "countdown"
-          ? s.nominationEndsAt
-          : null,
-      highlightedPlayerId:
-        (s.nominationStage ?? (s.currentNominee ? "voting" : null)) ===
-        "countdown"
-          ? s.currentNominee
-          : (s.nominationStage ?? (s.currentNominee ? "voting" : null)) ===
-              "voting"
-            ? currentVoterId
-            : null,
+      highlightedPlayerId: nominationStage === "voting" ? currentVoterId : null,
       discussionEndsAt:
         s.phase === "day" && s.dayStage === "discussion"
           ? s.discussionEndsAt
@@ -1029,7 +1020,9 @@ export function createClocktowerScript({
 
   function nightChoice(s: S, p: P, kind: string) {
     const hooks = roleHooks.get(kind);
-    return hooks?.nightChoiceFor?.({ s, p }) ?? hooks?.nightChoice;
+    return hooks?.nightChoiceFor
+      ? hooks.nightChoiceFor({ s, p })
+      : hooks?.nightChoice;
   }
 
   function nightTargets(s: S, p: P, choice: NightChoice) {
@@ -1235,7 +1228,10 @@ export function createClocktowerScript({
   function project(s: S, id: string): PlayerPrivateView | null {
     const p = s.players.find((x) => x.id === id);
     if (!p) return null;
+    if (s.currentNominee && s.nominationStage && s.nominationStage !== "voting")
+      s.nominationStage = "accusation-defense";
     const role = roleMap[p.role];
+    const isCannibal = p.realRole === "cannibal";
     const currentVoterId = nextVotePlayerId(s);
     const voteSeatIndex = voteOrder(s).indexOf(id);
     const voteCursor =
@@ -1323,43 +1319,53 @@ export function createClocktowerScript({
       });
     if (s.phase === "night" && s.current?.playerId === id) {
       const k = s.current.kind;
-      prompt = `Night action: ${(k === "lunatic" ? p.role : k).replaceAll("-", " ")}.`;
+      prompt = isCannibal
+        ? "Make your choice or pass. You are not told which character's ability this is."
+        : `Night action: ${(k === "lunatic" ? p.role : k).replaceAll("-", " ")}.`;
       const choice = nightChoice(s, p, k);
       if (choice) {
         if (choice.passLabel && choice.canPass?.({ s, p }) !== false)
-          add(choice.passLabel, { type: "NIGHT_CHOOSE", pass: true });
+          add(isCannibal ? "Skip this choice" : choice.passLabel, {
+            type: "NIGHT_CHOOSE",
+            pass: true,
+          });
         const targets = choice.characterOnly ? [] : nightTargets(s, p, choice);
         if (choice.characterOnly) {
           for (const role of roles)
             add(
-              `${choice.label}${role.name}`,
+              isCannibal ? "Choose a character" : `${choice.label}${role.name}`,
               { type: "NIGHT_CHOOSE", characterId: role.id },
-              role.name,
+              isCannibal ? undefined : role.name,
             );
         }
         for (const target of targets) {
           if (choice.characterChoice) {
             for (const role of roles)
               add(
-                `${choice.label}${target.name} as ${role.name}`,
+                isCannibal
+                  ? `Choose ${target.name}`
+                  : `${choice.label}${target.name} as ${role.name}`,
                 {
                   type: "NIGHT_CHOOSE",
                   targetPlayerId: target.id,
                   characterId: role.id,
                 },
-                role.name,
+                isCannibal ? undefined : role.name,
               );
           } else if (choice.targetCount === 2) {
             for (const second of targets) {
               if (second.id === target.id) continue;
-              add(`${choice.label}${target.name} + ${second.name}`, {
-                type: "NIGHT_CHOOSE",
-                targetPlayerId: target.id,
-                secondTargetPlayerId: second.id,
-              });
+              add(
+                `${isCannibal ? "Choose " : choice.label}${target.name} + ${second.name}`,
+                {
+                  type: "NIGHT_CHOOSE",
+                  targetPlayerId: target.id,
+                  secondTargetPlayerId: second.id,
+                },
+              );
             }
           } else {
-            add(`${choice.label}${target.name}`, {
+            add(`${isCannibal ? "Choose " : choice.label}${target.name}`, {
               type: "NIGHT_CHOOSE",
               targetPlayerId: target.id,
             });
@@ -1405,7 +1411,10 @@ export function createClocktowerScript({
         p.role === "slayer" || p.abilityRole === "slayer";
       if (hasSlayerAbility && !p.onceUsed) {
         for (const t of s.players)
-          add(`Slay ${t.name}`, { type: "SLAYER_SHOT", targetPlayerId: t.id });
+          add(`${isCannibal ? "Choose" : "Slay"} ${t.name}`, {
+            type: "SLAYER_SHOT",
+            targetPlayerId: t.id,
+          });
       } else if (roleMap.slayer && !hasSlayerAbility) {
         for (const t of s.players)
           add(`Pretend to slay ${t.name}`, {
@@ -1427,8 +1436,7 @@ export function createClocktowerScript({
     if (
       s.phase === "day" &&
       s.currentNominee &&
-      ((s.nominationStage ?? "voting") === "countdown" ||
-        (s.nominationStage ?? "voting") === "voting") &&
+      (s.nominationStage ?? "voting") === "voting" &&
       canStillVote &&
       (registersAlive(p) || p.ghostVote)
     ) {
@@ -1463,21 +1471,12 @@ export function createClocktowerScript({
     if (s.phase === "day" && p.isHost) {
       if (!s.currentNominee && s.dayStage === "discussion")
         add("Start nominations early", { type: "OPEN_NOMINATIONS" });
-      else if (
-        s.currentNominee &&
-        (s.nominationStage === "accusation" || s.nominationStage === "defense")
-      )
-        add(
-          s.nominationStage === "accusation"
-            ? "End accusation early"
-            : "End defence early",
-          {
-            type: "ADVANCE_NOMINATION",
-            nomineeId: s.currentNominee,
-            stage: s.nominationStage,
-            early: true,
-          },
-        );
+      else if (s.currentNominee && s.nominationStage === "accusation-defense")
+        add("Start the vote", {
+          type: "ADVANCE_NOMINATION",
+          nomineeId: s.currentNominee,
+          stage: s.nominationStage,
+        });
       else if (!s.currentNominee && s.dayStage === "nominations")
         add("Close nominations and begin night", { type: "CLOSE_NOMINATIONS" });
     }
@@ -1487,11 +1486,9 @@ export function createClocktowerScript({
       (s.nominationStage ?? "voting") !== "voting"
     ) {
       prompt =
-        s.nominationStage === "accusation"
-          ? `${s.players.find((x) => x.id === s.nominationCursor)?.name ?? "The nominator"} has one minute to make their accusation.`
-          : s.nominationStage === "defense"
-            ? `${s.players.find((x) => x.id === s.currentNominee)?.name ?? "The nominee"} has one minute to defend.`
-            : `Voting starts in five seconds. You may raise your hand now; it stays changeable until your seat is passed in the clockwise sweep.`;
+        s.nominationEndsAt !== null && Date.now() >= s.nominationEndsAt
+          ? "Accusation and defence time is up. The timer is only a suggestion; wait for the host to start the vote."
+          : "The nominator makes their accusation and the nominee may respond. The timer is a suggestion; the host starts the vote when everyone is ready.";
     }
     if (
       s.phase === "day" &&
@@ -1532,14 +1529,24 @@ export function createClocktowerScript({
                   ? "The leading nomination votes are tied, so nobody is on the block. Nominations continue."
                   : "Choose a player to nominate. The top vote getter is executed when nominations close.";
     }
+    const projectedInfo = isCannibal
+      ? info.map((value) => {
+          const match = value.match(/^(.+?)(?: \(Night (\d+)\))?: (.*)$/);
+          if (!match || !roles.some((candidate) => candidate.name === match[1]))
+            return value;
+          return `Your information${match[2] ? ` (Night ${match[2]})` : ""}: ${match[3]}`;
+        })
+      : info;
     return {
       role: {
         id: p.role,
         name: role.name,
         team: role.team,
-        ability: role.ability,
+        ability: isCannibal
+          ? `${role.ability} You are not told which character's ability you have. Choices are shown without explanation, and information you receive is labeled “Your information” below.`
+          : role.ability,
       },
-      information: [...new Set(info)],
+      information: [...new Set(projectedInfo)],
       prompt,
       actions,
     };
@@ -1723,6 +1730,12 @@ export function createClocktowerScript({
       const s = JSON.parse(JSON.stringify(current.secretState)) as S;
       if (storytellerDecisions?.aiFailed) s.aiEnabled = false;
       s.nominationStage ??= s.currentNominee ? "voting" : null;
+      if (
+        s.currentNominee &&
+        s.nominationStage &&
+        s.nominationStage !== "voting"
+      )
+        s.nominationStage = "accusation-defense";
       s.nominationEndsAt ??= null;
       s.attackResolved ??= false;
       s.nightDeaths ??= [];
@@ -1970,8 +1983,8 @@ export function createClocktowerScript({
           s.botNominationsDecided.push(p.id);
         s.nominations.push(target.id);
         s.currentNominee = target.id;
-        s.nominationStage = "accusation";
-        s.nominationEndsAt = Date.now() + 60_000;
+        s.nominationStage = "accusation-defense";
+        s.nominationEndsAt = Date.now() + 120_000;
         s.voteTurnEndsAt = null;
         s.currentVoterId = null;
         s.botVotesDecided = [];
@@ -2019,10 +2032,16 @@ export function createClocktowerScript({
         };
       }
       if (command.type === "ADVANCE_NOMINATION") {
-        if (s.phase !== "day" || !s.currentNominee || !s.nominationStage)
+        if (!actor.isHost)
+          fail("HOST_REQUIRED", "Only the host can start the vote.");
+        if (
+          s.phase !== "day" ||
+          !s.currentNominee ||
+          s.nominationStage !== "accusation-defense"
+        )
           fail(
             "INVALID_PHASE",
-            "There is no nomination discussion to advance.",
+            "There is no accusation and defence phase waiting for a vote.",
           );
         if (
           command.nomineeId !== s.currentNominee ||
@@ -2032,30 +2051,12 @@ export function createClocktowerScript({
             "NOMINATION_STAGE_CHANGED",
             "This nomination stage has already changed.",
           );
-        const early = command.early === true;
-        if (early && (!actor.isHost || s.nominationStage === "countdown"))
-          fail(
-            "HOST_REQUIRED",
-            "Only the host can end the accusation or defence early.",
-          );
-        if (!early && Date.now() < (s.nominationEndsAt ?? 0))
-          fail(
-            "NOMINATION_TIMER_ACTIVE",
-            "This speaking or countdown timer is still running.",
-          );
-        if (s.nominationStage === "accusation") {
-          s.nominationStage = "defense";
-          s.nominationEndsAt = Date.now() + 60_000;
-        } else if (s.nominationStage === "defense") {
-          s.nominationStage = "countdown";
-          s.nominationEndsAt = Date.now() + 5_000;
-        } else if (s.nominationStage === "countdown") {
-          s.nominationStage = "voting";
-          s.nominationEndsAt = null;
-          s.voteCursor = 0;
-          advanceVoteCursor(s);
-          s.voteTurnEndsAt = Date.now() + 3_000;
-        }
+        s.nominationStage = "voting";
+        s.nominationEndsAt = null;
+        s.voteCursor = 0;
+        advanceVoteCursor(s);
+        s.voteTurnEndsAt = Date.now() + 3_000;
+        s.notices.push("The host starts the vote.");
         return {
           state: state(s),
           eventType: "nomination_stage_advanced",
@@ -2070,8 +2071,7 @@ export function createClocktowerScript({
         if (
           s.phase !== "day" ||
           !s.currentNominee ||
-          (s.nominationStage !== "voting" &&
-            s.nominationStage !== "countdown") ||
+          s.nominationStage !== "voting" ||
           voterIndex < s.voteCursor ||
           (!registersAlive(p) && !p.ghostVote)
         )
@@ -2177,7 +2177,7 @@ export function createClocktowerScript({
               (storytellerDecisions?.slayerRecluseAsDemon ?? random() < 0.5)));
         if (slayWorks && isDemon) kill(s, target, "slayer", random);
         s.notices.push(
-          `${p.name} used the Slayer ability on ${target.name}${isDemon && !registersAlive(target) ? " and they died" : ""}.`,
+          `${p.name} ${p.realRole === "cannibal" ? "made a public ability choice on" : "used the Slayer ability on"} ${target.name}${isDemon && !registersAlive(target) ? " and they died" : ""}.`,
         );
         checkWin(s);
         return {

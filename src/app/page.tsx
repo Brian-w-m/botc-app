@@ -38,38 +38,102 @@ export default function Home() {
           <SavedSeatPicker />
         </div>
         <section className="panel" style={{ marginTop: 16 }}>
-          <span className="ribbon">At a glance</span>
-          <h2 className="section-title">One table, many secrets</h2>
+          <span className="ribbon">How to play</span>
+          <h2 className="section-title">A game at your table</h2>
           <p className="section-subtitle">
-            Your group shares a six-character room code or an invite link. Each
-            person joins on their own phone and sees only their seat.
+            Stay together in person while Nightfall handles private roles,
+            prompts, and the game’s timing on your phones.
           </p>
           <div className="divider" />
-          <div className="row">
-            <span>Scripts</span>
-            <strong>Trouble Brewing and Bad Moon Rising</strong>
-          </div>
-          <div className="row" style={{ marginTop: 8 }}>
-            <span>Players</span>
-            <strong>5–15</strong>
-          </div>
-          <div className="row" style={{ marginTop: 8 }}>
-            <span>Storyteller</span>
-            <strong>Automated</strong>
-          </div>
-        </section>
-        <section className="panel" style={{ marginTop: 28 }}>
-          <h2 className="section-title">How it works</h2>
-          <ol className="notice-list" style={{ marginTop: 14 }}>
-            <li>One player starts a table and shares its invite.</li>
+          <h3 className="section-title">Game basics</h3>
+          <ul className="game-basics" style={{ marginTop: 12 }}>
             <li>
-              Everyone joins from their own phone and privately checks their
-              role.
+              <strong>Two hidden teams.</strong> Good players use their
+              abilities, information, and discussion to find the Demon. Evil
+              players work to keep the Demon safe.
             </li>
             <li>
-              Nightfall guides the game; your group talks and votes in person.
+              <strong>Different ways to win.</strong> Good wins when the Demon
+              dies. Evil usually wins when only two players are alive, including
+              the Demon.
+            </li>
+            <li>
+              <strong>Death doesn’t remove you from the game.</strong> Dead
+              players can keep talking and get one final vote, but can’t
+              nominate.
+            </li>
+          </ul>
+          <div className="divider" />
+          <h3 className="section-title">How to play</h3>
+          <ol className="how-to-play" style={{ marginTop: 14 }}>
+            <li>
+              <div>
+                <strong>Set up the table</strong>
+                <p>
+                  The host starts a game, chooses a script, and shares the
+                  invite link or room code with the group.
+                </p>
+              </div>
+            </li>
+            <li>
+              <div>
+                <strong>Check your role privately</strong>
+                <p>
+                  Everyone joins on their own phone. Keep your character,
+                  alignment, and private information secret while you play.
+                </p>
+              </div>
+            </li>
+            <li>
+              <div>
+                <strong>Take turns at night</strong>
+                <p>
+                  Follow your private prompt. Some characters make a choice;
+                  others receive information. Don’t reveal night actions while
+                  they’re happening.
+                </p>
+              </div>
+            </li>
+            <li>
+              <div>
+                <strong>Discuss and nominate by day</strong>
+                <p>
+                  Share theories, truths, or bluffs. A living player can
+                  nominate someone for execution; the nominator explains, then
+                  the nominee can defend themselves.
+                </p>
+              </div>
+            </li>
+            <li>
+              <div>
+                <strong>Vote and repeat</strong>
+                <p>
+                  Vote as Nightfall counts around the table. The group returns
+                  to night and day until a team wins. Dead players stay involved
+                  and may use their one remaining vote.
+                </p>
+              </div>
             </li>
           </ol>
+          <p className="field-help" style={{ marginTop: 16 }}>
+            For the full rules, read the Blood on the Clocktower{" "}
+            <a
+              href="https://wiki.bloodontheclocktower.com/Rules_Explanation"
+              target="_blank"
+              rel="noreferrer"
+            >
+              rules explanation
+            </a>{" "}
+            and its guide to team{" "}
+            <a
+              href="https://wiki.bloodontheclocktower.com/Alignment"
+              target="_blank"
+              rel="noreferrer"
+            >
+              goals
+            </a>
+            .
+          </p>
         </section>
       </div>
     </main>

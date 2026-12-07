@@ -32,7 +32,7 @@ type TestSecret = {
   day: number;
   phase: "night" | "day" | "finished";
   dayStage: "discussion" | "nominations" | null;
-  nominationStage: "accusation" | "defense" | "countdown" | "voting" | null;
+  nominationStage: "accusation-defense" | "voting" | null;
   nominationEndsAt: number | null;
   firstNight: boolean;
   queue: Array<{ playerId: string; kind: string }>;
@@ -159,20 +159,17 @@ function beginVote(secret: TestSecret, nomineeId: string) {
 }
 function advanceToVoting(secret: TestSecret) {
   const host = secret.players.find((player) => player.isHost)!;
-  for (const stage of ["accusation", "defense", "countdown"] as const) {
-    secret.nominationEndsAt = 0;
-    const transition = troubleBrewing.applyCommand(
-      asGame(secret),
-      actor(host),
-      {
-        type: "ADVANCE_NOMINATION",
-        nomineeId: secret.currentNominee!,
-        stage,
-      },
-      () => 0.4,
-    );
-    Object.assign(secret, JSON.parse(JSON.stringify(transition.state.secretState)) as TestSecret);
-  }
+  const transition = troubleBrewing.applyCommand(
+    asGame(secret),
+    actor(host),
+    {
+      type: "ADVANCE_NOMINATION",
+      nomineeId: secret.currentNominee!,
+      stage: "accusation-defense",
+    },
+    () => 0.4,
+  );
+  Object.assign(secret, JSON.parse(JSON.stringify(transition.state.secretState)) as TestSecret);
 }
 function passVoteSweep(secret: TestSecret) {
   const host = secret.players.find((player) => player.isHost)!;
@@ -905,7 +902,7 @@ describe("Trouble Brewing character audit", () => {
     };
     expect(publicView.currentNomination.nomineeName).toBe("Player 0");
     Object.assign(secret, JSON.parse(JSON.stringify(result.state.secretState)) as TestSecret);
-    expect(secret.nominationStage).toBe("accusation");
+    expect(secret.nominationStage).toBe("accusation-defense");
     advanceToVoting(secret);
     expect(
       troubleBrewing

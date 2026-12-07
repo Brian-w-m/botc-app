@@ -14,6 +14,7 @@ const seamstressNightChoice: NightChoice = {
   label: "Compare ",
   allowSelf: false,
   targetCount: 2,
+  passLabel: "Save ability for later",
   resolve({
     s,
     p,
