@@ -1645,12 +1645,21 @@ export function createClocktowerScript({
         requestedRedHerring ??
         (goodPlayers.length ? pick(goodPlayers, random) : undefined);
       if (redHerring) redHerring.redHerring = true;
+      const requestedSeatingOrder = options?.seatingOrder;
+      const seatingOrder =
+        requestedSeatingOrder?.length === players.length &&
+        new Set(requestedSeatingOrder).size === players.length &&
+        players.every((player) => requestedSeatingOrder.includes(player.id))
+          ? requestedSeatingOrder
+          : null;
       const s: S = {
         players,
-        order: shuffle(
-          players.map((x) => x.id),
-          random,
-        ),
+        order: seatingOrder
+          ? [...seatingOrder]
+          : shuffle(
+              players.map((x) => x.id),
+              random,
+            ),
         day: 0,
         phase: "night",
         dayStage: null,

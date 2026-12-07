@@ -123,7 +123,9 @@ export async function POST(
     isHost: player.is_host,
     isBot: player.is_bot,
   }));
-  let setupOptions: GameInitializationOptions | undefined;
+  let setupOptions: GameInitializationOptions = {
+    seatingOrder: activePlayers.map((player) => player.id),
+  };
   let lineupSource: "gemini" | "seeded-random-fallback" =
     "seeded-random-fallback";
   let balanceReviewSucceeded = false;
@@ -150,7 +152,7 @@ export async function POST(
     });
     lineupSource = lineupSelection.source;
     balanceReviewSucceeded = lineupSelection.balanceReviewSucceeded;
-    setupOptions = { roleLineup: lineupSelection.roleLineup };
+    setupOptions = { ...setupOptions, roleLineup: lineupSelection.roleLineup };
     try {
       const previewState = ruleset.createInitialState(
         gameParticipants,
@@ -191,7 +193,7 @@ export async function POST(
     });
     lineupSource = lineupSelection.source;
     balanceReviewSucceeded = lineupSelection.balanceReviewSucceeded;
-    setupOptions = { roleLineup: lineupSelection.roleLineup };
+    setupOptions = { ...setupOptions, roleLineup: lineupSelection.roleLineup };
     try {
       const previewState = ruleset.createInitialState(
         gameParticipants,
@@ -214,11 +216,11 @@ export async function POST(
   }
   const { data: latestPlayers, error: latestPlayersError } = await supabase
     .from("players")
-    .select("id")
+    .select("id, seat_order")
     .eq("room_id", room.id)
     .is("session_revoked_at", null)
     .gt("session_expires_at", new Date().toISOString())
-    .order("joined_at", { ascending: true });
+    .order("seat_order", { ascending: true });
   if (latestPlayersError) {
     logSupabaseError(
       "Lobby recheck after lineup selection failed",

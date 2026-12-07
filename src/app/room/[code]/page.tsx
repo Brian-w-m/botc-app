@@ -5,19 +5,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  Bot,
   Check,
   Clipboard,
   LoaderCircle,
   LogOut,
   Plus,
   RefreshCw,
-  X,
 } from "lucide-react";
 import JoinRoomForm from "@/components/JoinRoomForm";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import RoleSprite from "@/components/RoleSprite";
 import RoundTable from "@/components/RoundTable";
+import LobbyPlayerList from "@/components/LobbyPlayerList";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { createCommandId } from "@/lib/rooms/command-id";
 import {
@@ -90,6 +89,8 @@ export default function RoomPage({
   const [leaveBusy, setLeaveBusy] = useState(false);
   const [startBusy, setStartBusy] = useState(false);
   const [botBusy, setBotBusy] = useState(false);
+  const [seatingBusy, setSeatingBusy] = useState(false);
+  const [seatingAnnouncement, setSeatingAnnouncement] = useState("");
   const [copied, setCopied] = useState(false);
   const [realtimeLive, setRealtimeLive] = useState(false);
   const [selectedRulesetId, setSelectedRulesetId] = useState("");
@@ -310,6 +311,64 @@ export default function RoomPage({
     }
   }
 
+  async function movePlayer(playerId: string, targetIndex: number) {
+    if (
+      !lobby ||
+      !me?.is_host ||
+      (lobby.game && lobby.game.phase !== "finished") ||
+      seatingBusy ||
+      startBusy ||
+      botBusy
+    )
+      return;
+    const fromIndex = lobby.players.findIndex(
+      (player) => player.id === playerId,
+    );
+    if (
+      fromIndex < 0 ||
+      targetIndex < 0 ||
+      targetIndex >= lobby.players.length ||
+      fromIndex === targetIndex
+    )
+      return;
+
+    const nextPlayers = [...lobby.players];
+    const [movedPlayer] = nextPlayers.splice(fromIndex, 1);
+    nextPlayers.splice(targetIndex, 0, movedPlayer);
+    setSeatingBusy(true);
+    setSeatingAnnouncement("");
+    setLobby({ ...lobby, players: nextPlayers });
+    try {
+      const response = await fetch(`/api/rooms/${code}/seating`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          playerIds: nextPlayers.map((player) => player.id),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error ?? "Unable to change the seating order.");
+      if (result.lobby) setLobby(result.lobby);
+      else await refresh();
+      setSeatingAnnouncement(
+        `${movedPlayer.display_name} moved to seat ${targetIndex + 1}.`,
+      );
+    } catch (cause) {
+      setLobby(lobby);
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to change the seating order.",
+      );
+    } finally {
+      setSeatingBusy(false);
+    }
+  }
+
   const me = lobby?.players.find(
     (player) => player.id === lobby.currentPlayerId,
   );
@@ -325,6 +384,9 @@ export default function RoomPage({
     ? { min: selectedRuleset.minPlayers, max: selectedRuleset.maxPlayers }
     : lobby?.rulesetPlayerRange;
   const isRestarting = lobby?.game?.phase === "finished";
+  const canReorderSeats = Boolean(
+    me?.is_host && (!lobby?.game || lobby.game.phase === "finished"),
+  );
   const selectedScriptAvailable = isRestarting
     ? Boolean(selectedRuleset)
     : Boolean(lobby?.rulesetAvailable);
@@ -470,6 +532,7 @@ export default function RoomPage({
                       className="btn btn--full"
                       disabled={
                         startBusy ||
+                        seatingBusy ||
                         !selectedScriptAvailable ||
                         !selectedRulesetRange ||
                         lobby.players.length < selectedRulesetRange.min ||
@@ -544,51 +607,17 @@ export default function RoomPage({
                   <RefreshCw size={17} /> Refresh
                 </button>
               </div>
-              <ul className="list" style={{ marginTop: 12 }}>
-                {lobby.players.map((player) => (
-                  <li className="list-row" key={player.id}>
-                    <span className="icon-frame" aria-hidden="true">
-                      {player.is_bot ? (
-                        <Bot size={23} />
-                      ) : (
-                        player.display_name.slice(0, 1).toUpperCase()
-                      )}
-                    </span>
-                    <div className="list-row__main">
-                      <span className="list-row__name">
-                        {player.display_name}
-                        {player.id === lobby.currentPlayerId ? " · you" : ""}
-                      </span>
-                      <span className="muted small">
-                        {player.is_bot
-                          ? "Bot"
-                          : player.is_host
-                            ? "Host"
-                            : "Player"}
-                      </span>
-                    </div>
-                    <span
-                      className={
-                        "status " + (player.is_ready ? "status--accent" : "")
-                      }
-                    >
-                      {player.is_ready ? "Ready" : "Waiting"}
-                    </span>
-                    {me?.is_host &&
-                      player.is_bot &&
-                      (!lobby.game || lobby.game.phase === "finished") && (
-                        <button
-                          onClick={() => void manageBot("remove", player.id)}
-                          disabled={botBusy}
-                          className="btn btn--secondary btn--small"
-                          aria-label={"Remove " + player.display_name}
-                        >
-                          <X size={18} />
-                        </button>
-                      )}
-                  </li>
-                ))}
-              </ul>
+              <LobbyPlayerList
+                players={lobby.players}
+                currentPlayerId={lobby.currentPlayerId}
+                canReorder={canReorderSeats}
+                busy={seatingBusy || startBusy || botBusy}
+                announcement={seatingAnnouncement}
+                onMove={(playerId, targetIndex) =>
+                  void movePlayer(playerId, targetIndex)
+                }
+                onRemoveBot={(playerId) => void manageBot("remove", playerId)}
+              />
               <div
                 className="screen-grid screen-grid--two"
                 style={{ marginTop: 20 }}
@@ -613,6 +642,7 @@ export default function RoomPage({
                       onClick={() => void manageBot("add")}
                       disabled={
                         botBusy ||
+                        seatingBusy ||
                         lobby.players.length >=
                           (lobby.rulesetPlayerRange?.max ?? 15)
                       }

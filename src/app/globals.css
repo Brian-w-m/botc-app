@@ -478,6 +478,100 @@ a {
   min-height: 56px;
 }
 
+.list-row--dragging {
+  position: relative;
+  z-index: 1;
+  transform: scale(1.01);
+  background: var(--panel);
+  outline: 1px solid var(--frame);
+  opacity: 0.9;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 32%);
+}
+
+.seat-drag-handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--muted);
+  cursor: grab;
+}
+
+.seat-drag-handle[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+.player-row__identity {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.seat-order-buttons {
+  display: flex;
+  width: 52px;
+  flex: none;
+  gap: 4px;
+}
+
+.player-row__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-row__actions--reorderable {
+  display: grid;
+  grid-template-columns: 112px 52px 52px;
+}
+
+.player-row__ready {
+  justify-content: center;
+  width: 112px;
+}
+
+.player-row__actions > .btn--small {
+  width: 52px;
+  min-width: 52px;
+}
+
+.player-row__remove-spacer {
+  width: 52px;
+  height: 44px;
+}
+
+.seat-order-buttons .btn--small {
+  width: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.seat-order-buttons svg {
+  width: 12px;
+  height: 12px;
+}
+
+.seat-order-buttons .btn--small:hover:not(:disabled) {
+  background: transparent;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .list-row__main {
   flex: 1;
   min-width: 0;
@@ -487,6 +581,59 @@ a {
   display: block;
   overflow-wrap: anywhere;
   font: 600 19px/1.35 var(--ui-font);
+}
+
+@media (width <= 720px) {
+  .list-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .player-row__identity {
+    flex: 2;
+    gap: 8px;
+  }
+
+  .player-row__identity .icon-frame {
+    width: 44px;
+    height: 44px;
+    border-width: 3px;
+  }
+
+  .player-row__actions {
+    display: flex;
+    flex: 1;
+    min-width: max-content;
+    gap: 6px;
+  }
+
+  .player-row__ready {
+    flex: 1 0 auto;
+    width: auto;
+    min-width: max-content;
+    min-height: 28px;
+    justify-content: center;
+    padding: 2px 0;
+    font-size: 13px;
+  }
+
+  .seat-order-buttons {
+    display: none;
+  }
+
+  .player-row__actions > .btn--small {
+    width: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    border-width: 2px;
+  }
+
+  .player-row__remove-spacer {
+    width: 36px;
+    height: 36px;
+  }
 }
 
 .table-panel {
