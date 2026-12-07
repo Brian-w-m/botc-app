@@ -13,7 +13,7 @@ export interface PublicGameView {
   headline: string;
   aiEnabled: boolean;
   dayStage?: "discussion" | "nominations" | null;
-  nominationStage?: "accusation-defense" | "voting" | null;
+  nominationStage?: "accusation-defense" | "vote-countdown" | "voting" | null;
   nominationEndsAt?: number | null;
   highlightedPlayerId?: string | null;
   discussionEndsAt?: number | null;

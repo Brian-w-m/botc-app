@@ -41,6 +41,7 @@ export type ClocktowerState = {
   /** Legacy stages are normalized when loading games saved by older versions. */
   nominationStage:
     | "accusation-defense"
+    | "vote-countdown"
     | "accusation"
     | "defense"
     | "countdown"

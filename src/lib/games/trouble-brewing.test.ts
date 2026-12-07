@@ -32,7 +32,7 @@ type TestSecret = {
   day: number;
   phase: "night" | "day" | "finished";
   dayStage: "discussion" | "nominations" | null;
-  nominationStage: "accusation-defense" | "voting" | null;
+  nominationStage: "accusation-defense" | "vote-countdown" | "voting" | null;
   nominationEndsAt: number | null;
   firstNight: boolean;
   queue: Array<{ playerId: string; kind: string }>;
@@ -159,17 +159,20 @@ function beginVote(secret: TestSecret, nomineeId: string) {
 }
 function advanceToVoting(secret: TestSecret) {
   const host = secret.players.find((player) => player.isHost)!;
-  const transition = troubleBrewing.applyCommand(
-    asGame(secret),
-    actor(host),
-    {
-      type: "ADVANCE_NOMINATION",
-      nomineeId: secret.currentNominee!,
-      stage: "accusation-defense",
-    },
-    () => 0.4,
-  );
-  Object.assign(secret, JSON.parse(JSON.stringify(transition.state.secretState)) as TestSecret);
+  for (const stage of ["accusation-defense", "vote-countdown"] as const) {
+    if (stage === "vote-countdown") secret.nominationEndsAt = 0;
+    const transition = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(host),
+      {
+        type: "ADVANCE_NOMINATION",
+        nomineeId: secret.currentNominee!,
+        stage,
+      },
+      () => 0.4,
+    );
+    Object.assign(secret, JSON.parse(JSON.stringify(transition.state.secretState)) as TestSecret);
+  }
 }
 function passVoteSweep(secret: TestSecret) {
   const host = secret.players.find((player) => player.isHost)!;

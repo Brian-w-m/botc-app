@@ -244,7 +244,9 @@ export function createClocktowerScript({
       ? null
       : storedNominationStage === "voting"
         ? "voting"
-        : "accusation-defense";
+        : storedNominationStage === "vote-countdown"
+          ? "vote-countdown"
+          : "accusation-defense";
     const isPubliclyAlive = (p: P) =>
       s.phase === "night"
         ? (s.nightPublicAliveIds?.includes(p.id) ??
@@ -268,7 +270,12 @@ export function createClocktowerScript({
       nominationStage: s.phase === "day" ? nominationStage : null,
       nominationEndsAt:
         s.phase === "day" && s.currentNominee ? s.nominationEndsAt : null,
-      highlightedPlayerId: nominationStage === "voting" ? currentVoterId : null,
+      highlightedPlayerId:
+        nominationStage === "vote-countdown"
+          ? s.currentNominee
+          : nominationStage === "voting"
+            ? currentVoterId
+            : null,
       discussionEndsAt:
         s.phase === "day" && s.dayStage === "discussion"
           ? s.discussionEndsAt
@@ -345,7 +352,7 @@ export function createClocktowerScript({
       ),
       ...(s.phase === "finished"
         ? {
-            revealedRoles: s.players.map((p) => ({
+            revealedRoles: bySeatingOrder(s).map((p) => ({
               playerId: p.id,
               displayName: p.name,
               roleName: roleMap[p.realRole].name,
@@ -1228,7 +1235,12 @@ export function createClocktowerScript({
   function project(s: S, id: string): PlayerPrivateView | null {
     const p = s.players.find((x) => x.id === id);
     if (!p) return null;
-    if (s.currentNominee && s.nominationStage && s.nominationStage !== "voting")
+    if (
+      s.currentNominee &&
+      (s.nominationStage === "accusation" ||
+        s.nominationStage === "defense" ||
+        s.nominationStage === "countdown")
+    )
       s.nominationStage = "accusation-defense";
     const role = roleMap[p.role];
     const isCannibal = p.realRole === "cannibal";
@@ -1436,7 +1448,8 @@ export function createClocktowerScript({
     if (
       s.phase === "day" &&
       s.currentNominee &&
-      (s.nominationStage ?? "voting") === "voting" &&
+      (s.nominationStage === "voting" ||
+        s.nominationStage === "vote-countdown") &&
       canStillVote &&
       (registersAlive(p) || p.ghostVote)
     ) {
@@ -1481,6 +1494,13 @@ export function createClocktowerScript({
         add("Close nominations and begin night", { type: "CLOSE_NOMINATIONS" });
     }
     if (
+      s.phase === "day" &&
+      s.currentNominee &&
+      s.nominationStage === "vote-countdown"
+    ) {
+      prompt =
+        "Voting starts in five seconds. Raise your hand now if you plan to vote yes; you can lower it until your seat is passed.";
+    } else if (
       s.phase === "day" &&
       s.currentNominee &&
       (s.nominationStage ?? "voting") !== "voting"
@@ -1732,8 +1752,9 @@ export function createClocktowerScript({
       s.nominationStage ??= s.currentNominee ? "voting" : null;
       if (
         s.currentNominee &&
-        s.nominationStage &&
-        s.nominationStage !== "voting"
+        (s.nominationStage === "accusation" ||
+          s.nominationStage === "defense" ||
+          s.nominationStage === "countdown")
       )
         s.nominationStage = "accusation-defense";
       s.nominationEndsAt ??= null;
@@ -2032,16 +2053,17 @@ export function createClocktowerScript({
         };
       }
       if (command.type === "ADVANCE_NOMINATION") {
-        if (!actor.isHost)
+        if (s.nominationStage === "accusation-defense" && !actor.isHost)
           fail("HOST_REQUIRED", "Only the host can start the vote.");
         if (
           s.phase !== "day" ||
           !s.currentNominee ||
-          s.nominationStage !== "accusation-defense"
+          (s.nominationStage !== "accusation-defense" &&
+            s.nominationStage !== "vote-countdown")
         )
           fail(
             "INVALID_PHASE",
-            "There is no accusation and defence phase waiting for a vote.",
+            "There is no nomination phase waiting to advance.",
           );
         if (
           command.nomineeId !== s.currentNominee ||
@@ -2051,12 +2073,26 @@ export function createClocktowerScript({
             "NOMINATION_STAGE_CHANGED",
             "This nomination stage has already changed.",
           );
-        s.nominationStage = "voting";
-        s.nominationEndsAt = null;
-        s.voteCursor = 0;
-        advanceVoteCursor(s);
-        s.voteTurnEndsAt = Date.now() + 3_000;
-        s.notices.push("The host starts the vote.");
+        if (s.nominationStage === "accusation-defense") {
+          s.nominationStage = "vote-countdown";
+          s.nominationEndsAt = Date.now() + 5_000;
+          s.voteTurnEndsAt = null;
+          s.notices.push(
+            "The host starts the vote. The vote begins after a five-second buffer.",
+          );
+        } else {
+          if (Date.now() < (s.nominationEndsAt ?? 0))
+            fail(
+              "NOMINATION_TIMER_ACTIVE",
+              "The five-second vote buffer is still running.",
+            );
+          s.nominationStage = "voting";
+          s.nominationEndsAt = null;
+          s.voteCursor = 0;
+          advanceVoteCursor(s);
+          s.voteTurnEndsAt = Date.now() + 3_000;
+          s.notices.push("The vote begins.");
+        }
         return {
           state: state(s),
           eventType: "nomination_stage_advanced",
@@ -2071,7 +2107,8 @@ export function createClocktowerScript({
         if (
           s.phase !== "day" ||
           !s.currentNominee ||
-          s.nominationStage !== "voting" ||
+          (s.nominationStage !== "voting" &&
+            s.nominationStage !== "vote-countdown") ||
           voterIndex < s.voteCursor ||
           (!registersAlive(p) && !p.ghostVote)
         )
@@ -2131,7 +2168,7 @@ export function createClocktowerScript({
         if (s.nominationStage !== "voting")
           fail(
             "VOTE_TIMER_ACTIVE",
-            "The nomination discussion and countdown must finish before voting.",
+            "The five-second buffer must finish before the vote sweep starts.",
           );
         if (Date.now() < (s.voteTurnEndsAt ?? 0))
           fail("VOTE_TIMER_ACTIVE", "The current seat is still being counted.");

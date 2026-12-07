@@ -86,6 +86,7 @@ export default function PlayPage({
   const [clockNow, setClockNow] = useState(0);
   const autoOpenPending = useRef(false);
   const keepRoleVisibleAfterActionRef = useRef<string | null>(null);
+  const nominationAdvancePending = useRef<string | null>(null);
   const voteAdvancePending = useRef<string | null>(null);
   const lastNightVibration = useRef<string | null>(null);
   const lastVoteVibration = useRef<string | null>(null);
@@ -416,6 +417,73 @@ export default function PlayPage({
         );
       });
   }, [code, discussionDeadline, gameRead?.game, refresh, settleCommand, token]);
+
+  useEffect(() => {
+    const game = gameRead?.game;
+    const nomination = game?.publicState.currentNomination;
+    const stage = game?.publicState.nominationStage;
+    if (
+      !game ||
+      !token ||
+      !code ||
+      !nomination ||
+      stage !== "vote-countdown" ||
+      !nominationDeadline
+    )
+      return;
+    const requestKey = `${game.id}:${nomination.nomineeId}:${stage}:${nominationDeadline}`;
+    const timer = window.setInterval(() => {
+      if (
+        Date.now() < nominationDeadline ||
+        nominationAdvancePending.current === requestKey
+      )
+        return;
+      const latest = gameReadRef.current;
+      if (
+        !latest?.game ||
+        latest.game.id !== game.id ||
+        latest.game.publicState.currentNomination?.nomineeId !==
+          nomination.nomineeId ||
+        latest.game.publicState.nominationStage !== "vote-countdown"
+      )
+        return;
+      nominationAdvancePending.current = requestKey;
+      void fetch(`/api/rooms/${code}/game/commands`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          commandId: createCommandId(),
+          expectedVersion: latest.game.version,
+          command: {
+            type: "ADVANCE_NOMINATION",
+            nomineeId: nomination.nomineeId,
+            stage,
+          },
+        }),
+      })
+        .then(async (response) => {
+          const result = await response.json();
+          if (!response.ok && !result.superseded)
+            setError(
+              "The vote countdown could not advance. Refreshing the game…",
+            );
+          await settleCommand(result);
+        })
+        .catch(() =>
+          setError("The vote countdown could not advance. Retrying…"),
+        )
+        .finally(() => {
+          window.setTimeout(() => {
+            if (nominationAdvancePending.current === requestKey)
+              nominationAdvancePending.current = null;
+          }, 500);
+        });
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [code, gameRead?.game, nominationDeadline, settleCommand, token]);
 
   useEffect(() => {
     const game = gameRead?.game;
@@ -808,9 +876,11 @@ export default function PlayPage({
       ? "Discussion · " + discussionClock
       : publicView?.nominationStage === "accusation-defense"
         ? "Accusation and defence · " + nominationClock
-        : publicView?.nominationStage === "voting"
-          ? "Vote in progress"
-          : "Nominations open";
+        : publicView?.nominationStage === "vote-countdown"
+          ? "Vote begins · " + nominationClock
+          : publicView?.nominationStage === "voting"
+            ? "Vote in progress"
+            : "Nominations open";
 
   return (
     <main
@@ -1208,8 +1278,41 @@ export default function PlayPage({
                                 the host starts the vote when everyone is ready.
                               </p>
                             )}
+                            {publicView.nominationStage ===
+                              "vote-countdown" && (
+                              <p className="muted">
+                                Voting starts when the five-second buffer ends.
+                                You can raise or lower your hand now.
+                              </p>
+                            )}
                           </div>
                         )}
+                        {publicView?.nominationStage === "vote-countdown" &&
+                          voteActions.length > 0 && (
+                            <div
+                              className="stack vote-actions"
+                              style={{ marginTop: 18 }}
+                            >
+                              {voteActions.map((action) => (
+                                <button
+                                  key={action.id}
+                                  onClick={() => void sendAction(action)}
+                                  disabled={Boolean(actionId)}
+                                  className={
+                                    "btn btn--full" +
+                                    (action.command.vote === false
+                                      ? " btn--secondary"
+                                      : "")
+                                  }
+                                >
+                                  {action.label}
+                                </button>
+                              ))}
+                              <p className="muted small">
+                                Votes are counted clockwise after the buffer.
+                              </p>
+                            </div>
+                          )}
                         {nominationActions.length > 0 && (
                           <div style={{ marginTop: 18 }}>
                             <ActionChoices
