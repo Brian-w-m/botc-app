@@ -89,6 +89,8 @@ export interface GameTransition {
 }
 
 export interface GameInitializationOptions {
+  /** Preserve the host-arranged player seats when initializing a room game. */
+  seatingOrder?: string[];
   roleLineup?: string[];
   aiEnabled?: boolean;
   drunkBelievedRole?: string;

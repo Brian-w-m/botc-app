@@ -36,7 +36,7 @@ export type RoomContext = {
   room: { id: string; code: string; status: string; ruleset_id?: string };
   player: ContextPlayer;
   game: ContextGame | null;
-  /** Active seats in join order; only loaded with `includePlayers`. */
+  /** Active seats in roster seating order; only loaded with `includePlayers`. */
   players: ActivePlayer[];
   /** Whether `commandId` already has a game event (idempotent replay). */
   commandSeen: boolean;
