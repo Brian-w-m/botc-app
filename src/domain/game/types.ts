@@ -118,6 +118,7 @@ export interface StorytellerDecisionOverrides {
       firstTargetPlayerId?: string;
       secondTargetPlayerId?: string;
       roleId?: string;
+      spyRegistersGood?: boolean;
     }
   >;
 }

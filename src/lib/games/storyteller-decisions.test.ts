@@ -67,6 +67,63 @@ describe("Gemini Storyteller decisions", () => {
     expect(input).not.toContain("player-2");
   });
 
+  it("chooses the Spy's registration for a Seamstress check", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      decisionType: "spy_seamstress",
+                      selectedOption: "good",
+                      roleId: "",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await chooseStorytellerNightDecision({
+      actorId: "seamstress",
+      command: {
+        type: "NIGHT_CHOOSE",
+        targetPlayerId: "spy",
+        secondTargetPlayerId: "town",
+      },
+      secretState: {
+        order: ["seamstress", "spy", "town"],
+        current: { playerId: "seamstress", kind: "seamstress" },
+        players: [
+          {
+            id: "seamstress",
+            role: "seamstress",
+            realRole: "seamstress",
+            team: "Townsfolk",
+            alive: true,
+            poisoned: false,
+            onceUsed: false,
+          },
+          { id: "spy", role: "spy", realRole: "spy", team: "Minion", alive: true, poisoned: false },
+          { id: "town", role: "empath", realRole: "empath", team: "Townsfolk", alive: true, poisoned: false },
+        ],
+      },
+    });
+
+    expect(result).toEqual({
+      playerInformation: { seamstress: { spyRegistersGood: true } },
+    });
+  });
+
   it("selects a legal false count for an impaired Empath due to wake next", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
     vi.stubEnv("GEMINI_MODEL", "test-model");
@@ -121,6 +178,118 @@ describe("Gemini Storyteller decisions", () => {
     });
 
     expect(result).toEqual({ playerInformation: { "player-1": { count: 2 } } });
+  });
+
+  it("uses Gemini's Spy registration for an upcoming Oracle check", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      decisions: [
+                        {
+                          playerSeat: 1,
+                          kind: "oracle",
+                          count: -1,
+                          firstTargetSeat: -1,
+                          secondTargetSeat: -1,
+                          roleId: "",
+                          spyRegistersGood: true,
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await chooseStorytellerInformationDecisions({
+      actorId: "imp",
+      command: { type: "NIGHT_CHOOSE", targetPlayerId: "town" },
+      rulesetId: "madness-brewing",
+      secretState: {
+        order: ["imp", "oracle", "spy"],
+        current: { playerId: "imp", kind: "imp" },
+        queue: [{ playerId: "oracle", kind: "oracle" }],
+        players: [
+          { id: "imp", role: "imp", realRole: "imp", team: "Demon", alive: true, poisoned: false },
+          { id: "oracle", role: "oracle", realRole: "oracle", team: "Townsfolk", alive: true, poisoned: false },
+          { id: "spy", role: "spy", realRole: "spy", team: "Minion", alive: false, poisoned: false },
+        ],
+      },
+    });
+
+    expect(result).toEqual({
+      playerInformation: { oracle: { spyRegistersGood: true } },
+    });
+  });
+
+  it("keeps Gemini's Spy registration compatible with a Chef count", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      decisions: [
+                        {
+                          playerSeat: 2,
+                          kind: "chef",
+                          count: 0,
+                          firstTargetSeat: -1,
+                          secondTargetSeat: -1,
+                          roleId: "",
+                          spyRegistersGood: true,
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await chooseStorytellerInformationDecisions({
+      actorId: "imp",
+      command: { type: "NIGHT_CHOOSE", targetPlayerId: "town" },
+      secretState: {
+        order: ["spy", "imp", "chef", "town"],
+        current: { playerId: "imp", kind: "imp" },
+        queue: [{ playerId: "chef", kind: "chef" }],
+        players: [
+          { id: "spy", role: "spy", realRole: "spy", team: "Minion", alive: true, poisoned: false },
+          { id: "imp", role: "imp", realRole: "imp", team: "Demon", alive: true, poisoned: false },
+          { id: "chef", role: "chef", realRole: "chef", team: "Townsfolk", alive: true, poisoned: false },
+          { id: "town", role: "saint", realRole: "saint", team: "Outsider", alive: true, poisoned: false },
+        ],
+      },
+    });
+
+    expect(result).toEqual({
+      playerInformation: {
+        chef: { count: 0, spyRegistersGood: true },
+      },
+    });
   });
 
   it("selects legal Drunk, red herring, and Demon bluff setup choices", async () => {

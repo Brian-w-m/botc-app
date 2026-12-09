@@ -24,6 +24,7 @@ type StatePlayer = {
   redHerring?: boolean;
   info?: string[];
   onceUsed?: boolean;
+  drunkThroughDay?: number;
 };
 
 type SecretSnapshot = {
@@ -51,6 +52,7 @@ const outputSchema = z.object({
     "ravenkeeper",
     "slayer_recluse",
     "spy_virgin",
+    "spy_seamstress",
   ]),
   selectedOption: z.string(),
   roleId: z.string(),
@@ -67,6 +69,7 @@ const responseJsonSchema = {
         "ravenkeeper",
         "slayer_recluse",
         "spy_virgin",
+        "spy_seamstress",
       ],
     },
     selectedOption: { type: "STRING" },
@@ -81,13 +84,25 @@ function legalEvilCounts(
   state: SecretSnapshot,
   kind: "chef" | "empath",
   focal: StatePlayer,
+  spyRegistersGood?: boolean,
+  poisonedPlayerId?: string,
 ) {
   const players = state.players ?? [];
   const order = state.order?.length
     ? state.order
     : players.map((player) => player.id);
   const ambiguous = players.filter(
-    (player) => player.realRole === "recluse" || player.realRole === "spy",
+    (player) =>
+      (player.realRole === "recluse" ||
+        player.realRole === "spy" ||
+        (player.realRole === "cannibal" && state.cannibalRole === "spy")) &&
+      !player.poisoned &&
+      player.id !== poisonedPlayerId,
+  );
+  const spy = ambiguous.find(
+    (player) =>
+      player.realRole === "spy" ||
+      (player.realRole === "cannibal" && state.cannibalRole === "spy"),
   );
   const evilCounts = new Set<number>();
   const byId = new Map(players.map((player) => [player.id, player]));
@@ -112,6 +127,12 @@ function legalEvilCounts(
         Boolean(mask & (1 << index)),
       ]),
     );
+    if (
+      spy &&
+      spyRegistersGood !== undefined &&
+      evilOverrides.get(spy.id) !== !spyRegistersGood
+    )
+      continue;
     const isEvil = (player: StatePlayer) =>
       evilOverrides.get(player.id) ??
       (player.team === "Minion" || player.team === "Demon");
@@ -246,6 +267,11 @@ function getNightDecision(
       ? command.targetPlayerId
       : undefined;
   const target = players.find((p) => p.id === targetId);
+  const secondTargetId =
+    typeof command.secondTargetPlayerId === "string"
+      ? command.secondTargetPlayerId
+      : undefined;
+  const secondTarget = players.find((p) => p.id === secondTargetId);
   const publicPlayers = players.map((p) => ({
     seat: seatById.get(p.id),
     role: p.realRole,
@@ -291,6 +317,39 @@ function getNightDecision(
     publicNotices: (state.notices ?? []).map(anonymizeText),
     nominationSeats: (state.nominations ?? []).map((id) => seatById.get(id)),
   };
+
+  const seamstressAbility =
+    actor.realRole === "seamstress" ||
+    (actor.realRole === "cannibal" && state.cannibalRole === "seamstress");
+  const spy = [target, secondTarget].find(
+    (player) => player && effectiveRole(player) === "spy" && !player.poisoned,
+  );
+  if (
+    current.kind === "seamstress" &&
+    seamstressAbility &&
+    actor.alive &&
+    !actor.onceUsed &&
+    !actor.poisoned &&
+    target &&
+    secondTarget &&
+    secondTarget.id !== target.id &&
+    target.id !== actor.id &&
+    secondTarget.id !== actor.id &&
+    spy
+  ) {
+    return {
+      type: "spy_seamstress" as const,
+      snapshot,
+      context: {
+        actorSeat: seatById.get(actor.id),
+        spySeat: seatById.get(spy.id),
+        otherTargetSeat: seatById.get(
+          spy.id === target.id ? secondTarget.id : target.id,
+        ),
+        legalAnswers: ["good", "evil"],
+      },
+    };
+  }
 
   if (
     ["imp", "fang-gu", "vigormortis"].includes(current.kind ?? "") &&
@@ -427,7 +486,8 @@ export async function chooseStorytellerNightDecision({
     `You are assisting the Storyteller of a live ${rulesetId === MADNESS_BREWING_RULESET_ID ? "Madness Brewing" : "Trouble Brewing"} game.`,
     "Choose only among the legal options provided. Never change a rule or invent a player/role.",
     "Use the current hidden game state to choose a fair, engaging outcome that helps preserve a plausible path for the currently weaker team, without guaranteeing either team's victory.",
-    "Player identities are anonymized as seat numbers. For mayor_redirect, put one legal seat-N option in selectedOption. For fortune_teller, slayer_recluse, and spy_virgin, put yes or no in selectedOption. For ravenkeeper, put one legal role id in roleId. Keep the other selection field empty.",
+    "For spy_seamstress, choose how the Spy registers for this Seamstress check only; this does not change the Spy's actual alignment.",
+    "Player identities are anonymized as seat numbers. For mayor_redirect, put one legal seat-N option in selectedOption. For fortune_teller, slayer_recluse, and spy_virgin, put yes or no in selectedOption. For spy_seamstress, choose good or evil in selectedOption. For ravenkeeper, put one legal role id in roleId. Keep the other selection field empty.",
     JSON.stringify({
       decisionType: decision.type,
       game: decision.snapshot,
@@ -497,6 +557,17 @@ export async function chooseStorytellerNightDecision({
       if (output.selectedOption !== "yes" && output.selectedOption !== "no")
         return { aiFailed: true };
       return { spyVirginRegistersTownsfolk: output.selectedOption === "yes" };
+    }
+    if (decision.type === "spy_seamstress") {
+      if (output.selectedOption !== "good" && output.selectedOption !== "evil")
+        return { aiFailed: true };
+      return {
+        playerInformation: {
+          [actorId]: {
+            spyRegistersGood: output.selectedOption === "good",
+          },
+        },
+      };
     }
     const legalRoles = (
       decision.context as { legalRoles: Array<{ id: string }> }
@@ -814,27 +885,47 @@ export async function chooseStorytellerInformationDecisions({
   secretState,
   actorId,
   command,
+  rulesetId = TROUBLE_BREWING_RULESET_ID,
+  includeOpening = false,
 }: {
   secretState: unknown;
   actorId: string;
   command: GameCommand;
+  rulesetId?: string;
+  includeOpening?: boolean;
 }): Promise<StorytellerDecisionOverrides | undefined> {
   const state = secretState as SecretSnapshot;
-  if (command.type !== "NIGHT_CHOOSE" || state.current?.playerId !== actorId)
+  if (
+    command.type !== "NIGHT_CHOOSE" ||
+    (state.current && state.current.playerId !== actorId) ||
+    (!state.current && !includeOpening)
+  )
     return undefined;
   const players = state.players ?? [];
+  const roles =
+    rulesetId === MADNESS_BREWING_RULESET_ID
+      ? madnessBrewingRoles
+      : troubleBrewingRoles;
   const order = state.order?.length
     ? state.order
     : players.map((player) => player.id);
   const seatById = new Map(order.map((id, index) => [id, index]));
   const actor = players.find((player) => player.id === actorId);
+  const effectiveRole = (player: StatePlayer) =>
+    player.realRole === "cannibal"
+      ? (state.cannibalRole ?? player.realRole)
+      : player.realRole;
   const poisonTarget =
-    state.current.kind === "poisoner" &&
+    state.current?.kind === "poisoner" &&
     actor?.realRole === "poisoner" &&
     !actor.poisoned &&
     typeof command.targetPlayerId === "string"
       ? command.targetPlayerId
       : undefined;
+  const isUnpoisonedSpy = (player: StatePlayer) =>
+    effectiveRole(player) === "spy" &&
+    !player.poisoned &&
+    player.id !== poisonTarget;
   const automaticKinds = new Set([
     "washerwoman",
     "librarian",
@@ -842,6 +933,8 @@ export async function chooseStorytellerInformationDecisions({
     "chef",
     "empath",
     "undertaker",
+    "oracle",
+    "noble",
   ]);
   const interactionKinds = new Set([
     "poisoner",
@@ -850,6 +943,7 @@ export async function chooseStorytellerInformationDecisions({
     "butler",
     "fortune-teller",
     "ravenkeeper",
+    "seamstress",
   ]);
   const requests: Array<{
     playerId: string;
@@ -858,8 +952,36 @@ export async function chooseStorytellerInformationDecisions({
     legalCounts?: number[];
     legalTargets?: number[];
     legalRoleIds?: string[];
+    spyRegistrationOptions?: boolean[];
+    legalCountsBySpyRegistration?: { good: number[]; evil: number[] };
   }> = [];
-  for (const task of state.queue ?? []) {
+  const tasks: NonNullable<SecretSnapshot["queue"]> = [];
+  if (includeOpening) {
+    const openingKinds = new Set([
+      "washerwoman",
+      "librarian",
+      "investigator",
+      "chef",
+      "empath",
+      "noble",
+      "oracle",
+    ]);
+    for (const player of players) {
+      const kind = player.realRole === "drunk" ? player.role : player.realRole;
+      if (
+        player.realRole !== "drunk" &&
+        player.info?.length &&
+        openingKinds.has(kind)
+      )
+        tasks.push({ playerId: player.id, kind });
+    }
+  }
+  tasks.push(...(state.queue ?? []));
+  const seenTasks = new Set<string>();
+  for (const task of tasks) {
+    const taskKey = `${task.playerId}:${task.kind}`;
+    if (seenTasks.has(taskKey)) continue;
+    seenTasks.add(taskKey);
     if (interactionKinds.has(task.kind)) break;
     if (!automaticKinds.has(task.kind)) continue;
     const player = players.find((candidate) => candidate.id === task.playerId);
@@ -871,7 +993,9 @@ export async function chooseStorytellerInformationDecisions({
         : undefined;
     const impaired =
       player.realRole === "drunk" ||
+      player.realRole === "marionette" ||
       player.poisoned ||
+      player.drunkThroughDay !== undefined ||
       player.id === poisonTarget;
     const registrationChoice =
       task.kind === "undertaker" &&
@@ -879,6 +1003,32 @@ export async function chooseStorytellerInformationDecisions({
       (executed?.realRole === "recluse" || executed?.realRole === "spy");
     const playerSeat = seatById.get(player.id);
     if (playerSeat === undefined) continue;
+    const neighbors =
+      task.kind === "empath"
+        ? (() => {
+            const index = order.indexOf(player.id);
+            const find = (direction: 1 | -1) => {
+              for (let distance = 1; distance < order.length; distance++) {
+                const candidate = players.find(
+                  ({ id }) =>
+                    id ===
+                    order[
+                      (index + direction * distance + order.length) %
+                        order.length
+                    ],
+                );
+                if (candidate?.alive) return candidate;
+              }
+              return player;
+            };
+            return [find(-1), find(1)];
+          })()
+        : [];
+    const spyCanAffectCount =
+      !impaired &&
+      (task.kind === "chef"
+        ? players.some(isUnpoisonedSpy)
+        : neighbors.some(isUnpoisonedSpy));
     if (task.kind === "chef" || task.kind === "empath") {
       const legalCounts = impaired
         ? task.kind === "chef"
@@ -893,23 +1043,41 @@ export async function chooseStorytellerInformationDecisions({
               (_, index) => index,
             )
           : [0, 1, 2]
-        : legalEvilCounts(state, task.kind, player);
-      if (impaired || legalCounts.length > 1) {
+        : legalEvilCounts(state, task.kind, player, undefined, poisonTarget);
+      const legalCountsBySpyRegistration = spyCanAffectCount
+        ? {
+            good: legalEvilCounts(state, task.kind, player, true, poisonTarget),
+            evil: legalEvilCounts(
+              state,
+              task.kind,
+              player,
+              false,
+              poisonTarget,
+            ),
+          }
+        : undefined;
+      if (impaired || legalCounts.length > 1 || spyCanAffectCount) {
         requests.push({
           playerId: player.id,
           playerSeat,
           kind: task.kind,
           legalCounts,
+          ...(legalCountsBySpyRegistration
+            ? {
+                legalCountsBySpyRegistration,
+                spyRegistrationOptions: [true, false],
+              }
+            : {}),
         });
       }
     } else if (task.kind === "undertaker") {
       if (!impaired && !registrationChoice) continue;
       const legalRoleIds = impaired
-        ? troubleBrewingRoles.map((role) => role.id)
+        ? roles.map((role) => role.id)
         : executed?.realRole === "recluse" && !executed.poisoned
           ? [
               "recluse",
-              ...troubleBrewingRoles
+              ...roles
                 .filter(
                   (role) => role.team === "Minion" || role.team === "Demon",
                 )
@@ -917,7 +1085,7 @@ export async function chooseStorytellerInformationDecisions({
             ]
           : [
               "spy",
-              ...troubleBrewingRoles
+              ...roles
                 .filter(
                   (role) =>
                     role.team === "Townsfolk" || role.team === "Outsider",
@@ -930,6 +1098,20 @@ export async function chooseStorytellerInformationDecisions({
         kind: task.kind,
         legalRoleIds,
       });
+    } else if (task.kind === "oracle" || task.kind === "noble") {
+      const relevantSpy = players.some(
+        (candidate) =>
+          isUnpoisonedSpy(candidate) &&
+          (task.kind === "noble" || !candidate.alive),
+      );
+      if (!impaired && relevantSpy) {
+        requests.push({
+          playerId: player.id,
+          playerSeat,
+          kind: task.kind,
+          spyRegistrationOptions: [true, false],
+        });
+      }
     } else {
       const team =
         task.kind === "washerwoman"
@@ -940,7 +1122,7 @@ export async function chooseStorytellerInformationDecisions({
       const hasRegistrationOption = players.some(
         (candidate) =>
           candidate.id !== player.id &&
-          ((candidate.realRole === "spy" && !candidate.poisoned) ||
+          (isUnpoisonedSpy(candidate) ||
             (candidate.realRole === "recluse" &&
               !candidate.poisoned &&
               (team === "Outsider" || team === "Minion"))),
@@ -954,7 +1136,7 @@ export async function chooseStorytellerInformationDecisions({
           .filter((candidate) => candidate.id !== player.id)
           .map((candidate) => seatById.get(candidate.id)!)
           .filter(Number.isInteger),
-        legalRoleIds: troubleBrewingRoles
+        legalRoleIds: roles
           .filter((role) => role.team === team)
           .map((role) => role.id),
       });
@@ -967,18 +1149,28 @@ export async function chooseStorytellerInformationDecisions({
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
   const playerById = new Map(players.map((player) => [player.id, player]));
   const context = requests.map(
-    ({ playerSeat, kind, legalCounts, legalTargets, legalRoleIds }) => ({
+    ({
       playerSeat,
       kind,
       legalCounts,
       legalTargets,
       legalRoleIds,
+      spyRegistrationOptions,
+      legalCountsBySpyRegistration,
+    }) => ({
+      playerSeat,
+      kind,
+      legalCounts,
+      legalTargets,
+      legalRoleIds,
+      spyRegistrationOptions,
+      legalCountsBySpyRegistration,
     }),
   );
   const prompt = [
-    "You are the Storyteller choosing upcoming Trouble Brewing information outcomes and legal Recluse/Spy registrations.",
+    `You are the Storyteller choosing upcoming ${rulesetId === MADNESS_BREWING_RULESET_ID ? "Madness Brewing" : "Trouble Brewing"} information outcomes and legal Recluse/Spy registrations.`,
     "The game state includes hidden roles and the current action. Aim to create plausible outcomes that help keep a close, engaging game without guaranteeing a winner. Never change rules. Impaired abilities may receive any legal result. For sober abilities, keep information truthful except for permitted Recluse/Spy registration.",
-    "For chef/empath use one listed count. For undertaker use a listed roleId. For washerwoman/librarian/investigator choose two different legal target seats excluding that character's own seat and a listed roleId. Return exactly one result for each playerSeat and kind. Use -1 for unused numbers and an empty string for an unused roleId.",
+    "For chef/empath choose a listed count. When legalCountsBySpyRegistration is provided, also choose spyRegistersGood and ensure the count is legal for that registration. For oracle/noble, choose spyRegistersGood when spyRegistrationOptions is provided. For undertaker choose a listed roleId. For washerwoman/librarian/investigator choose two distinct legal target seats excluding that character's own seat and a listed roleId. Return one result per playerSeat and kind. Use false for spyRegistersGood when no registration choice is requested, -1 for unused numbers, and an empty string for an unused roleId.",
     JSON.stringify({
       game: {
         day: state.day,
@@ -1050,6 +1242,7 @@ export async function chooseStorytellerInformationDecisions({
                       firstTargetSeat: { type: "INTEGER" },
                       secondTargetSeat: { type: "INTEGER" },
                       roleId: { type: "STRING" },
+                      spyRegistersGood: { type: "BOOLEAN" },
                     },
                     required: [
                       "playerSeat",
@@ -1097,6 +1290,7 @@ export async function chooseStorytellerInformationDecisions({
             firstTargetSeat: z.number().int(),
             secondTargetSeat: z.number().int(),
             roleId: z.string(),
+            spyRegistersGood: z.boolean().optional(),
           }),
         ),
       })
@@ -1114,8 +1308,28 @@ export async function chooseStorytellerInformationDecisions({
       const request = requestByKey.get(`${choice.playerSeat}:${choice.kind}`);
       const player = request ? playerById.get(request.playerId) : undefined;
       if (!request || !player) continue;
-      if (request.legalCounts?.includes(choice.count ?? -1)) {
-        result[player.id] = { count: choice.count };
+      if (request.legalCounts) {
+        const registrationCounts = request.legalCountsBySpyRegistration;
+        const legalCounts = registrationCounts
+          ? choice.spyRegistersGood === true
+            ? registrationCounts.good
+            : choice.spyRegistersGood === false
+              ? registrationCounts.evil
+              : []
+          : request.legalCounts;
+        if (!legalCounts.includes(choice.count)) continue;
+        result[player.id] = {
+          count: choice.count,
+          ...(registrationCounts
+            ? { spyRegistersGood: choice.spyRegistersGood }
+            : {}),
+        };
+      } else if (
+        request.spyRegistrationOptions &&
+        typeof choice.spyRegistersGood === "boolean" &&
+        request.spyRegistrationOptions.includes(choice.spyRegistersGood)
+      ) {
+        result[player.id] = { spyRegistersGood: choice.spyRegistersGood };
       } else if (
         request.legalRoleIds?.includes(choice.roleId ?? "") &&
         request.legalTargets?.includes(choice.firstTargetSeat ?? -1) &&
@@ -1148,7 +1362,13 @@ export async function chooseStorytellerInformationDecisions({
         (candidate) =>
           candidate.playerSeat === playerSeat && candidate.kind === kind,
       );
-      return Boolean(choice);
+      return Boolean(
+        choice &&
+        (!request.spyRegistrationOptions ||
+          typeof choice.spyRegistersGood === "boolean") &&
+        (!request.legalCountsBySpyRegistration ||
+          typeof choice.spyRegistersGood === "boolean"),
+      );
     });
     return {
       ...(Object.keys(result).length ? { playerInformation: result } : {}),

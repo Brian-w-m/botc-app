@@ -500,25 +500,27 @@ export function createClocktowerScript({
           : false
       : (p.abilityRole ?? p.realRole) === "spy" && abilityWorks(p)
         ? team === "Minion"
-          ? r() >= 0.25
-          : (team === "Townsfolk" || team === "Outsider") && r() < 0.25
+          ? r() >= 0.75
+          : (team === "Townsfolk" || team === "Outsider") && r() < 0.75
         : p.team === team;
   const registersEvil = (p: P, r: () => number, decision?: boolean) =>
     (p.abilityRole ?? p.realRole) === "recluse" && abilityWorks(p)
       ? (decision ?? r() < 0.5)
       : (p.abilityRole ?? p.realRole) === "spy" && abilityWorks(p)
-        ? (decision ?? r() >= 0.25)
+        ? (decision ?? r() >= 0.75)
         : eligibleEvil(p);
   function evilRegistrationChoices(
     s: S,
     focal: P,
     kind: "chef" | "empath",
     desiredCount: number,
+    spyRegistersGood?: boolean,
   ) {
     const ambiguous = s.players.filter(
       (player) =>
-        (player.abilityRole ?? player.realRole) === "recluse" ||
-        (player.abilityRole ?? player.realRole) === "spy",
+        abilityWorks(player) &&
+        ((player.abilityRole ?? player.realRole) === "recluse" ||
+          (player.abilityRole ?? player.realRole) === "spy"),
     );
     const ring = s.order.map((id) =>
       s.players.find((player) => player.id === id)!,
@@ -531,6 +533,15 @@ export function createClocktowerScript({
           Boolean(mask & (1 << index)),
         ]),
       );
+      const spy = ambiguous.find(
+        (player) => (player.abilityRole ?? player.realRole) === "spy",
+      );
+      if (
+        spy &&
+        spyRegistersGood !== undefined &&
+        choices.get(spy.id) !== !spyRegistersGood
+      )
+        continue;
       const isEvil = (player: P) =>
         choices.get(player.id) ?? eligibleEvil(player);
       const count =
@@ -570,9 +581,26 @@ export function createClocktowerScript({
       kind === "chef" &&
       abilityWorks(p) &&
       storytellerDecision?.count !== undefined
-        ? evilRegistrationChoices(s, p, "chef", storytellerDecision.count)
+        ? evilRegistrationChoices(
+            s,
+            p,
+            "chef",
+            storytellerDecision.count,
+            storytellerDecision.spyRegistersGood,
+          )
         : undefined;
-    const evil = (x: P) => registersEvil(x, r, evilOverrides?.[x.id]);
+    const spyRegistersEvil =
+      storytellerDecision?.spyRegistersGood === undefined
+        ? undefined
+        : !storytellerDecision.spyRegistersGood;
+    const evil = (x: P) =>
+      registersEvil(
+        x,
+        r,
+        (x.abilityRole ?? x.realRole) === "spy"
+          ? spyRegistersEvil
+          : evilOverrides?.[x.id],
+      );
     if (!abilityWorks(p)) {
       if (kind === "chef") {
         const maxCount = s.players.filter(eligibleEvil).length;

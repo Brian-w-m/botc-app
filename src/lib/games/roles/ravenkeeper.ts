@@ -49,7 +49,7 @@ export const ravenkeeperHooks: RoleHooks = {
         )
           ? storytellerDecisions!.ravenkeeperRevealRole
           : undefined;
-        if (chosenRegistration || random() < 0.25)
+        if (chosenRegistration || random() < 0.75)
           revealedRole =
             chosenRegistration ?? pick(possibleRegistrations, random);
       }

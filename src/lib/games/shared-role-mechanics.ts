@@ -55,11 +55,11 @@ export function sharedRegistersAs(
     return player.team === team;
   }
   if (player.realRole === "spy") {
-    if (team === "Minion") return player.team === "Minion" && random() >= 0.25;
+    if (team === "Minion") return player.team === "Minion" && random() >= 0.75;
     if (team === "Townsfolk" || team === "Outsider") {
-      if (player.team === "Minion") return random() < 0.25;
+      if (player.team === "Minion") return random() < 0.75;
       if (player.team === "Townsfolk" || player.team === "Outsider")
-        return team === player.team || random() < 0.25;
+        return team === player.team || random() < 0.75;
     }
   }
   return player.team === team;
@@ -74,7 +74,7 @@ export function sharedRegistersAsEvil(
     return player.team === "Minion" || player.team === "Demon";
   if (player.realRole === "recluse") return decision ?? random() < 0.5;
   if (player.realRole === "spy")
-    return player.team === "Minion" ? (decision ?? random() >= 0.25) : false;
+    return player.team === "Minion" ? (decision ?? random() >= 0.75) : false;
   return player.team === "Minion" || player.team === "Demon";
 }
 
@@ -213,7 +213,7 @@ export function sharedRavenkeeperRevealRole({
   if (target.realRole === "spy" && !target.poisoned) {
     const chosen =
       override && spyRoleIds.includes(override) ? override : undefined;
-    return chosen || random() < 0.25
+    return chosen || random() < 0.75
       ? (chosen ?? spyRoleIds[Math.floor(random() * spyRoleIds.length)])
       : actualRole;
   }
