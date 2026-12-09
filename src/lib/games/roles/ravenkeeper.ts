@@ -10,6 +10,7 @@ export const ravenkeeper: RoleDefinition = {
 };
 
 export const ravenkeeperHooks: RoleHooks = {
+  shouldWake: ({ p }) => !p.alive,
   nightChoice: {
     label: "Learn about ",
     allowSelf: true,
