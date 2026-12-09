@@ -1232,6 +1232,56 @@ export function createClocktowerScript({
     s.attackResolved = false;
     queueNight(s, r, storytellerDecisions);
   }
+  function projectCannibalInfo(value: string) {
+    const prefix = (night?: string) =>
+      `Your information${night ? ` (Night ${night})` : ""}: `;
+    const grandmother = value.match(/^Your grandchild is (.+), the (.+)\.$/);
+    if (grandmother) return `${prefix()}${grandmother[1]}, ${grandmother[2]}.`;
+
+    const playerPair = value.match(/^One of (.+?) or (.+?) is the (.+)\.$/);
+    if (playerPair)
+      return `${prefix()}${playerPair[1]}, ${playerPair[2]}, ${playerPair[3]}.`;
+
+    const chef = value.match(/^You sense (\d+) neighboring evil pairs?\.$/);
+    if (chef) return `${prefix()}${chef[1]}.`;
+    if (value === "No Outsiders are in play.") return `${prefix()}0.`;
+    if (value === "No information is available.") return `${prefix()}0.`;
+    const godfather = value.match(/^Outsiders in play: (.+)\.$/);
+    if (godfather) return `${prefix()}${godfather[1]}.`;
+
+    const match = value.match(/^(.+?)(?: \(Night (\d+)\))?: (.*)$/);
+    const role = match && roles.find(({ name }) => name === match[1]);
+    if (!match || !role) return value;
+    const [, , night, result] = match;
+    const label = prefix(night);
+    if (role.id === "oracle") {
+      const count = result.match(/^(\d+) dead players? (?:is|are) evil\.$/);
+      if (count) return `${label}${count[1]}.`;
+    }
+    if (["empath", "chambermaid"].includes(role.id) && /^\d+\.$/.test(result))
+      return `${label}${result}`;
+    if (role.id === "fortune-teller" && /^(yes|no)\.$/.test(result))
+      return `${label}${result}`;
+    if (role.id === "seamstress") {
+      const alignment = result.match(/^(same|different) alignment\.$/);
+      if (alignment) return `${label}${alignment[1]}.`;
+    }
+    if (role.id === "noble") {
+      const count = result.match(/^exactly one of (.+) is evil\.$/);
+      if (count) return `${label}${count[1]}, 1.`;
+    }
+    if (role.id === "undertaker") {
+      const character = result.match(/^the executed player was (.+)\.$/);
+      if (character) return `${label}${character[1].replace(/^the /i, "")}.`;
+    }
+    if (role.id === "ravenkeeper") {
+      const reveal = result.match(/^(.+) is (.+)\.$/);
+      if (reveal)
+        return `${label}${reveal[1]}, ${reveal[2].replace(/^the /i, "")}.`;
+    }
+    return `${label}${result}`;
+  }
+
   function project(s: S, id: string): PlayerPrivateView | null {
     const p = s.players.find((x) => x.id === id);
     if (!p) return null;
@@ -1549,16 +1599,7 @@ export function createClocktowerScript({
                   ? "The leading nomination votes are tied, so nobody is on the block. Nominations continue."
                   : "Choose a player to nominate. The top vote getter is executed when nominations close.";
     }
-    const projectedInfo = isCannibal
-      ? info.map((value) => {
-          if (value.startsWith("Your grandchild is "))
-            return value.replace("Your grandchild is ", "Your information: ");
-          const match = value.match(/^(.+?)(?: \(Night (\d+)\))?: (.*)$/);
-          if (!match || !roles.some((candidate) => candidate.name === match[1]))
-            return value;
-          return `Your information${match[2] ? ` (Night ${match[2]})` : ""}: ${match[3]}`;
-        })
-      : info;
+    const projectedInfo = isCannibal ? info.map(projectCannibalInfo) : info;
     return {
       role: {
         id: p.role,
@@ -1568,7 +1609,7 @@ export function createClocktowerScript({
           ? `${role.ability} You are not told which character's ability you have. Choices are shown without explanation, and information you receive is labeled “Your information” below.`
           : role.ability,
       },
-      information: [...new Set(projectedInfo)],
+      information: isCannibal ? projectedInfo : [...new Set(projectedInfo)],
       prompt,
       actions,
     };
