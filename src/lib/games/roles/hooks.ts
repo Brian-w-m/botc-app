@@ -38,6 +38,7 @@ export type RoleServices = {
     player: ClocktowerPlayer,
     kind: "chef" | "empath",
     desiredCount: number,
+    spyRegistersGood?: boolean,
   ) => Record<string, boolean> | undefined;
   makeInfo: (
     state: ClocktowerState,

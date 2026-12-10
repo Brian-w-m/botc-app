@@ -12,7 +12,10 @@ import {
   extractRecentTroubleBrewingLineups,
   selectTroubleBrewingLineup,
 } from "@/lib/games/storyteller-setup";
-import { chooseStorytellerSetupDecisions } from "@/lib/games/storyteller-decisions";
+import {
+  chooseStorytellerInformationDecisions,
+  chooseStorytellerSetupDecisions,
+} from "@/lib/games/storyteller-decisions";
 import {
   chooseMadnessBrewingSetup,
   selectMadnessBrewingLineup,
@@ -20,7 +23,10 @@ import {
 import { extractRecentMadnessBrewingLineups } from "@/lib/games/madness-brewing";
 import { MADNESS_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 
-const startSchema = z.object({ commandId: z.string().uuid() });
+const startSchema = z.object({
+  commandId: z.string().uuid(),
+  rulesetId: z.string().optional(),
+});
 
 export async function POST(
   request: Request,
@@ -91,7 +97,9 @@ export async function POST(
     );
   }
 
-  const ruleset = getRuleset(room.ruleset_id ?? TROUBLE_BREWING_RULESET_ID);
+  const ruleset = getRuleset(
+    parsed.data.rulesetId ?? room.ruleset_id ?? TROUBLE_BREWING_RULESET_ID,
+  );
   if (!ruleset) {
     return NextResponse.json(
       {
@@ -162,12 +170,47 @@ export async function POST(
       const choices = await chooseStorytellerSetupDecisions({
         secretState: previewState.secretState,
       });
+      setupOptions = { ...setupOptions, ...choices };
+      const openingPreview = ruleset.createInitialState(
+        gameParticipants,
+        createSeededRandom(seed),
+        setupOptions,
+      );
+      const openingInformation = await chooseStorytellerInformationDecisions({
+        secretState: openingPreview.secretState,
+        actorId:
+          (
+            openingPreview.secretState as {
+              current?: { playerId?: string } | null;
+            }
+          ).current?.playerId ?? "",
+        command: { type: "NIGHT_CHOOSE" },
+        rulesetId: ruleset.id,
+        includeOpening: true,
+      });
+      const storytellerDecisions = {
+        ...setupOptions.storytellerDecisions,
+        ...openingInformation,
+        ...(setupOptions.storytellerDecisions?.playerInformation ||
+        openingInformation?.playerInformation
+          ? {
+              playerInformation: {
+                ...setupOptions.storytellerDecisions?.playerInformation,
+                ...openingInformation?.playerInformation,
+              },
+            }
+          : {}),
+      };
       setupOptions = {
         ...setupOptions,
-        ...choices,
+        ...(Object.keys(storytellerDecisions).length
+          ? { storytellerDecisions }
+          : {}),
       };
       setupAiSucceeded =
-        Boolean(choices) && !choices?.storytellerDecisions?.aiFailed;
+        Boolean(choices) &&
+        !choices?.storytellerDecisions?.aiFailed &&
+        !openingInformation?.aiFailed;
     } catch (cause) {
       console.error("Storyteller setup decision preparation failed", cause);
     }
@@ -205,7 +248,43 @@ export async function POST(
         random: createSeededRandom(`${seed}:opening-choices`),
       });
       setupOptions = { ...setupOptions, ...choices.options };
-      setupAiSucceeded = choices.succeeded;
+      const openingPreview = ruleset.createInitialState(
+        gameParticipants,
+        createSeededRandom(seed),
+        setupOptions,
+      );
+      const openingInformation = await chooseStorytellerInformationDecisions({
+        secretState: openingPreview.secretState,
+        actorId:
+          (
+            openingPreview.secretState as {
+              current?: { playerId?: string } | null;
+            }
+          ).current?.playerId ?? "",
+        command: { type: "NIGHT_CHOOSE" },
+        rulesetId: ruleset.id,
+        includeOpening: true,
+      });
+      const storytellerDecisions = {
+        ...setupOptions.storytellerDecisions,
+        ...openingInformation,
+        ...(setupOptions.storytellerDecisions?.playerInformation ||
+        openingInformation?.playerInformation
+          ? {
+              playerInformation: {
+                ...setupOptions.storytellerDecisions?.playerInformation,
+                ...openingInformation?.playerInformation,
+              },
+            }
+          : {}),
+      };
+      setupOptions = {
+        ...setupOptions,
+        ...(Object.keys(storytellerDecisions).length
+          ? { storytellerDecisions }
+          : {}),
+      };
+      setupAiSucceeded = choices.succeeded && !openingInformation?.aiFailed;
     } catch (cause) {
       console.error("Madness Brewing setup decisions unavailable", cause);
     }

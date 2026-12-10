@@ -22,9 +22,12 @@ export const nobleHooks: RoleHooks = {
     s,
     p,
     random,
+    storytellerDecisions,
     services: { registersEvil, pick, abilityWorks },
   }) {
     const candidates = s.players.filter(({ id }) => id !== p.id);
+    const spyRegistersGood =
+      storytellerDecisions?.playerInformation?.[p.id]?.spyRegistersGood;
     const triples: (typeof candidates)[] = [];
     for (let i = 0; i < candidates.length; i++)
       for (let j = i + 1; j < candidates.length; j++)
@@ -32,7 +35,16 @@ export const nobleHooks: RoleHooks = {
           triples.push([candidates[i], candidates[j], candidates[k]]);
     const accurate = triples.filter(
       (triple) =>
-        triple.filter((player) => registersEvil(player, random)).length === 1,
+        triple.filter((player) =>
+          registersEvil(
+            player,
+            random,
+            (player.abilityRole ?? player.realRole) === "spy" &&
+              spyRegistersGood !== undefined
+              ? !spyRegistersGood
+              : undefined,
+          ),
+        ).length === 1,
     );
     const selected = pick(
       !abilityWorks(p) ? triples : accurate.length ? accurate : triples,

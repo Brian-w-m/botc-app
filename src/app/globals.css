@@ -450,6 +450,61 @@ a {
   background: var(--demon);
 }
 
+.game-basics {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.game-basics li {
+  padding-left: 12px;
+  border-left: 2px solid var(--frame);
+}
+
+.game-basics strong,
+.how-to-play strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.how-to-play {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: how-to-play;
+}
+
+.how-to-play li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  counter-increment: how-to-play;
+}
+
+.how-to-play li::before {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 2px solid var(--accent-edge);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  content: counter(how-to-play);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.how-to-play p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
 .list {
   margin: 0;
   padding: 0;

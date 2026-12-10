@@ -24,7 +24,7 @@ export const virginHooks: RoleHooks = {
       nominator.team === "Townsfolk" ||
       (nominator.realRole === "spy" &&
         abilityWorks(nominator) &&
-        (storytellerDecisions?.spyVirginRegistersTownsfolk ?? random() < 0.25));
+        (storytellerDecisions?.spyVirginRegistersTownsfolk ?? random() < 0.75));
     return registersAsTownsfolk && abilityWorks(p);
   },
 };

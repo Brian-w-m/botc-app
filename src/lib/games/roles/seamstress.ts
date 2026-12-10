@@ -14,17 +14,37 @@ const seamstressNightChoice: NightChoice = {
   label: "Compare ",
   allowSelf: false,
   targetCount: 2,
+  passLabel: "Save ability for later",
   resolve({
     s,
     p,
     targets,
     random,
+    storytellerDecisions,
     services: { registersEvil, abilityWorks },
   }) {
     p.onceUsed = true;
     const [first, second] = targets;
+    const spy = [first, second].find(
+      (target) => (target.abilityRole ?? target.realRole) === "spy",
+    );
+    const spyRegistersEvil =
+      spy &&
+      storytellerDecisions?.playerInformation?.[p.id]?.spyRegistersGood !==
+        undefined
+        ? !storytellerDecisions.playerInformation[p.id].spyRegistersGood
+        : undefined;
     const same = abilityWorks(p)
-      ? registersEvil(first, random) === registersEvil(second, random)
+      ? registersEvil(
+          first,
+          random,
+          first === spy ? spyRegistersEvil : undefined,
+        ) ===
+        registersEvil(
+          second,
+          random,
+          second === spy ? spyRegistersEvil : undefined,
+        )
       : random() < 0.5;
     p.info.push(
       `Seamstress (Night ${s.day + 1}): ${same ? "same" : "different"} alignment.`,

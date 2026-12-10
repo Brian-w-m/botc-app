@@ -13,7 +13,10 @@ vi.mock("@/lib/rooms/session", () => ({
   logSupabaseError: vi.fn(),
 }));
 vi.mock("@/lib/rooms/realtime", () => ({ publishRoomVersionAfterResponse: vi.fn() }));
-vi.mock("@/lib/games/storyteller-setup", () => ({ selectTroubleBrewingLineup: vi.fn() }));
+vi.mock("@/lib/games/storyteller-setup", () => ({
+  extractRecentTroubleBrewingLineups: vi.fn(() => []),
+  selectTroubleBrewingLineup: vi.fn(),
+}));
 vi.mock("@/lib/games/storyteller-decisions", () => ({ chooseStorytellerSetupDecisions: vi.fn() }));
 
 const rpc = vi.fn();
@@ -39,8 +42,12 @@ function mockRoom(count: number) {
     eq: vi.fn().mockReturnThis(),
     is: vi.fn().mockReturnThis(),
     gt: vi.fn().mockReturnThis(),
-    order: vi.fn().mockResolvedValue({ data: players, error: null }),
+    order: vi.fn(),
+    limit: vi.fn().mockResolvedValue({ data: players, error: null }),
   };
+  query.order.mockImplementation((column: string) =>
+    column === "game_number" ? query : Promise.resolve({ data: players, error: null }),
+  );
   vi.mocked(createAdminClient).mockReturnValue({
     from: vi.fn().mockReturnValue(query),
     rpc,
@@ -52,17 +59,20 @@ beforeEach(() => {
   rpc.mockResolvedValue({ data: [{ game_id: "game-id", game_version: 1, duplicate: false }], error: null });
 });
 
-function startRoom() {
+function startRoom(rulesetId?: string) {
   return POST(
     new Request("http://localhost/api/rooms/7KQ2MP/game/start", {
       method: "POST",
-      body: JSON.stringify({ commandId: "9239d65d-3cd9-4a9b-aa75-353284890910", rulesetId: "trouble-brewing" }),
+      body: JSON.stringify({
+        commandId: "9239d65d-3cd9-4a9b-aa75-353284890910",
+        ...(rulesetId ? { rulesetId } : {}),
+      }),
     }),
     { params: Promise.resolve({ code: "7KQ2MP" }) },
   );
 }
 
-it("uses the stored script and persists a BMR game without Trouble Brewing setup", async () => {
+it("uses the stored script when the lobby has no new selection", async () => {
   mockRoom(7);
   expect((await startRoom()).status).toBe(201);
   expect(selectTroubleBrewingLineup).not.toHaveBeenCalled();
@@ -77,6 +87,18 @@ it("uses the stored script and persists a BMR game without Trouble Brewing setup
   const roster = new Set(badMoonRisingRoles.map(({ id }) => id));
   expect(stored.players).toHaveLength(7);
   expect(stored.players.every(({ realRole }: { realRole: string }) => roster.has(realRole))).toBe(true);
+});
+
+it("starts with the script selected in the lobby", async () => {
+  mockRoom(7);
+  vi.mocked(selectTroubleBrewingLineup).mockResolvedValue({
+    roleLineup: ["washerwoman", "librarian", "chef", "empath", "slayer", "poisoner", "imp"],
+    source: "seeded-random-fallback",
+    balanceReviewSucceeded: false,
+  });
+
+  expect((await startRoom("trouble-brewing")).status).toBe(201);
+  expect(rpc).toHaveBeenCalledWith("start_room_game", expect.objectContaining({ p_ruleset_id: "trouble-brewing" }));
 });
 
 it("uses BMR's seven-player minimum", async () => {

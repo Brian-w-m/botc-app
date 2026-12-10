@@ -38,7 +38,15 @@ export type ClocktowerState = {
   day: number;
   phase: "night" | "day" | "finished";
   dayStage: "discussion" | "nominations" | null;
-  nominationStage: "accusation" | "defense" | "countdown" | "voting" | null;
+  /** Legacy stages are normalized when loading games saved by older versions. */
+  nominationStage:
+    | "accusation-defense"
+    | "vote-countdown"
+    | "accusation"
+    | "defense"
+    | "countdown"
+    | "voting"
+    | null;
   nominationEndsAt: number | null;
   discussionEndsAt: number | null;
   voteTurnEndsAt: number | null;

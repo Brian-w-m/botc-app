@@ -42,10 +42,25 @@ export function logSupabaseError(
     hint?: string | null;
   },
 ) {
+  const message = error.message.trim();
+  const isHtml = /^<!doctype\s+html|^<html\b/i.test(message);
+  const summarizedMessage = isHtml
+    ? (() => {
+        const title = message.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.trim();
+        const code = message.match(/Error code\s+(\d{3})/i)?.[1];
+        return [
+          "Supabase returned an HTML error page",
+          title,
+          code && `HTTP ${code}`,
+        ]
+          .filter(Boolean)
+          .join(": ");
+      })()
+    : error.message;
   console.error(action, {
     code: error.code,
-    message: error.message,
-    details: error.details,
+    message: summarizedMessage,
+    details: isHtml ? undefined : error.details,
     hint: error.hint,
   });
 }

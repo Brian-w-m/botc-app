@@ -381,6 +381,6 @@ describe("Madness Brewing", () => {
     cannibal.abilityRole = "slayer";
 
     const projected = madnessBrewing.projectPrivateState(secret as unknown as JsonValue, cannibal.id);
-    expect(projected?.actions.some(({ label }) => label === `Slay ${target.name}`)).toBe(true);
+    expect(projected?.actions.some(({ label }) => label === `Choose ${target.name}`)).toBe(true);
   });
 });

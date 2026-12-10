@@ -87,3 +87,82 @@ it("runs script-defined hooks and enforces filtered targets on the server", () =
     actions[0].label.replace("Visit ", "Visited ") + ".",
   );
 });
+it("shows Cannibal inherited information without naming its ability", () => {
+  const roles = [
+    { id: "cannibal", name: "Cannibal", team: "Townsfolk" as const, ability: "" },
+    { id: "imp", name: "Imp", team: "Demon" as const, ability: "" },
+    ...[
+      "Oracle",
+      "Librarian",
+      "Washerwoman",
+      "Investigator",
+      "Empath",
+      "Chambermaid",
+      "Fortune Teller",
+      "Seamstress",
+      "Noble",
+      "Undertaker",
+      "Ravenkeeper",
+      "Godfather",
+      "Grandmother",
+    ].map((name) => ({
+      id: name.toLowerCase().replaceAll(" ", "-"),
+      name,
+      team: name === "Godfather" ? ("Minion" as const) : ("Townsfolk" as const),
+      ability: "",
+    })),
+  ];
+  const { ruleset } = createClocktowerScript({
+    id: "cannibal-info-test",
+    name: "Cannibal Info Test",
+    version: "1.0.0",
+    minPlayers: 2,
+    maxPlayers: 2,
+    roles,
+    counts: { 2: [1, 0, 0, 1] },
+    nightOrder: { first: [], other: [] },
+  });
+  const initial = ruleset.createInitialState(
+    [
+      { id: "self", displayName: "Me", isHost: true },
+      { id: "demon", displayName: "Demon", isHost: false },
+    ],
+    () => 0.4,
+    { roleLineup: ["cannibal", "imp"] },
+  );
+  const secret = initial.secretState as {
+    players: Array<{ id: string; realRole: string; info: string[] }>;
+  };
+  const cannibal = secret.players.find(({ realRole }) => realRole === "cannibal")!;
+  cannibal.info = [
+    "Oracle (Night 2): 2 dead players are evil.",
+    "One of Alice or Bob is the Butler.",
+    "You sense 2 neighboring evil pairs.",
+    "Empath (Night 2): 1.",
+    "Chambermaid (Night 2): 2.",
+    "Fortune Teller (Night 2): yes.",
+    "Seamstress (Night 2): same alignment.",
+    "Noble: exactly one of Alice, Bob, Carol is evil.",
+    "Undertaker (Night 2): the executed player was the Butler.",
+    "Ravenkeeper: Alice is the Butler.",
+    "Outsiders in play: Butler, Tinker.",
+    "No Outsiders are in play.",
+    "Your grandchild is Alice, the Chambermaid.",
+  ];
+
+  expect(ruleset.projectPrivateState(initial.secretState, cannibal.id)?.information).toEqual([
+    "Your information (Night 2): 2.",
+    "Your information: Alice, Bob, Butler.",
+    "Your information: 2.",
+    "Your information (Night 2): 1.",
+    "Your information (Night 2): 2.",
+    "Your information (Night 2): yes.",
+    "Your information (Night 2): same.",
+    "Your information: Alice, Bob, Carol, 1.",
+    "Your information (Night 2): Butler.",
+    "Your information: Alice, Butler.",
+    "Your information: Butler, Tinker.",
+    "Your information: 0.",
+    "Your information: Alice, Chambermaid.",
+  ]);
+});

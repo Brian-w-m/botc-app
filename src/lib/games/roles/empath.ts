@@ -24,15 +24,34 @@ export const empathHooks: RoleHooks = {
   }) {
     const [a, b] = neighbors(s, p);
     const chosenCount = storytellerDecisions?.playerInformation?.[p.id]?.count;
+    const spyRegistersGood =
+      storytellerDecisions?.playerInformation?.[p.id]?.spyRegistersGood;
     const registrationChoices =
       abilityWorks(p) && chosenCount !== undefined
-        ? evilRegistrationChoices(s, p, "empath", chosenCount)
+        ? evilRegistrationChoices(s, p, "empath", chosenCount, spyRegistersGood)
         : undefined;
     const count = abilityWorks(p)
       ? registrationChoices
-        ? [a, b].filter((x) => registersEvil(x, r, registrationChoices[x.id]))
-            .length
-        : [a, b].filter((x) => registersEvil(x, r)).length
+        ? [a, b].filter((x) =>
+            registersEvil(
+              x,
+              r,
+              (x.abilityRole ?? x.realRole) === "spy" &&
+                spyRegistersGood !== undefined
+                ? !spyRegistersGood
+                : registrationChoices[x.id],
+            ),
+          ).length
+        : [a, b].filter((x) =>
+            registersEvil(
+              x,
+              r,
+              (x.abilityRole ?? x.realRole) === "spy" &&
+                spyRegistersGood !== undefined
+                ? !spyRegistersGood
+                : undefined,
+            ),
+          ).length
       : chosenCount !== undefined && chosenCount >= 0 && chosenCount <= 2
         ? chosenCount
         : Math.floor(r() * 3);

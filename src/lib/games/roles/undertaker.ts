@@ -40,7 +40,7 @@ export const undertakerHooks: RoleHooks = {
         if (selectedRole === "spy") shown = "spy";
         else if (selectedRole && possibleRoles.includes(selectedRole))
           shown = selectedRole;
-        else if (r() < 0.25) shown = pick(possibleRoles, r);
+        else if (r() < 0.75) shown = pick(possibleRoles, r);
       }
       p.info.push(
         `Undertaker (Night ${s.day + 1}): the executed player was ${roleMap[shown].name}.`,

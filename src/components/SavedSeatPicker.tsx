@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  forgetSavedPlayerSession,
   getNamedPlayerSession,
   listSavedPlayerSessions,
   selectPlayerSession,
@@ -23,19 +24,73 @@ export default function SavedSeatPicker({
   const [saved, setSaved] = useState<SavedPlayerSession[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
-    setSaved(listSavedPlayerSessions(code));
+    let active = true;
+    const controller = new AbortController();
+    const candidates = listSavedPlayerSessions(code);
+    setSaved([]);
     setError("");
-  }, [code]);
+    if (!candidates.length) {
+      setChecking(false);
+      return () => controller.abort();
+    }
 
-  if (saved.length === 0) return null;
+    setChecking(true);
+    void Promise.allSettled(
+      candidates.map(async (seat) => {
+        const token = getNamedPlayerSession(seat.code, seat.displayName);
+        if (!token) {
+          forgetSavedPlayerSession(seat.code, seat.displayName);
+          return null;
+        }
+        const result = await inspectSavedPlayerSession(
+          seat.code,
+          seat.displayName,
+          token,
+          controller.signal,
+        );
+        if (!result.valid) {
+          forgetSavedPlayerSession(seat.code, seat.displayName);
+          return null;
+        }
+        return seat;
+      }),
+    ).then((results) => {
+      if (!active) return;
+      setSaved(
+        results.flatMap((result) =>
+          result.status === "fulfilled" && result.value ? [result.value] : [],
+        ),
+      );
+      if (results.some((result) => result.status === "rejected"))
+        setError(
+          "Some saved seats could not be checked, so they are hidden. Try again when connected.",
+        );
+      setChecking(false);
+    });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [code, retryCount]);
+
+  if (saved.length === 0 && !checking && !error) return null;
 
   async function chooseSeat(seat: SavedPlayerSession) {
     const key = `${seat.code}:${seat.displayName}`;
     const token = getNamedPlayerSession(seat.code, seat.displayName);
     if (!token) {
-      setSaved(listSavedPlayerSessions(code));
+      forgetSavedPlayerSession(seat.code, seat.displayName);
+      setSaved((current) =>
+        current.filter(
+          (item) =>
+            item.code !== seat.code || item.displayName !== seat.displayName,
+        ),
+      );
       return;
     }
     setBusy(key);
@@ -47,8 +102,12 @@ export default function SavedSeatPicker({
         token,
       );
       if (!result.valid) {
-        setError(
-          `The saved seat for ${seat.displayName} no longer works. Ask your group before joining again.`,
+        forgetSavedPlayerSession(seat.code, seat.displayName);
+        setSaved((current) =>
+          current.filter(
+            (item) =>
+              item.code !== seat.code || item.displayName !== seat.displayName,
+          ),
         );
         return;
       }
@@ -84,6 +143,11 @@ export default function SavedSeatPicker({
       <p className="field-help">
         Choose your own seat on this device. Each player’s role is private.
       </p>
+      {checking && saved.length === 0 && (
+        <p className="muted" role="status" style={{ marginTop: 12 }}>
+          Checking saved seats…
+        </p>
+      )}
       <ul className="list" style={{ marginTop: 12 }}>
         {saved.map((seat) => (
           <li
@@ -108,9 +172,20 @@ export default function SavedSeatPicker({
         ))}
       </ul>
       {error && (
-        <p role="alert" className="alert" style={{ marginTop: 12 }}>
-          {error}
-        </p>
+        <div style={{ marginTop: 12 }}>
+          <p role="alert" className="alert">
+            {error}
+          </p>
+          <button
+            type="button"
+            className="btn btn--secondary btn--small"
+            style={{ marginTop: 10 }}
+            disabled={checking}
+            onClick={() => setRetryCount((count) => count + 1)}
+          >
+            {checking ? "Checking…" : "Retry check"}
+          </button>
+        </div>
       )}
     </section>
   );

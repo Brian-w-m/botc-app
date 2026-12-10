@@ -191,18 +191,26 @@ export async function POST(
                 command,
                 rulesetId: ruleset.id,
               }),
-              ruleset.id === TROUBLE_BREWING_RULESET_ID
-                ? chooseStorytellerInformationDecisions({
-                    secretState: game.secret_state,
-                    actorId: player.id,
-                    command,
-                  })
-                : undefined,
+              chooseStorytellerInformationDecisions({
+                secretState: game.secret_state,
+                actorId: player.id,
+                command,
+                rulesetId: ruleset.id,
+              }),
             ])
           : [undefined, undefined];
       const storytellerDecisions = {
         ...nightChoice,
         ...playerInformation,
+        ...(nightChoice?.playerInformation ||
+        playerInformation?.playerInformation
+          ? {
+              playerInformation: {
+                ...nightChoice?.playerInformation,
+                ...playerInformation?.playerInformation,
+              },
+            }
+          : {}),
       };
       transition = ruleset.applyCommand(
         {

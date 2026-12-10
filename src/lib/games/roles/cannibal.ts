@@ -1,5 +1,6 @@
 import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
+import { grandmotherHooks } from "./grandmother";
 
 export const cannibal: RoleDefinition = {
   id: "cannibal",
@@ -11,8 +12,13 @@ export const cannibal: RoleDefinition = {
 };
 
 export const cannibalHooks: RoleHooks = {
-  afterDeath({ s, p, target, cause }) {
-    if (p.realRole !== "cannibal" || cause !== "execution") return;
+  afterDeath(context) {
+    const { s, p, target, cause } = context;
+    if (p.realRole !== "cannibal") return;
+    if (s.cannibalRole === "grandmother")
+      grandmotherHooks.afterDeath?.(context);
+    if (cause !== "execution") return;
+    delete p.grandchildId;
     s.cannibalRole = target.realRole;
     p.abilityRole = target.realRole;
     s.cannibalFirstInfoUsed = false;

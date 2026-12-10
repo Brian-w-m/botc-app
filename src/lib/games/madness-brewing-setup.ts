@@ -363,12 +363,23 @@ export async function chooseMadnessBrewingSetup({
       .slice(0, 3)
       .map((role) => role.id),
   });
+  const legalLunaticDemons = lunatic
+    ? demonRoles.filter((role) => played.has(role.id)).map((role) => role.id)
+    : [];
+  const legalMarionetteBeliefs = marionette
+    ? goodCharacters.map((role) => role.id)
+    : [];
+  const legalRedHerringSeats = goodPlayers.map((player) =>
+    seatById.get(player.id),
+  );
+  const legalDrunkBeliefs = drunk ? legalDrunk.map((role) => role.id) : [""];
+  const legalBluffIds = legalBluffs.map((role) => role.id);
   try {
     const choices = await requestJson(
       "setup",
       [
         "Choose legal Madness Brewing setup information: a Drunk Townsfolk disguise if present, the Lunatic's believed Demon if present, the Marionette's believed good character if present, one good player as the Fortune Teller's fixed red herring, and three distinct out-of-play Townsfolk Demon bluffs.",
-        "Keep the role assignments and rules unchanged. Use only supplied seats and role IDs. Return an empty role string when that character is absent.",
+        "Use only IDs from the corresponding legal lists. Never return `drunk` as a disguise or Demon bluff: the Drunk is an Outsider, not a Townsfolk role. The redHerringSeat must be copied exactly from legalRedHerringSeats; these are zero-based seat indexes. Return an empty role string when that character is absent.",
         JSON.stringify({
           players: players.map((player) => ({
             seat: seatById.get(player.id),
@@ -376,29 +387,41 @@ export async function chooseMadnessBrewingSetup({
             believedRole: player.role,
             team: player.team,
           })),
-          legalDrunkBeliefs: drunk ? legalDrunk.map((role) => role.id) : [],
-          legalLunaticDemons: lunatic
-            ? demonRoles
-                .filter((role) => played.has(role.id))
-                .map((role) => role.id)
-            : [],
-          legalMarionetteBeliefs: marionette
-            ? goodCharacters.map((role) => role.id)
-            : [],
-          legalRedHerringSeats: goodPlayers.map((player) =>
-            seatById.get(player.id),
-          ),
-          legalBluffs: legalBluffs.map((role) => role.id),
+          legalDrunkBeliefs,
+          legalLunaticDemons,
+          legalMarionetteBeliefs,
+          legalRedHerringSeats,
+          legalBluffs: legalBluffIds,
         }),
       ].join("\n\n"),
       {
         type: "OBJECT",
         properties: {
-          drunkBelievedRole: { type: "STRING" },
-          lunaticBelievedDemon: { type: "STRING" },
-          marionetteBelievedRole: { type: "STRING" },
-          redHerringSeat: { type: "INTEGER" },
-          demonBluffs: { type: "ARRAY", items: { type: "STRING" } },
+          drunkBelievedRole: {
+            type: "STRING",
+            enum: legalDrunkBeliefs.length ? legalDrunkBeliefs : [""],
+          },
+          lunaticBelievedDemon: {
+            type: "STRING",
+            enum: legalLunaticDemons.length ? legalLunaticDemons : [""],
+          },
+          marionetteBelievedRole: {
+            type: "STRING",
+            enum: legalMarionetteBeliefs.length ? legalMarionetteBeliefs : [""],
+          },
+          redHerringSeat: {
+            type: "INTEGER",
+            enum: legalRedHerringSeats,
+          },
+          demonBluffs: {
+            type: "ARRAY",
+            minItems: 3,
+            maxItems: 3,
+            items: {
+              type: "STRING",
+              ...(legalBluffIds.length ? { enum: legalBluffIds } : {}),
+            },
+          },
         },
         required: [
           "drunkBelievedRole",
@@ -410,29 +433,29 @@ export async function chooseMadnessBrewingSetup({
       },
       (value) => setupSchema.parse(value),
     );
-    const valid =
-      (!drunk ||
-        legalDrunk.some((role) => role.id === choices.drunkBelievedRole)) &&
-      (!lunatic ||
-        demonRoles.some(
-          (role) =>
-            role.id === choices.lunaticBelievedDemon && played.has(role.id),
-        )) &&
-      (!marionette ||
-        goodCharacters.some(
-          (role) => role.id === choices.marionetteBelievedRole,
-        )) &&
-      goodPlayers.some(
+    const violations = [
+      drunk &&
+        !legalDrunkBeliefs.includes(choices.drunkBelievedRole) &&
+        "Drunk disguise is not an available Townsfolk role",
+      lunatic &&
+        !legalLunaticDemons.includes(choices.lunaticBelievedDemon) &&
+        "Lunatic belief is not a Demon in play",
+      marionette &&
+        !legalMarionetteBeliefs.includes(choices.marionetteBelievedRole) &&
+        "Marionette belief is not an available good character",
+      !goodPlayers.some(
         (player) => seatById.get(player.id) === choices.redHerringSeat,
-      ) &&
-      choices.demonBluffs.length === 3 &&
-      new Set(choices.demonBluffs).size === 3 &&
-      choices.demonBluffs.every((role) =>
-        legalBluffs.some((candidate) => candidate.id === role),
-      );
-    if (!valid)
+      ) && "redHerringSeat is not a zero-based seat occupied by a good player",
+      choices.demonBluffs.length !== 3 &&
+        "there are not exactly three Demon bluffs",
+      new Set(choices.demonBluffs).size !== choices.demonBluffs.length &&
+        "Demon bluffs contain duplicates",
+      choices.demonBluffs.some((role) => !legalBluffIds.includes(role)) &&
+        "a Demon bluff is not an out-of-play Townsfolk role",
+    ].filter(Boolean);
+    if (violations.length)
       throw new Error(
-        "Gemini returned an illegal Madness Brewing setup choice.",
+        `Gemini returned illegal Madness Brewing setup choices: ${violations.join("; ")}.`,
       );
     return {
       succeeded: true,

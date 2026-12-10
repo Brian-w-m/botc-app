@@ -16,7 +16,7 @@ export const grandmotherHooks: RoleHooks = {
     const good = (team: string) => team === "Townsfolk" || team === "Outsider";
     const others = s.players.filter((player) => player.id !== p.id);
     const candidates = others.filter(
-      (player) => alignmentOf(player) === "Good",
+      (player) => player.alive && alignmentOf(player) === "Good",
     );
     if (!candidates.length) return;
     const child = services.pick(candidates, random);

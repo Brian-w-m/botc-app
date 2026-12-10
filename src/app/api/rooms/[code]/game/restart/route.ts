@@ -16,7 +16,10 @@ import {
   selectTroubleBrewingLineup,
   extractRecentTroubleBrewingLineups,
 } from "@/lib/games/storyteller-setup";
-import { chooseStorytellerSetupDecisions } from "@/lib/games/storyteller-decisions";
+import {
+  chooseStorytellerInformationDecisions,
+  chooseStorytellerSetupDecisions,
+} from "@/lib/games/storyteller-decisions";
 import {
   chooseMadnessBrewingSetup,
   selectMadnessBrewingLineup,
@@ -227,15 +230,89 @@ export async function POST(
         secretState: previewState.secretState,
       });
       setupOptions = { ...setupOptions, ...choices };
+      const openingPreview = ruleset.createInitialState(
+        gameParticipants,
+        createSeededRandom(seed),
+        setupOptions,
+      );
+      const openingInformation = await chooseStorytellerInformationDecisions({
+        secretState: openingPreview.secretState,
+        actorId:
+          (
+            openingPreview.secretState as {
+              current?: { playerId?: string } | null;
+            }
+          ).current?.playerId ?? "",
+        command: { type: "NIGHT_CHOOSE" },
+        rulesetId: ruleset.id,
+        includeOpening: true,
+      });
+      const storytellerDecisions = {
+        ...setupOptions.storytellerDecisions,
+        ...openingInformation,
+        ...(setupOptions.storytellerDecisions?.playerInformation ||
+        openingInformation?.playerInformation
+          ? {
+              playerInformation: {
+                ...setupOptions.storytellerDecisions?.playerInformation,
+                ...openingInformation?.playerInformation,
+              },
+            }
+          : {}),
+      };
+      setupOptions = {
+        ...setupOptions,
+        ...(Object.keys(storytellerDecisions).length
+          ? { storytellerDecisions }
+          : {}),
+      };
       setupAiSucceeded =
-        Boolean(choices) && !choices?.storytellerDecisions?.aiFailed;
+        Boolean(choices) &&
+        !choices?.storytellerDecisions?.aiFailed &&
+        !openingInformation?.aiFailed;
     } else if (ruleset.id === MADNESS_BREWING_RULESET_ID) {
       const choices = await chooseMadnessBrewingSetup({
         secretState: previewState.secretState,
         random: createSeededRandom(`${seed}:opening-choices`),
       });
       setupOptions = { ...setupOptions, ...choices.options };
-      setupAiSucceeded = choices.succeeded;
+      const openingPreview = ruleset.createInitialState(
+        gameParticipants,
+        createSeededRandom(seed),
+        setupOptions,
+      );
+      const openingInformation = await chooseStorytellerInformationDecisions({
+        secretState: openingPreview.secretState,
+        actorId:
+          (
+            openingPreview.secretState as {
+              current?: { playerId?: string } | null;
+            }
+          ).current?.playerId ?? "",
+        command: { type: "NIGHT_CHOOSE" },
+        rulesetId: ruleset.id,
+        includeOpening: true,
+      });
+      const storytellerDecisions = {
+        ...setupOptions.storytellerDecisions,
+        ...openingInformation,
+        ...(setupOptions.storytellerDecisions?.playerInformation ||
+        openingInformation?.playerInformation
+          ? {
+              playerInformation: {
+                ...setupOptions.storytellerDecisions?.playerInformation,
+                ...openingInformation?.playerInformation,
+              },
+            }
+          : {}),
+      };
+      setupOptions = {
+        ...setupOptions,
+        ...(Object.keys(storytellerDecisions).length
+          ? { storytellerDecisions }
+          : {}),
+      };
+      setupAiSucceeded = choices.succeeded && !openingInformation?.aiFailed;
     }
     setupOptions.aiEnabled =
       lineupSource === "gemini" && balanceReviewSucceeded && setupAiSucceeded;
