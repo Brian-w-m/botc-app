@@ -1532,12 +1532,16 @@ export default function PlayPage({
                               <summary className="event-summary">
                                 {cannibalAbilityActions
                                   ? "Use your ability"
-                                  : "Claim Slayer (optional)"}
+                                  : privateView.role.id === "slayer"
+                                    ? "Use Slayer ability (optional)"
+                                    : "Claim Slayer (optional)"}
                               </summary>
                               <p className="section-subtitle">
                                 {cannibalAbilityActions
                                   ? "Choose a target. You are not told which character's ability you have."
-                                  : "Anyone can claim Slayer during the day. Your shot is announced to the table; only a real Slayer can kill."}
+                                  : privateView.role.id === "slayer"
+                                    ? "Once per game during the day, publicly choose a player; the Demon dies if chosen."
+                                    : "Anyone can claim Slayer during the day. Your shot is announced to the table; only a real Slayer can kill."}
                               </p>
                               <div style={{ marginTop: 16 }}>
                                 <ActionChoices
