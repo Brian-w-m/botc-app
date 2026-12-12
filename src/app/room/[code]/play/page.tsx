@@ -730,6 +730,24 @@ export default function PlayPage({
   const hasNewInformation = Boolean(
     privateView && privateView.information.length > acknowledgedInfoCount,
   );
+  useEffect(() => {
+    if (!roleVisible || activeView !== "role" || !hasNewInformation) return;
+    const count = privateView?.information.length ?? 0;
+    if (informationKey) {
+      try {
+        window.sessionStorage.setItem(informationKey, String(count));
+      } catch {
+        // The open role view still acknowledges information if storage is unavailable.
+      }
+    }
+    setAcknowledgedInfoCount(count);
+  }, [
+    activeView,
+    hasNewInformation,
+    informationKey,
+    privateView?.information.length,
+    roleVisible,
+  ]);
   const attention = getActionAttention({
     phase: game?.phase,
     privateView,
@@ -740,7 +758,6 @@ export default function PlayPage({
   const canShowRole =
     roleVisible &&
     acknowledgedRoleKey === currentRoleKey &&
-    !hasNewInformation &&
     attention !== "vote";
   const dayActions =
     game?.phase === "day"
@@ -1569,6 +1586,14 @@ export default function PlayPage({
                               </ul>
                             </section>
                           )}
+                          <button
+                            type="button"
+                            className="btn btn--full"
+                            style={{ marginTop: 18 }}
+                            onClick={() => setRoleVisible(false)}
+                          >
+                            Hide private view
+                          </button>
                         </>
                       )}
                     </section>
