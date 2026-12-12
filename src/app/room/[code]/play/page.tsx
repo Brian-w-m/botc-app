@@ -85,7 +85,6 @@ export default function PlayPage({
   const [actionId, setActionId] = useState("");
   const [clockNow, setClockNow] = useState(0);
   const autoOpenPending = useRef(false);
-  const keepRoleVisibleAfterActionRef = useRef<string | null>(null);
   const nominationAdvancePending = useRef<string | null>(null);
   const voteAdvancePending = useRef<string | null>(null);
   const lastNightVibration = useRef<string | null>(null);
@@ -137,14 +136,12 @@ export default function PlayPage({
   }, [activeView, roleVisible]);
 
   useEffect(() => {
-    if (keepRoleVisibleAfterActionRef.current === gameRead?.game?.id) {
-      keepRoleVisibleAfterActionRef.current = null;
-      setShowFinalRoles(false);
-      return;
-    }
-    setRoleVisible(false);
     setShowFinalRoles(false);
   }, [gameRead?.game?.id, gameRead?.game?.phase]);
+
+  useEffect(() => {
+    setRoleVisible(false);
+  }, [gameRead?.game?.id]);
 
   const informationKey =
     gameRead?.game?.id && gameRead?.currentPlayerId
@@ -639,10 +636,6 @@ export default function PlayPage({
           setAcknowledgedInfoCount(responseInformationCount);
           setActiveView("role");
           setRoleVisible(true);
-          if (responseSnapshot?.game?.phase !== game.phase) {
-            keepRoleVisibleAfterActionRef.current =
-              responseSnapshot?.game?.id ?? null;
-          }
         }
         const latest = await settleCommand(result);
         const informationCount = latest?.privateState?.information.length ?? 0;
@@ -660,9 +653,6 @@ export default function PlayPage({
           setAcknowledgedInfoCount(informationCount);
           setActiveView("role");
           setRoleVisible(true);
-          if (latest?.game?.phase !== game.phase) {
-            keepRoleVisibleAfterActionRef.current = latest?.game?.id ?? null;
-          }
         }
         return;
       }
