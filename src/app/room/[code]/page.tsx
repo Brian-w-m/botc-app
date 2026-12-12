@@ -43,6 +43,7 @@ type Lobby = {
     name: string;
     minPlayers: number;
     maxPlayers: number;
+    roles: Array<{ id: string; name: string }>;
   }>;
   scriptName: string;
   rulesetAvailable: boolean;
@@ -96,6 +97,7 @@ export default function RoomPage({
   const [copied, setCopied] = useState(false);
   const [realtimeLive, setRealtimeLive] = useState(false);
   const [selectedRulesetId, setSelectedRulesetId] = useState("");
+  const [developmentRoleId, setDevelopmentRoleId] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -295,10 +297,15 @@ export default function RoomPage({
     setError("");
     try {
       const endpoint = lobby?.game?.phase === "finished" ? "restart" : "start";
-      const body: { commandId: string; rulesetId: string } = {
+      const body: {
+        commandId: string;
+        rulesetId: string;
+        developmentRoleId?: string;
+      } = {
         commandId: createCommandId(),
         rulesetId: selectedRulesetId,
       };
+      if (developmentRoleId) body.developmentRoleId = developmentRoleId;
       const response = await fetch(`/api/rooms/${code}/game/${endpoint}`, {
         method: "POST",
         headers: {
@@ -417,6 +424,8 @@ export default function RoomPage({
   const selectedRuleset = lobby?.availableRulesets.find(
     (ruleset) => ruleset.id === selectedRulesetId,
   );
+  const showDevelopmentRolePicker =
+    process.env.NODE_ENV !== "production" && Boolean(me?.is_host);
   const selectedRulesetRange = selectedRuleset
     ? { min: selectedRuleset.minPlayers, max: selectedRuleset.maxPlayers }
     : lobby?.rulesetPlayerRange;
@@ -549,9 +558,10 @@ export default function RoomPage({
                         id="lobby-script"
                         className="field"
                         value={selectedRulesetId}
-                        onChange={(event) =>
-                          void selectRuleset(event.target.value)
-                        }
+                        onChange={(event) => {
+                          setDevelopmentRoleId("");
+                          void selectRuleset(event.target.value);
+                        }}
                         disabled={startBusy || scriptBusy}
                       >
                         {lobby.availableRulesets.map((ruleset) => (
@@ -561,6 +571,36 @@ export default function RoomPage({
                         ))}
                       </select>
                     </div>
+                    {showDevelopmentRolePicker && (
+                      <div className="field-group" style={{ marginBottom: 16 }}>
+                        <label
+                          className="field-label"
+                          htmlFor="development-role"
+                        >
+                          Your role (local development)
+                        </label>
+                        <select
+                          id="development-role"
+                          className="field"
+                          value={developmentRoleId}
+                          onChange={(event) =>
+                            setDevelopmentRoleId(event.target.value)
+                          }
+                          disabled={startBusy || scriptBusy}
+                        >
+                          <option value="">Random role</option>
+                          {selectedRuleset?.roles.map((role) => (
+                            <option key={role.id} value={role.id}>
+                              {role.name}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="muted small">
+                          For local testing only. Some roles may not fit the
+                          current player count.
+                        </p>
+                      </div>
+                    )}
                     <button
                       onClick={() => void startGame()}
                       className="btn btn--full"

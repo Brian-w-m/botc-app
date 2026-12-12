@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { createClocktowerScript } from "./clocktower-script";
-import { troubleBrewingRoles, troubleBrewingSetupCounts } from "./trouble-brewing";
+import { troubleBrewing, troubleBrewingRoles, troubleBrewingSetupCounts } from "./trouble-brewing";
 
 it("reuses roles with a script-specific roster and night order", () => {
   const lineup = ["washerwoman", "fortune-teller", "monk", "poisoner", "imp"];
@@ -31,6 +31,22 @@ it("reuses roles with a script-specific roster and night order", () => {
   expect(washerwoman?.information[0]).toMatch(/ is the (Fortune Teller|Monk)\.$/);
   expect(views.find((view) => view?.role?.id === "fortune-teller")?.prompt).toBe("Night action: fortune teller.");
   expect(views.find((view) => view?.role?.id === "poisoner")?.prompt).not.toBe("Night action: poisoner.");
+});
+
+it("assigns a requested development role to its player without changing setup counts", () => {
+  const lineup = ["washerwoman", "fortune-teller", "monk", "poisoner", "imp"];
+  const participants = lineup.map((_, index) => ({
+    id: `p${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const initial = troubleBrewing.createInitialState(participants, () => 0.4, {
+    roleLineup: lineup,
+    developmentRoleOverride: { playerId: "p0", roleId: "imp" },
+  });
+  const state = initial.secretState as { players: Array<{ id: string; realRole: string }> };
+  expect(state.players.find(({ id }) => id === "p0")?.realRole).toBe("imp");
+  expect(state.players.map(({ realRole }) => realRole).sort()).toEqual([...lineup].sort());
 });
 
 it("runs script-defined hooks and enforces filtered targets on the server", () => {

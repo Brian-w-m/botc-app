@@ -1698,6 +1698,19 @@ export function createClocktowerScript({
         }
       }
       const assigned = shuffle(chosen, random);
+      const roleOverride = options?.developmentRoleOverride;
+      if (roleOverride) {
+        const playerIndex = participants.findIndex(
+          ({ id }) => id === roleOverride.playerId,
+        );
+        const roleIndex = assigned.indexOf(roleOverride.roleId);
+        if (playerIndex < 0 || roleIndex < 0)
+          throw new Error("The development role override is invalid.");
+        [assigned[playerIndex], assigned[roleIndex]] = [
+          assigned[roleIndex],
+          assigned[playerIndex],
+        ];
+      }
       const players = participants.map((u, i) => {
         const realRole = assigned[i];
         let role = realRole,
@@ -2368,6 +2381,7 @@ export function createClocktowerScript({
     projectPrivateState(secret, id) {
       return project(JSON.parse(JSON.stringify(secret)) as S, id);
     },
+    generateLineupCandidates,
   };
 
   return { ruleset, canonicalLineup, isValidLineup, generateLineupCandidates };

@@ -11,6 +11,7 @@ import {
   TROUBLE_BREWING_RULESET_ID,
 } from "@/lib/games/rulesets";
 import { scheduleBotAction } from "@/lib/games/bots";
+import { applyDevelopmentRoleOverride } from "@/lib/games/development-role-override";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import {
   selectTroubleBrewingLineup,
@@ -29,6 +30,7 @@ import { extractRecentMadnessBrewingLineups } from "@/lib/games/madness-brewing"
 const restartSchema = z.object({
   commandId: z.string().uuid(),
   rulesetId: z.string().optional(),
+  developmentRoleId: z.string().min(1).optional(),
 });
 
 export async function POST(
@@ -77,6 +79,12 @@ export async function POST(
   if (!host.is_host)
     return NextResponse.json(
       { error: "Only the host can start another game." },
+      { status: 403 },
+    );
+
+  if (parsed.data.developmentRoleId && process.env.NODE_ENV === "production")
+    return NextResponse.json(
+      { error: "Development role selection is only available locally." },
       { status: 403 },
     );
 
@@ -219,6 +227,23 @@ export async function POST(
     balanceReviewSucceeded = selection.balanceReviewSucceeded;
     setupOptions = { ...setupOptions, roleLineup: selection.roleLineup };
   }
+  if (
+    parsed.data.developmentRoleId &&
+    !applyDevelopmentRoleOverride(
+      ruleset,
+      setupOptions,
+      host.id,
+      parsed.data.developmentRoleId,
+      players.length,
+      createSeededRandom(`${seed}:development-role`),
+    )
+  )
+    return NextResponse.json(
+      {
+        error: "That role is not available in a legal lineup for this script.",
+      },
+      { status: 400 },
+    );
   {
     const previewState = ruleset.createInitialState(
       gameParticipants,

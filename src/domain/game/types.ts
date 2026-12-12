@@ -92,6 +92,7 @@ export interface GameInitializationOptions {
   /** Preserve the host-arranged player seats when initializing a room game. */
   seatingOrder?: string[];
   roleLineup?: string[];
+  developmentRoleOverride?: { playerId: string; roleId: string };
   aiEnabled?: boolean;
   drunkBelievedRole?: string;
   lunaticBelievedDemon?: string;
@@ -160,4 +161,9 @@ export interface GameRuleset {
     secretState: JsonValue,
     playerId: string,
   ): PlayerPrivateView | null;
+  generateLineupCandidates?(
+    playerCount: number,
+    random: () => number,
+    desiredCount?: number,
+  ): string[][];
 }
