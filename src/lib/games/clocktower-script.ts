@@ -1292,7 +1292,8 @@ export function createClocktowerScript({
       return `${label}${result}`;
     if (role.id === "seamstress") {
       const alignment = result.match(/^(same|different) alignment\.$/);
-      if (alignment) return `${label}${alignment[1]}.`;
+      if (alignment)
+        return `${label}${alignment[1] === "same" ? "yes" : "no"}.`;
     }
     if (role.id === "noble") {
       const count = result.match(/^exactly one of (.+) is evil\.$/);
