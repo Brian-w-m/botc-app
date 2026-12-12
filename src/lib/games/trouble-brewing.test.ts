@@ -205,6 +205,35 @@ function actor(player: TestPlayer): GameParticipant {
 }
 
 describe("Trouble Brewing character audit", () => {
+  it("shows the Lunatic's pick to the Demon before the Demon chooses", () => {
+    const secret = makeGame(["imp", "lunatic", "empath", "fortune-teller", "saint", "baron", "washerwoman", "monk"]);
+    secret.phase = "day";
+    secret.dayStage = "nominations";
+
+    const night = troubleBrewing.applyCommand(
+      asGame(secret),
+      actor(secret.players[0]),
+      { type: "CLOSE_NOMINATIONS" },
+      () => 0.4,
+    );
+    const queued = night.state.secretState as unknown as TestSecret;
+    const lunatic = queued.players.find(({ realRole }) => realRole === "lunatic")!;
+    const demon = queued.players.find(({ realRole }) => realRole === "imp")!;
+    const target = queued.players.find(({ realRole }) => realRole === "saint")!;
+
+    expect(queued.current).toEqual({ playerId: lunatic.id, kind: "lunatic" });
+    const lunaticTurn = troubleBrewing.applyCommand(
+      night.state,
+      actor(lunatic),
+      { type: "NIGHT_CHOOSE", targetPlayerId: target.id },
+      () => 0.4,
+    );
+    const afterLunatic = lunaticTurn.state.secretState as unknown as TestSecret;
+
+    expect(afterLunatic.current).toEqual({ playerId: demon.id, kind: "imp" });
+    expect(afterLunatic.players.find(({ id }) => id === demon.id)?.info).toContain(`The Lunatic chose ${target.name}.`);
+  });
+
   it("generates legal, varied lineups for every supported player count", () => {
     for (let playerCount = 5; playerCount <= 15; playerCount++) {
       const candidates = generateTroubleBrewingLineupCandidates(
