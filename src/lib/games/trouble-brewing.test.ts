@@ -232,6 +232,20 @@ describe("Trouble Brewing character audit", () => {
 
     expect(afterLunatic.current).toEqual({ playerId: demon.id, kind: "imp" });
     expect(afterLunatic.players.find(({ id }) => id === demon.id)?.info).toContain(`The Lunatic chose ${target.name}.`);
+
+    afterLunatic.current = { playerId: lunatic.id, kind: "lunatic" };
+    const nextTarget = afterLunatic.players.find(({ realRole }) => realRole === "fortune-teller")!;
+    const nextNightPick = troubleBrewing.applyCommand(
+      asGame(afterLunatic),
+      actor(lunatic),
+      { type: "NIGHT_CHOOSE", targetPlayerId: nextTarget.id },
+      () => 0.4,
+    );
+    expect(
+      (nextNightPick.state.secretState as unknown as TestSecret).players
+        .find(({ id }) => id === demon.id)
+        ?.info.filter((line) => line.startsWith("The Lunatic chose ")),
+    ).toEqual([`The Lunatic chose ${nextTarget.name}.`]);
   });
 
   it("generates legal, varied lineups for every supported player count", () => {

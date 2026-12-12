@@ -748,6 +748,10 @@ export function createClocktowerScript({
       if (p.drunkThroughDay !== undefined && p.drunkThroughDay <= s.day)
         delete p.drunkThroughDay;
     });
+    for (const demon of s.players.filter(({ team }) => team === "Demon"))
+      demon.info = demon.info.filter(
+        (line) => !line.startsWith("The Lunatic chose "),
+      );
     for (const id of s.vigormortisPoisonTargets ?? []) {
       const target = s.players.find((player) => player.id === id);
       if (target) target.poisoned = true;

@@ -10,7 +10,11 @@ export const lunatic: RoleDefinition = {
 };
 
 function informDemon(demon: { info: string[] } | undefined, names: string[]) {
-  demon?.info.push(
+  if (!demon) return;
+  demon.info = demon.info.filter(
+    (line) => !line.startsWith("The Lunatic chose "),
+  );
+  demon.info.push(
     names.length
       ? `The Lunatic chose ${names.join(", ")}.`
       : "The Lunatic chose no one.",
