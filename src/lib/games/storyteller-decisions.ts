@@ -486,6 +486,7 @@ export async function chooseStorytellerNightDecision({
     `You are assisting the Storyteller of a live ${rulesetId === MADNESS_BREWING_RULESET_ID ? "Madness Brewing" : "Trouble Brewing"} game.`,
     "Choose only among the legal options provided. Never change a rule or invent a player/role.",
     "Use the current hidden game state to choose a fair, engaging outcome that helps preserve a plausible path for the currently weaker team, without guaranteeing either team's victory.",
+    "For mayor_redirect, never choose a Demon as the redirected target: that immediately ends the game and guarantees Good's victory. Choose another legal target that keeps both teams' paths plausible.",
     "For spy_seamstress, choose how the Spy registers for this Seamstress check only; this does not change the Spy's actual alignment.",
     "Player identities are anonymized as seat numbers. For mayor_redirect, put one legal seat-N option in selectedOption. For fortune_teller, slayer_recluse, and spy_virgin, put yes or no in selectedOption. For spy_seamstress, choose good or evil in selectedOption. For ravenkeeper, put one legal role id in roleId. Keep the other selection field empty.",
     JSON.stringify({

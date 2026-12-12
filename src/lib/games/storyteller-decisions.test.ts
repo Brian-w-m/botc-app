@@ -64,6 +64,7 @@ describe("Gemini Storyteller decisions", () => {
     const request = JSON.parse(fetchMock.mock.calls[0][1].body as string);
     const input = request.contents[0].parts[0].text as string;
     expect(input).toContain("seat-2");
+    expect(input).toContain("never choose a Demon as the redirected target");
     expect(input).not.toContain("player-2");
   });
 

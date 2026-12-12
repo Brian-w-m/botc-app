@@ -2,6 +2,7 @@ import { baseSetupCounts } from "./base-setup-counts";
 import { scriptOptions, TROUBLE_BREWING_RULESET_ID } from "./script-options";
 import { createClocktowerScript } from "./clocktower-script";
 import { troubleBrewingRoles } from "./trouble-brewing-roles";
+import { lunaticHooks } from "./roles/lunatic";
 
 export type { RoleDefinition as TroubleBrewingRole } from "./role-definition";
 export { troubleBrewingRoles };
@@ -14,6 +15,14 @@ const script = createClocktowerScript({
   ...scriptOptions[TROUBLE_BREWING_RULESET_ID],
   roles: troubleBrewingRoles,
   counts: troubleBrewingSetupCounts,
+  roleHooks: {
+    lunatic: {
+      ...lunaticHooks,
+      actsAs({ s }, queuedRole) {
+        return queuedRole === "lunatic" && !s.firstNight;
+      },
+    },
+  },
   nightOrder: {
     first: [
       "poisoner",
@@ -32,6 +41,7 @@ const script = createClocktowerScript({
       "monk",
       "spy",
       "new-imp-info",
+      "lunatic",
       "imp",
       "empath",
       "fortune-teller",

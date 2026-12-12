@@ -85,7 +85,6 @@ export default function PlayPage({
   const [actionId, setActionId] = useState("");
   const [clockNow, setClockNow] = useState(0);
   const autoOpenPending = useRef(false);
-  const keepRoleVisibleAfterActionRef = useRef<string | null>(null);
   const nominationAdvancePending = useRef<string | null>(null);
   const voteAdvancePending = useRef<string | null>(null);
   const lastNightVibration = useRef<string | null>(null);
@@ -137,14 +136,12 @@ export default function PlayPage({
   }, [activeView, roleVisible]);
 
   useEffect(() => {
-    if (keepRoleVisibleAfterActionRef.current === gameRead?.game?.id) {
-      keepRoleVisibleAfterActionRef.current = null;
-      setShowFinalRoles(false);
-      return;
-    }
-    setRoleVisible(false);
     setShowFinalRoles(false);
   }, [gameRead?.game?.id, gameRead?.game?.phase]);
+
+  useEffect(() => {
+    setRoleVisible(false);
+  }, [gameRead?.game?.id]);
 
   const informationKey =
     gameRead?.game?.id && gameRead?.currentPlayerId
@@ -639,10 +636,6 @@ export default function PlayPage({
           setAcknowledgedInfoCount(responseInformationCount);
           setActiveView("role");
           setRoleVisible(true);
-          if (responseSnapshot?.game?.phase !== game.phase) {
-            keepRoleVisibleAfterActionRef.current =
-              responseSnapshot?.game?.id ?? null;
-          }
         }
         const latest = await settleCommand(result);
         const informationCount = latest?.privateState?.information.length ?? 0;
@@ -660,9 +653,6 @@ export default function PlayPage({
           setAcknowledgedInfoCount(informationCount);
           setActiveView("role");
           setRoleVisible(true);
-          if (latest?.game?.phase !== game.phase) {
-            keepRoleVisibleAfterActionRef.current = latest?.game?.id ?? null;
-          }
         }
         return;
       }
@@ -740,6 +730,24 @@ export default function PlayPage({
   const hasNewInformation = Boolean(
     privateView && privateView.information.length > acknowledgedInfoCount,
   );
+  useEffect(() => {
+    if (!roleVisible || activeView !== "role" || !hasNewInformation) return;
+    const count = privateView?.information.length ?? 0;
+    if (informationKey) {
+      try {
+        window.sessionStorage.setItem(informationKey, String(count));
+      } catch {
+        // The open role view still acknowledges information if storage is unavailable.
+      }
+    }
+    setAcknowledgedInfoCount(count);
+  }, [
+    activeView,
+    hasNewInformation,
+    informationKey,
+    privateView?.information.length,
+    roleVisible,
+  ]);
   const attention = getActionAttention({
     phase: game?.phase,
     privateView,
@@ -750,7 +758,6 @@ export default function PlayPage({
   const canShowRole =
     roleVisible &&
     acknowledgedRoleKey === currentRoleKey &&
-    !hasNewInformation &&
     attention !== "vote";
   const dayActions =
     game?.phase === "day"
@@ -1531,13 +1538,17 @@ export default function PlayPage({
                             >
                               <summary className="event-summary">
                                 {cannibalAbilityActions
-                                  ? "Use your ability"
-                                  : "Claim Slayer (optional)"}
+                                  ? "Claim Slayer (optional)"
+                                  : privateView.role.id === "slayer"
+                                    ? "Use Slayer ability (optional)"
+                                    : "Claim Slayer (optional)"}
                               </summary>
                               <p className="section-subtitle">
                                 {cannibalAbilityActions
-                                  ? "Choose a target. You are not told which character's ability you have."
-                                  : "Anyone can claim Slayer during the day. Your shot is announced to the table; only a real Slayer can kill."}
+                                  ? "Your shot is announced to the table. If your ability works and you choose the Demon, they die."
+                                  : privateView.role.id === "slayer"
+                                    ? "Once per game during the day, publicly choose a player; the Demon dies if chosen."
+                                    : "Anyone can claim Slayer during the day. Your shot is announced to the table; only a real Slayer can kill."}
                               </p>
                               <div style={{ marginTop: 16 }}>
                                 <ActionChoices
@@ -1575,6 +1586,14 @@ export default function PlayPage({
                               </ul>
                             </section>
                           )}
+                          <button
+                            type="button"
+                            className="btn btn--full"
+                            style={{ marginTop: 18 }}
+                            onClick={() => setRoleVisible(false)}
+                          >
+                            Hide private view
+                          </button>
                         </>
                       )}
                     </section>

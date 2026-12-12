@@ -6,6 +6,7 @@ import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
 import { loadRoomContext } from "@/lib/rooms/context";
 import { getRuleset, TROUBLE_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 import { createGameRandomSeed, createSeededRandom } from "@/lib/games/random";
+import { shuffleWithRandom } from "@/lib/games/random-core";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { scheduleBotAction } from "@/lib/games/bots";
 import {
@@ -26,6 +27,7 @@ import { MADNESS_BREWING_RULESET_ID } from "@/lib/games/rulesets";
 const startSchema = z.object({
   commandId: z.string().uuid(),
   rulesetId: z.string().optional(),
+  randomizeSeating: z.boolean().optional(),
 });
 
 export async function POST(
@@ -131,8 +133,11 @@ export async function POST(
     isHost: player.is_host,
     isBot: player.is_bot,
   }));
+  const rosterOrder = activePlayers.map((player) => player.id);
   let setupOptions: GameInitializationOptions = {
-    seatingOrder: activePlayers.map((player) => player.id),
+    seatingOrder: parsed.data.randomizeSeating
+      ? shuffleWithRandom(rosterOrder, createSeededRandom(`${seed}:seating`))
+      : rosterOrder,
   };
   let lineupSource: "gemini" | "seeded-random-fallback" =
     "seeded-random-fallback";

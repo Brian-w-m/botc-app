@@ -96,6 +96,7 @@ export default function RoomPage({
   const [copied, setCopied] = useState(false);
   const [realtimeLive, setRealtimeLive] = useState(false);
   const [selectedRulesetId, setSelectedRulesetId] = useState("");
+  const [randomizeSeating, setRandomizeSeating] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -103,6 +104,10 @@ export default function RoomPage({
       if (!active) return;
       const normalized = routeCode.toUpperCase();
       setCode(normalized);
+      setRandomizeSeating(
+        window.sessionStorage.getItem(`randomize-seating:${normalized}`) ===
+          "true",
+      );
       const savedToken = getPlayerSession(normalized);
       setToken(savedToken);
       setLoading(Boolean(savedToken));
@@ -295,9 +300,14 @@ export default function RoomPage({
     setError("");
     try {
       const endpoint = lobby?.game?.phase === "finished" ? "restart" : "start";
-      const body: { commandId: string; rulesetId: string } = {
+      const body: {
+        commandId: string;
+        rulesetId: string;
+        randomizeSeating: boolean;
+      } = {
         commandId: createCommandId(),
         rulesetId: selectedRulesetId,
+        randomizeSeating,
       };
       const response = await fetch(`/api/rooms/${code}/game/${endpoint}`, {
         method: "POST",
@@ -406,6 +416,12 @@ export default function RoomPage({
     }
   }
 
+  function toggleRandomizeSeating() {
+    const next = !randomizeSeating;
+    setRandomizeSeating(next);
+    window.sessionStorage.setItem(`randomize-seating:${code}`, String(next));
+  }
+
   const me = lobby?.players.find(
     (player) => player.id === lobby.currentPlayerId,
   );
@@ -421,7 +437,9 @@ export default function RoomPage({
     ? { min: selectedRuleset.minPlayers, max: selectedRuleset.maxPlayers }
     : lobby?.rulesetPlayerRange;
   const canReorderSeats = Boolean(
-    me?.is_host && (!lobby?.game || lobby.game.phase === "finished"),
+    me?.is_host &&
+    !randomizeSeating &&
+    (!lobby?.game || lobby.game.phase === "finished"),
   );
   const selectedScriptAvailable = Boolean(selectedRuleset);
 
@@ -632,13 +650,35 @@ export default function RoomPage({
             <section className="panel">
               <div className="row row--wrap">
                 <h2 className="section-title">Players</h2>
-                <button
-                  onClick={() => void refresh()}
-                  className="btn btn--secondary btn--small"
-                  aria-label="Refresh player list"
+                <div
+                  className="row"
+                  style={{ justifyContent: "flex-end", gap: 8 }}
                 >
-                  <RefreshCw size={17} /> Refresh
-                </button>
+                  {me?.is_host &&
+                    (!lobby.game || lobby.game.phase === "finished") && (
+                      <button
+                        type="button"
+                        className={
+                          randomizeSeating
+                            ? "btn btn--small"
+                            : "btn btn--secondary btn--small"
+                        }
+                        aria-label="Randomise seats when the game starts"
+                        aria-pressed={randomizeSeating}
+                        disabled={startBusy || botBusy || seatingBusy}
+                        onClick={toggleRandomizeSeating}
+                      >
+                        Randomise
+                      </button>
+                    )}
+                  <button
+                    onClick={() => void refresh()}
+                    className="btn btn--secondary btn--small"
+                    aria-label="Refresh player list"
+                  >
+                    <RefreshCw size={17} /> Refresh
+                  </button>
+                </div>
               </div>
               <LobbyPlayerList
                 players={lobby.players}
