@@ -289,8 +289,8 @@ describe("Madness Brewing", () => {
       isBot: false,
     }));
     const initial = madnessBrewing.createInitialState(participants, () => 0, {
-      roleLineup: ["imp", "marionette", "drunk", "empath", "oracle", "monk", "slayer", "saint"],
-      drunkBelievedRole: "noble",
+      roleLineup: ["imp", "marionette", "drunk", "empath", "oracle", "monk", "slayer", "noble"],
+      drunkBelievedRole: "librarian",
       marionetteBelievedRole: "fortune-teller",
     });
     const secret = JSON.parse(JSON.stringify(initial.secretState)) as {
@@ -306,12 +306,12 @@ describe("Madness Brewing", () => {
       secret.order[(marionetteIndex + 1) % secret.order.length],
     ];
     expect(marionette.role).toBe("fortune-teller");
-    expect(drunk.drunkAs).toBe("noble");
+    expect(drunk.drunkAs).toBe("librarian");
     expect(marionette.role).not.toBe(drunk.drunkAs);
-    expect(["imp", "marionette", "drunk", "empath", "oracle", "monk", "slayer", "saint"]).not.toContain(
+    expect(["imp", "marionette", "drunk", "empath", "oracle", "monk", "slayer", "noble"]).not.toContain(
       marionette.role,
     );
-    expect(["imp", "marionette", "drunk", "empath", "oracle", "monk", "slayer", "saint"]).not.toContain(drunk.drunkAs);
+    expect(["imp", "marionette", "drunk", "empath", "oracle", "monk", "slayer", "noble"]).not.toContain(drunk.drunkAs);
     expect(neighbors).toContain(demon.id);
   });
 

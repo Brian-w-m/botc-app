@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSeededRandom } from "./random-core";
+import { createSeededRandom, shuffleWithRandom } from "./random-core";
 
 describe("seeded game randomness", () => {
   it("replays the same sequence for the same seed", () => {
@@ -21,5 +21,13 @@ describe("seeded game randomness", () => {
     const left = createSeededRandom("seed-a");
     const right = createSeededRandom("seed-b");
     expect(Array.from({ length: 8 }, left)).not.toEqual(Array.from({ length: 8 }, right));
+  });
+
+  it("shuffles seating reproducibly from the game seed", () => {
+    const roster = ["a", "b", "c", "d", "e"];
+    const first = shuffleWithRandom(roster, createSeededRandom("seating-seed"));
+    const replay = shuffleWithRandom(roster, createSeededRandom("seating-seed"));
+    expect(first).toEqual(replay);
+    expect([...first].sort()).toEqual(roster);
   });
 });

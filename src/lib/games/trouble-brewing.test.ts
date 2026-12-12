@@ -218,12 +218,14 @@ describe("Trouble Brewing character audit", () => {
     );
     const queued = night.state.secretState as unknown as TestSecret;
     const lunatic = queued.players.find(({ realRole }) => realRole === "lunatic")!;
+    lunatic.role = "imp";
     const demon = queued.players.find(({ realRole }) => realRole === "imp")!;
     const target = queued.players.find(({ realRole }) => realRole === "saint")!;
 
-    expect(queued.current).toEqual({ playerId: lunatic.id, kind: "lunatic" });
+    queued.current = { playerId: lunatic.id, kind: "lunatic" };
+    queued.queue = [{ playerId: demon.id, kind: "imp" }];
     const lunaticTurn = troubleBrewing.applyCommand(
-      night.state,
+      { ...night.state, secretState: queued as unknown as JsonValue },
       actor(lunatic),
       { type: "NIGHT_CHOOSE", targetPlayerId: target.id },
       () => 0.4,

@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getPlayerSessionHash, logSupabaseError } from "@/lib/rooms/session";
 import { loadRoomContext } from "@/lib/rooms/context";
 import { createGameRandomSeed, createSeededRandom } from "@/lib/games/random";
+import { shuffleWithRandom } from "@/lib/games/random-core";
 import {
   getRuleset,
   MADNESS_BREWING_RULESET_ID,
@@ -29,6 +30,7 @@ import { extractRecentMadnessBrewingLineups } from "@/lib/games/madness-brewing"
 const restartSchema = z.object({
   commandId: z.string().uuid(),
   rulesetId: z.string().optional(),
+  randomizeSeating: z.boolean().optional(),
 });
 
 export async function POST(
@@ -143,8 +145,11 @@ export async function POST(
     );
 
   const seed = createGameRandomSeed();
+  const rosterOrder = players.map((player) => player.id);
   let setupOptions: GameInitializationOptions = {
-    seatingOrder: players.map((player) => player.id),
+    seatingOrder: parsed.data.randomizeSeating
+      ? shuffleWithRandom(rosterOrder, createSeededRandom(`${seed}:seating`))
+      : rosterOrder,
   };
   let lineupSource: "gemini" | "seeded-random-fallback" =
     "seeded-random-fallback";
