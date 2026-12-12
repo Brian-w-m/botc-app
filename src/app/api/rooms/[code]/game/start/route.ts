@@ -9,6 +9,7 @@ import { createGameRandomSeed, createSeededRandom } from "@/lib/games/random";
 import { shuffleWithRandom } from "@/lib/games/random-core";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { scheduleBotAction } from "@/lib/games/bots";
+import { applyDevelopmentRoleOverride } from "@/lib/games/development-role-override";
 import {
   extractRecentTroubleBrewingLineups,
   selectTroubleBrewingLineup,
@@ -28,6 +29,7 @@ const startSchema = z.object({
   commandId: z.string().uuid(),
   rulesetId: z.string().optional(),
   randomizeSeating: z.boolean().optional(),
+  developmentRoleId: z.string().min(1).optional(),
 });
 
 export async function POST(
@@ -85,6 +87,12 @@ export async function POST(
       { status: 403 },
     );
 
+  if (parsed.data.developmentRoleId && process.env.NODE_ENV === "production")
+    return NextResponse.json(
+      { error: "Development role selection is only available locally." },
+      { status: 403 },
+    );
+
   if (existingGame) {
     if (commandSeen) {
       return NextResponse.json({
@@ -139,6 +147,23 @@ export async function POST(
       ? shuffleWithRandom(rosterOrder, createSeededRandom(`${seed}:seating`))
       : rosterOrder,
   };
+  const applyRequestedRole = () =>
+    !parsed.data.developmentRoleId ||
+    applyDevelopmentRoleOverride(
+      ruleset,
+      setupOptions,
+      actor.id,
+      parsed.data.developmentRoleId,
+      activePlayers.length,
+      createSeededRandom(`${seed}:development-role`),
+    );
+  const invalidRequestedRole = () =>
+    NextResponse.json(
+      {
+        error: "That role is not available in a legal lineup for this script.",
+      },
+      { status: 400 },
+    );
   let lineupSource: "gemini" | "seeded-random-fallback" =
     "seeded-random-fallback";
   let balanceReviewSucceeded = false;
@@ -166,6 +191,7 @@ export async function POST(
     lineupSource = lineupSelection.source;
     balanceReviewSucceeded = lineupSelection.balanceReviewSucceeded;
     setupOptions = { ...setupOptions, roleLineup: lineupSelection.roleLineup };
+    if (!applyRequestedRole()) return invalidRequestedRole();
     try {
       const previewState = ruleset.createInitialState(
         gameParticipants,
@@ -242,6 +268,7 @@ export async function POST(
     lineupSource = lineupSelection.source;
     balanceReviewSucceeded = lineupSelection.balanceReviewSucceeded;
     setupOptions = { ...setupOptions, roleLineup: lineupSelection.roleLineup };
+    if (!applyRequestedRole()) return invalidRequestedRole();
     try {
       const previewState = ruleset.createInitialState(
         gameParticipants,
@@ -294,6 +321,13 @@ export async function POST(
       console.error("Madness Brewing setup decisions unavailable", cause);
     }
   }
+  if (
+    parsed.data.developmentRoleId &&
+    ruleset.id !== TROUBLE_BREWING_RULESET_ID &&
+    ruleset.id !== MADNESS_BREWING_RULESET_ID &&
+    !applyRequestedRole()
+  )
+    return invalidRequestedRole();
   if (setupOptions) {
     setupOptions.aiEnabled =
       lineupSource === "gemini" && balanceReviewSucceeded && setupAiSucceeded;

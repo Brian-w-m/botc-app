@@ -59,13 +59,14 @@ beforeEach(() => {
   rpc.mockResolvedValue({ data: [{ game_id: "game-id", game_version: 1, duplicate: false }], error: null });
 });
 
-function startRoom(rulesetId?: string) {
+function startRoom(rulesetId?: string, developmentRoleId?: string) {
   return POST(
     new Request("http://localhost/api/rooms/7KQ2MP/game/start", {
       method: "POST",
       body: JSON.stringify({
         commandId: "9239d65d-3cd9-4a9b-aa75-353284890910",
         ...(rulesetId ? { rulesetId } : {}),
+        ...(developmentRoleId ? { developmentRoleId } : {}),
       }),
     }),
     { params: Promise.resolve({ code: "7KQ2MP" }) },
@@ -99,6 +100,19 @@ it("starts with the script selected in the lobby", async () => {
 
   expect((await startRoom("trouble-brewing")).status).toBe(201);
   expect(rpc).toHaveBeenCalledWith("start_room_game", expect.objectContaining({ p_ruleset_id: "trouble-brewing" }));
+});
+
+it("assigns the requested local development role to the host", async () => {
+  mockRoom(7);
+  vi.mocked(selectTroubleBrewingLineup).mockResolvedValue({
+    roleLineup: ["washerwoman", "librarian", "chef", "empath", "slayer", "poisoner", "imp"],
+    source: "seeded-random-fallback",
+    balanceReviewSucceeded: false,
+  });
+
+  expect((await startRoom("trouble-brewing", "imp")).status).toBe(201);
+  const stored = rpc.mock.calls[0][1].p_secret_state;
+  expect(stored.players.find(({ id }: { id: string }) => id === "player-0")?.realRole).toBe("imp");
 });
 
 it("uses BMR's seven-player minimum", async () => {

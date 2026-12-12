@@ -1,5 +1,6 @@
 import "server-only";
 import { getScriptOption } from "@/lib/games/script-options";
+import { getScriptGuideData } from "@/lib/games/script-guide-data";
 import type { JsonValue } from "@/domain/game/types";
 import {
   getInstalledRulesets,
@@ -61,6 +62,10 @@ export function toLobbyResponse(view: LobbyViewRow) {
       name: item.name ?? item.id,
       minPlayers: item.minPlayers,
       maxPlayers: item.maxPlayers,
+      roles: getScriptGuideData(item.id).roles.map(({ id, name }) => ({
+        id,
+        name,
+      })),
     })),
     players: view.players,
     currentPlayerId: view.current_player_id,
