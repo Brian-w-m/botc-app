@@ -347,27 +347,37 @@ export async function chooseMadnessBrewingSetup({
   );
   const legalDrunk = townsfolk.filter((role) => !played.has(role.id));
   const legalBluffs = townsfolk.filter((role) => !played.has(role.id));
-  const fallback = () => ({
-    drunkBelievedRole: drunk
+  const fallback = () => {
+    const drunkBelievedRole = drunk
       ? pick(legalDrunk.length ? legalDrunk : townsfolk, random).id
-      : "",
-    lunaticBelievedDemon: lunatic
-      ? pick(
-          demonRoles.filter((role) => played.has(role.id)),
-          random,
-        ).id
-      : "",
-    marionetteBelievedRole: marionette ? pick(goodCharacters, random).id : "",
-    redHerringPlayerId: pick(goodPlayers, random).id,
-    demonBluffs: shuffle(legalBluffs, random)
-      .slice(0, 3)
-      .map((role) => role.id),
-  });
+      : "";
+    const legalMarionetteBeliefs = goodCharacters.filter(
+      (role) => !played.has(role.id) && role.id !== drunkBelievedRole,
+    );
+    return {
+      drunkBelievedRole,
+      lunaticBelievedDemon: lunatic
+        ? pick(
+            demonRoles.filter((role) => played.has(role.id)),
+            random,
+          ).id
+        : "",
+      marionetteBelievedRole: marionette
+        ? pick(legalMarionetteBeliefs, random).id
+        : "",
+      redHerringPlayerId: pick(goodPlayers, random).id,
+      demonBluffs: shuffle(legalBluffs, random)
+        .slice(0, 3)
+        .map((role) => role.id),
+    };
+  };
   const legalLunaticDemons = lunatic
     ? demonRoles.filter((role) => played.has(role.id)).map((role) => role.id)
     : [];
   const legalMarionetteBeliefs = marionette
-    ? goodCharacters.map((role) => role.id)
+    ? goodCharacters
+        .filter((role) => !played.has(role.id))
+        .map((role) => role.id)
     : [];
   const legalRedHerringSeats = goodPlayers.map((player) =>
     seatById.get(player.id),
@@ -443,6 +453,10 @@ export async function chooseMadnessBrewingSetup({
       marionette &&
         !legalMarionetteBeliefs.includes(choices.marionetteBelievedRole) &&
         "Marionette belief is not an available good character",
+      drunk &&
+        marionette &&
+        choices.drunkBelievedRole === choices.marionetteBelievedRole &&
+        "Drunk and Marionette beliefs must be different characters",
       !goodPlayers.some(
         (player) => seatById.get(player.id) === choices.redHerringSeat,
       ) && "redHerringSeat is not a zero-based seat occupied by a good player",

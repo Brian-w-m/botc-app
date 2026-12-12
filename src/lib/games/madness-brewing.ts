@@ -39,9 +39,18 @@ function initializePlayer(
     );
     player.role = (selected ?? pick(demons, random))?.realRole ?? "imp";
   } else if (player.realRole === "marionette") {
+    const playedRoles = new Set(
+      state.players.map(({ realRole, role }) =>
+        realRole === "drunk" ? role : realRole,
+      ),
+    );
+    const drunkRole = state.players.find(
+      ({ realRole }) => realRole === "drunk",
+    )?.role;
     const goodRoles = madnessBrewingRoles
       .filter(({ team }) => team === "Townsfolk" || team === "Outsider")
-      .map(({ id }) => id);
+      .map(({ id }) => id)
+      .filter((id) => !playedRoles.has(id) && id !== drunkRole);
     player.role = goodRoles.includes(options?.marionetteBelievedRole ?? "")
       ? options!.marionetteBelievedRole!
       : pick(goodRoles, random);
