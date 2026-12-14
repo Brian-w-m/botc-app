@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { LoaderCircle } from "lucide-react";
 import type {
   GameCommand,
   PlayerPrivateView,
@@ -13,12 +12,13 @@ import PrivateRolePanel from "@/components/PrivateRolePanel";
 import FinishedGame from "@/components/game/FinishedGame";
 import PrivateRoleView from "@/components/game/PrivateRoleView";
 import PublicNoticeItem from "@/components/game/PublicNoticeItem";
+import VotePanel from "@/components/game/VotePanel";
 import { getScriptOption } from "@/lib/games/script-options";
 import ActionChoices from "@/components/ActionChoices";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { formatPublicNotice } from "@/components/public-notice";
 import { getActionAttention } from "@/lib/games/action-attention";
-import { getMyVote, getRoundTableVote } from "@/lib/games/vote-state";
+import { getRoundTableVote } from "@/lib/games/vote-state";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { createCommandId } from "@/lib/rooms/command-id";
 import { getPlayerSession } from "@/lib/rooms/client-session";
@@ -770,10 +770,6 @@ export default function PlayPage({
   const voteSeats = publicView?.currentNomination?.eligibleSeats ?? 0;
   const votesPassed = publicView?.currentNomination?.seatsPassed ?? 0;
   const roundTableVote = getRoundTableVote(publicView);
-  const { myVoteSeatIndex, myHandRaised, myVoteLocked } = getMyVote(
-    publicView,
-    gameRead?.currentPlayerId,
-  );
   useEffect(() => {
     if (attention !== "vote") return;
     setRoleVisible(false);
@@ -1034,72 +1030,14 @@ export default function PlayPage({
                           </p>
                         )}
                         {publicView?.nominationStage === "voting" && (
-                          <div
-                            className={
-                              "vote-actions vote-actions--compact" +
-                              (attention === "vote"
-                                ? " vote-actions--urgent"
-                                : "")
-                            }
-                          >
-                            <p className="eyebrow">Your vote</p>
-                            {myVoteLocked && (
-                              <p className="vote-actions__status" role="status">
-                                Locked:{" "}
-                                <strong>{myHandRaised ? "yes" : "no"}</strong>
-                              </p>
-                            )}
-                            {!myVoteLocked && myVoteSeatIndex >= 0 && (
-                              <p className="vote-actions__status" role="status">
-                                Your hand is{" "}
-                                <strong>{myHandRaised ? "up" : "down"}</strong>.{" "}
-                                {attention === "vote"
-                                  ? "Your seat is being counted now."
-                                  : "You can change it until your seat passes."}
-                              </p>
-                            )}
-                            {voteActions.length > 0 ? (
-                              <div className="vote-actions__buttons">
-                                {voteActions.map((action) => (
-                                  <button
-                                    key={action.id}
-                                    onClick={() => void sendAction(action)}
-                                    disabled={Boolean(actionId)}
-                                    className={
-                                      "btn btn--full" +
-                                      (action.command.vote === false
-                                        ? " btn--secondary"
-                                        : "")
-                                    }
-                                  >
-                                    {actionId === action.id && (
-                                      <LoaderCircle
-                                        className="animate-spin"
-                                        size={18}
-                                      />
-                                    )}
-                                    {action.label}
-                                  </button>
-                                ))}
-                              </div>
-                            ) : (
-                              !myVoteLocked &&
-                              myVoteSeatIndex < 0 && (
-                                <p className="muted">
-                                  You have no vote available in this round.
-                                </p>
-                              )
-                            )}
-                            {voteActions.length > 0 &&
-                              publicView?.players.find(
-                                (player) =>
-                                  player.id === gameRead?.currentPlayerId,
-                              )?.alive === false && (
-                                <p className="muted small vote-actions__hint">
-                                  A ghost vote is spent only on yes.
-                                </p>
-                              )}
-                          </div>
+                          <VotePanel
+                            publicView={publicView}
+                            currentPlayerId={gameRead?.currentPlayerId}
+                            voteActions={voteActions}
+                            isMyTurn={attention === "vote"}
+                            pendingActionId={actionId}
+                            onAction={(action) => void sendAction(action)}
+                          />
                         )}
                         {publicView?.currentNomination && (
                           <div
