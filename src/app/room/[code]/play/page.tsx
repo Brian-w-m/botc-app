@@ -8,7 +8,7 @@ import type {
   PlayerPrivateView,
   PublicGameView,
 } from "@/domain/game/types";
-import RoundTable, { type RoundTableVote } from "@/components/RoundTable";
+import RoundTable from "@/components/RoundTable";
 import PrivateRolePanel from "@/components/PrivateRolePanel";
 import FinishedGame from "@/components/game/FinishedGame";
 import PrivateRoleView from "@/components/game/PrivateRoleView";
@@ -18,6 +18,7 @@ import ActionChoices from "@/components/ActionChoices";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { formatPublicNotice } from "@/components/public-notice";
 import { getActionAttention } from "@/lib/games/action-attention";
+import { getMyVote, getRoundTableVote } from "@/lib/games/vote-state";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { createCommandId } from "@/lib/rooms/command-id";
 import { getPlayerSession } from "@/lib/rooms/client-session";
@@ -766,41 +767,13 @@ export default function PlayPage({
     (action) =>
       action.command.type !== "NOMINATE" && action.command.type !== "VOTE",
   );
-  const voteCount = publicView?.currentNomination?.votesFor ?? 0;
   const voteSeats = publicView?.currentNomination?.eligibleSeats ?? 0;
   const votesPassed = publicView?.currentNomination?.seatsPassed ?? 0;
-  const votesLocked = publicView?.currentNomination?.votesLocked ?? 0;
-  const votesNeeded =
-    publicView?.votesRequiredToLead ?? publicView?.votesRequiredForBlock ?? 0;
-  const roundTableVote: RoundTableVote | undefined =
-    publicView?.nominationStage === "voting" && publicView.currentNomination
-      ? {
-          orderPlayerIds: publicView.currentNomination.voteOrderPlayerIds ?? [],
-          raisedPlayerIds: publicView.currentNomination.ballots.map(
-            (ballot) => ballot.playerId,
-          ),
-          seatsPassed: votesPassed,
-          eligibleSeats: voteSeats,
-          votesFor: voteCount,
-          votesLocked,
-          votesNeeded,
-          currentVoterId: publicView.currentVoter?.playerId,
-          nomineeId: publicView.currentNomination.nomineeId,
-        }
-      : undefined;
-  const myVoteSeatIndex =
-    publicView?.currentNomination?.voteOrderPlayerIds?.findIndex(
-      (playerId) => playerId === gameRead?.currentPlayerId,
-    ) ?? -1;
-  const myHandRaised = Boolean(
-    publicView?.currentNomination?.ballots.some(
-      (ballot) => ballot.playerId === gameRead?.currentPlayerId,
-    ),
+  const roundTableVote = getRoundTableVote(publicView);
+  const { myVoteSeatIndex, myHandRaised, myVoteLocked } = getMyVote(
+    publicView,
+    gameRead?.currentPlayerId,
   );
-  const myVoteLocked =
-    publicView?.nominationStage === "voting" &&
-    myVoteSeatIndex >= 0 &&
-    myVoteSeatIndex < votesPassed;
   useEffect(() => {
     if (attention !== "vote") return;
     setRoleVisible(false);
