@@ -1,6 +1,5 @@
 import type { PublicGameView } from "@/domain/game/types";
 
-/** The vote to draw on the round table, or undefined when no vote is running. */
 export function getRoundTableVote(publicView?: PublicGameView) {
   if (publicView?.nominationStage !== "voting" || !publicView.currentNomination)
     return undefined;
@@ -10,7 +9,7 @@ export function getRoundTableVote(publicView?: PublicGameView) {
     raisedPlayerIds: nomination.ballots.map((ballot) => ballot.playerId),
     seatsPassed: nomination.seatsPassed ?? 0,
     eligibleSeats: nomination.eligibleSeats ?? 0,
-    votesFor: nomination.votesFor,
+    votesFor: nomination.votesFor ?? 0,
     votesLocked: nomination.votesLocked ?? 0,
     votesNeeded:
       publicView.votesRequiredToLead ?? publicView.votesRequiredForBlock ?? 0,
@@ -19,7 +18,6 @@ export function getRoundTableVote(publicView?: PublicGameView) {
   };
 }
 
-/** Where the given player stands in the current vote. */
 export function getMyVote(publicView?: PublicGameView, playerId?: string) {
   const nomination = publicView?.currentNomination;
   const myVoteSeatIndex =
