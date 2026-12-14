@@ -7,17 +7,13 @@ import type {
   PlayerPrivateView,
   PublicGameView,
 } from "@/domain/game/types";
-import RoundTable from "@/components/RoundTable";
 import PrivateRolePanel from "@/components/PrivateRolePanel";
 import FinishedGame from "@/components/game/FinishedGame";
 import PrivateRoleView from "@/components/game/PrivateRoleView";
-import PublicNoticeItem from "@/components/game/PublicNoticeItem";
-import DayPanel from "@/components/game/DayPanel";
+import TownView from "@/components/game/TownView";
 import { getScriptOption } from "@/lib/games/script-options";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
-import { formatPublicNotice } from "@/components/public-notice";
 import { getActionAttention } from "@/lib/games/action-attention";
-import { getRoundTableVote } from "@/lib/games/vote-state";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { createCommandId } from "@/lib/rooms/command-id";
 import { getPlayerSession } from "@/lib/rooms/client-session";
@@ -732,18 +728,6 @@ export default function PlayPage({
     roleVisible &&
     acknowledgedRoleKey === currentRoleKey &&
     attention !== "vote";
-  const dayActions =
-    game?.phase === "day"
-      ? (privateView?.actions.filter(
-          (action) =>
-            action.command.type === "NOMINATE" ||
-            action.command.type === "VOTE" ||
-            action.command.type === "ADVANCE_VOTE" ||
-            action.command.type === "ADVANCE_NOMINATION" ||
-            action.command.type === "OPEN_NOMINATIONS" ||
-            action.command.type === "CLOSE_NOMINATIONS",
-        ) ?? [])
-      : [];
   const discussionSeconds = discussionDeadline
     ? Math.max(0, Math.ceil((discussionDeadline - clockNow) / 1000))
     : 0;
@@ -756,7 +740,6 @@ export default function PlayPage({
     ? Math.max(0, Math.ceil((voteTurnDeadline - clockNow) / 1000))
     : null;
 
-  const roundTableVote = getRoundTableVote(publicView);
   useEffect(() => {
     if (attention !== "vote") return;
     setRoleVisible(false);
@@ -773,8 +756,6 @@ export default function PlayPage({
     publicView?.currentNomination?.nomineeId,
     voteTurnDeadline,
   ]);
-  const latestNotice = publicView?.notices.at(-1);
-  const latestEvent = latestNotice ? formatPublicNotice(latestNotice) : null;
 
   return (
     <main
@@ -918,95 +899,20 @@ export default function PlayPage({
                     aria-labelledby="town-tab"
                     className="stack"
                   >
-                    {publicView?.nominationStage !== "voting" &&
-                      Boolean(publicView?.notices?.length) && (
-                        <details className="panel">
-                          <summary className="event-summary">
-                            <span>Night &amp; day</span>
-                            {latestEvent && (
-                              <span className="event-summary__latest">
-                                {[latestEvent.action, latestEvent.detail]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </span>
-                            )}
-                          </summary>
-                          <ul
-                            className="event-list"
-                            aria-label="Events, newest first"
-                          >
-                            {[...(publicView?.notices ?? [])]
-                              .slice(0, -1)
-                              .reverse()
-                              .map((notice, index) => (
-                                <PublicNoticeItem
-                                  key={index + "-" + notice}
-                                  notice={notice}
-                                />
-                              ))}
-                          </ul>
-                        </details>
-                      )}
-                    {game.phase === "night" ? (
-                      <section className="panel">
-                        <span className="ribbon">
-                          Night {game.dayNumber + 1}
-                        </span>
-                        <h2 className="section-title">The village sleeps</h2>
-                        <p className="section-subtitle">
-                          Keep your phone nearby.
-                        </p>
-                      </section>
-                    ) : (
-                      <DayPanel
-                        dayNumber={game.dayNumber}
-                        publicView={publicView}
-                        currentPlayerId={gameRead?.currentPlayerId}
-                        dayActions={dayActions}
-                        discussionClock={discussionClock}
-                        nominationClock={nominationClock}
-                        voteCountdownSeconds={voteCountdownSeconds}
-                        isMyTurn={attention === "vote"}
-                        pendingActionId={actionId}
-                        nominationError={nominationError}
-                        onAction={(action) => void sendAction(action)}
-                      />
-                    )}
-
-                    {publicView?.executionBlock && (
-                      <section className="panel">
-                        <span className="status status--accent">
-                          On the block
-                        </span>
-                        <h2 className="section-title" style={{ marginTop: 10 }}>
-                          {publicView.executionBlock.nomineeName}
-                        </h2>
-                        <p className="muted">
-                          {publicView.executionBlock.votes} votes · a later
-                          nominee needs more.
-                        </p>
-                      </section>
-                    )}
-                    {publicView?.executionBlockTied && (
-                      <p role="status" className="panel">
-                        Vote tied. No one on the block.
-                      </p>
-                    )}
-
-                    <section className="panel table-panel">
-                      <h2 className="section-title">Around the table</h2>
-                      <p className="section-subtitle">
-                        {roundTableVote
-                          ? "Follow the vote clockwise around the table."
-                          : "Seats run clockwise from the top."}
-                      </p>
-                      <RoundTable
-                        players={publicView?.players ?? []}
-                        currentPlayerId={gameRead?.currentPlayerId}
-                        highlightedPlayerId={publicView?.highlightedPlayerId}
-                        vote={roundTableVote}
-                      />
-                    </section>
+                    <TownView
+                      phase={game.phase}
+                      dayNumber={game.dayNumber}
+                      publicView={publicView}
+                      privateView={privateView}
+                      currentPlayerId={gameRead?.currentPlayerId}
+                      discussionClock={discussionClock}
+                      nominationClock={nominationClock}
+                      voteCountdownSeconds={voteCountdownSeconds}
+                      isMyTurn={attention === "vote"}
+                      pendingActionId={actionId}
+                      nominationError={nominationError}
+                      onAction={(action) => void sendAction(action)}
+                    />
                   </div>
                 ) : (
                   <div
