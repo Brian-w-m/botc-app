@@ -145,24 +145,15 @@ export default function RoundTable({
                 orderIndex >= 0 && orderIndex < (vote?.seatsPassed ?? 0);
               const raised = vote?.raisedPlayerIds.includes(player.id) ?? false;
               const now = vote?.currentVoterId === player.id;
-              const skipped = Boolean(
-                vote && !player.alive && !player.hasGhostVote && !raised,
-              );
               const ballotStatus = !vote
                 ? ""
-                : skipped
-                  ? "No vote"
-                  : passed
-                    ? raised
-                      ? "Yes locked"
-                      : "No locked"
-                    : now
-                      ? raised
-                        ? "Now: up"
-                        : "Now: down"
-                      : raised
-                        ? "Hand up"
-                        : "Waiting";
+                : passed
+                  ? raised
+                    ? "Locked"
+                    : ""
+                  : raised
+                    ? "Hand up"
+                    : "";
               const lifeStatus =
                 mode === "lobby"
                   ? ""
@@ -219,7 +210,12 @@ export default function RoundTable({
                   )}
                   <span className="roundtable__name">{player.displayName}</span>
                   {vote && (
-                    <span className="roundtable__ballot">
+                    <span
+                      className={
+                        "roundtable__ballot" +
+                        (passed && raised ? " roundtable__ballot--locked" : "")
+                      }
+                    >
                       {raised && !passed && (
                         <Hand size={12} aria-hidden="true" />
                       )}

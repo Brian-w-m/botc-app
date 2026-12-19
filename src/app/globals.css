@@ -906,6 +906,10 @@ a {
   white-space: nowrap;
 }
 
+.roundtable__ballot--locked {
+  color: #ffd47d;
+}
+
 .roundtable__seat--raised .roundtable__ballot {
   color: #ffd47d;
 }
@@ -1003,6 +1007,7 @@ details[open] > .event-summary::after {
 }
 
 .event-summary__latest {
+  flex: 1 1 max-content;
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--accent);
@@ -1012,7 +1017,9 @@ details[open] > .event-summary::after {
 .event-summary__content {
   display: flex;
   min-width: 0;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
 }
 
 .event-list {

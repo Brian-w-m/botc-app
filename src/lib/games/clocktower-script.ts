@@ -2177,9 +2177,6 @@ export function createClocktowerScript({
           s.nominationStage = "vote-countdown";
           s.nominationEndsAt = Date.now() + 5_000;
           s.voteTurnEndsAt = null;
-          s.notices.push(
-            "The host starts the vote. The vote begins after a five-second buffer.",
-          );
         } else {
           if (Date.now() < (s.nominationEndsAt ?? 0))
             fail(

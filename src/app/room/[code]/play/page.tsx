@@ -1283,8 +1283,7 @@ export default function PlayPage({
                               "accusation-defense" && (
                               <p className="muted">
                                 The nominator can make an accusation and the
-                                nominee can respond. This timer is a suggestion;
-                                the host starts the vote when everyone is ready.
+                                nominee can respond.
                               </p>
                             )}
                             {publicView.nominationStage ===
