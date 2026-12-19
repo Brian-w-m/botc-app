@@ -994,16 +994,18 @@ a {
 }
 
 .event-summary::after {
-  display: grid;
-  place-items: center;
+  width: 8px;
+  height: 8px;
   grid-column: 2;
   grid-row: 1;
-  content: "⌄";
-  color: var(--accent);
+  border-right: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+  content: "";
+  transform: rotate(45deg);
 }
 
 details[open] > .event-summary::after {
-  transform: rotate(180deg);
+  transform: rotate(225deg);
 }
 
 .event-summary__latest {
