@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Bot, ChevronDown, ChevronUp, GripVertical, X } from "lucide-react";
 
 export type LobbyPlayerListPlayer = {
@@ -33,6 +33,7 @@ export default function LobbyPlayerList({
   onRemoveBot,
 }: Props) {
   const [draggedPlayerId, setDraggedPlayerId] = useState<string | null>(null);
+  const touchDraggedPlayerId = useRef<string | null>(null);
 
   return (
     <>
@@ -42,6 +43,7 @@ export default function LobbyPlayerList({
       <ul className="list" style={{ marginTop: 12 }}>
         {players.map((player, index) => (
           <li
+            data-player-id={player.id}
             className={
               "list-row" +
               (draggedPlayerId === player.id ? " list-row--dragging" : "")
@@ -67,6 +69,30 @@ export default function LobbyPlayerList({
                   className="seat-drag-handle"
                   aria-hidden="true"
                   draggable={!busy}
+                  onPointerDown={(event) => {
+                    if (busy || event.pointerType === "mouse") return;
+                    event.preventDefault();
+                    touchDraggedPlayerId.current = player.id;
+                    setDraggedPlayerId(player.id);
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                  }}
+                  onPointerUp={(event) => {
+                    if (touchDraggedPlayerId.current !== player.id) return;
+                    const target = document
+                      .elementFromPoint(event.clientX, event.clientY)
+                      ?.closest<HTMLLIElement>("li[data-player-id]");
+                    const targetPlayerId = target?.dataset.playerId;
+                    const targetIndex = players.findIndex(
+                      ({ id }) => id === targetPlayerId,
+                    );
+                    if (targetIndex >= 0) onMove(player.id, targetIndex);
+                    touchDraggedPlayerId.current = null;
+                    setDraggedPlayerId(null);
+                  }}
+                  onPointerCancel={() => {
+                    touchDraggedPlayerId.current = null;
+                    setDraggedPlayerId(null);
+                  }}
                   onDragStart={(event) => {
                     setDraggedPlayerId(player.id);
                     event.dataTransfer.effectAllowed = "move";
@@ -85,7 +111,13 @@ export default function LobbyPlayerList({
                   <GripVertical size={18} />
                 </span>
               )}
-              <span className="icon-frame" aria-hidden="true">
+              <span
+                className={
+                  "icon-frame" +
+                  (player.id === currentPlayerId ? " icon-frame--self" : "")
+                }
+                aria-hidden="true"
+              >
                 {player.is_bot ? (
                   <Bot size={23} />
                 ) : (
@@ -93,10 +125,7 @@ export default function LobbyPlayerList({
                 )}
               </span>
               <div className="list-row__main">
-                <span className="list-row__name">
-                  {player.display_name}
-                  {player.id === currentPlayerId ? " · you" : ""}
-                </span>
+                <span className="list-row__name">{player.display_name}</span>
                 <span className="muted small">
                   {player.is_bot ? "Bot" : player.is_host ? "Host" : "Player"}
                 </span>

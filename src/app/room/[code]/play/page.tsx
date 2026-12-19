@@ -1097,14 +1097,16 @@ export default function PlayPage({
                       Boolean(publicView?.notices?.length) && (
                         <details className="panel">
                           <summary className="event-summary">
-                            <span>Night &amp; day</span>
-                            {latestEvent && (
-                              <span className="event-summary__latest">
-                                {[latestEvent.action, latestEvent.detail]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </span>
-                            )}
+                            <span className="event-summary__content">
+                              <span>Night &amp; day</span>
+                              {latestEvent && (
+                                <span className="event-summary__latest">
+                                  {[latestEvent.action, latestEvent.detail]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </span>
+                              )}
+                            </span>
                           </summary>
                           <ul
                             className="event-list"
@@ -1281,8 +1283,7 @@ export default function PlayPage({
                               "accusation-defense" && (
                               <p className="muted">
                                 The nominator can make an accusation and the
-                                nominee can respond. This timer is a suggestion;
-                                the host starts the vote when everyone is ready.
+                                nominee can respond.
                               </p>
                             )}
                             {publicView.nominationStage ===
