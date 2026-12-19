@@ -6,6 +6,7 @@ export const empath: RoleDefinition = {
   name: "Empath",
   team: "Townsfolk",
   ability: "Each night, learn how many alive neighbors are evil.",
+  wakesOnFirstNight: true,
   repeat: true,
 };
 

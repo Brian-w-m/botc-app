@@ -35,6 +35,7 @@ const sharedRoleDefinitions: Record<
     troubleBrewing: "Each night, learn how many alive neighbors are evil.",
     madnessBrewing:
       "Each night, you learn how many of your 2 alive neighbors are evil.",
+    wakesOnFirstNight: true,
     repeat: true,
   },
   "fortune-teller": {

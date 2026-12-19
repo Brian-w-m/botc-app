@@ -81,6 +81,26 @@ describe("Madness Brewing", () => {
     expect(["Townsfolk", "Outsider"]).toContain(redHerrings[0].team);
   });
 
+  it("wakes first-night roles even when the script order omits them", () => {
+    const participants: GameParticipant[] = Array.from({ length: 8 }, (_, index) => ({
+      id: `p${index}`,
+      displayName: `Player ${index}`,
+      isHost: index === 0,
+      isBot: false,
+    }));
+    const initial = madnessBrewing.createInitialState(participants, () => 0, {
+      roleLineup: ["fortune-teller", "empath", "seamstress", "noble", "oracle", "drunk", "poisoner", "imp"],
+    });
+    const secret = initial.secretState as unknown as {
+      current: { kind: string } | null;
+      queue: Array<{ kind: string }>;
+    };
+    const queuedRoles = [secret.current?.kind, ...secret.queue.map(({ kind }) => kind)];
+
+    expect(queuedRoles).toEqual(expect.arrayContaining(["fortune-teller", "empath", "seamstress"]));
+    expect(queuedRoles).not.toContain("oracle");
+  });
+
   it("prevents an Imp star pass when the Monk protects the Imp", () => {
     const participants: GameParticipant[] = Array.from({ length: 8 }, (_, index) => ({
       id: `m${index}`,
