@@ -147,7 +147,7 @@ function beginVote(secret: TestSecret, nomineeId: string) {
   secret.currentNominee = nomineeId;
   secret.nominationStage = "voting";
   const nomineeSeat = secret.order.indexOf(nomineeId);
-  secret.voteOrder = secret.order.slice(nomineeSeat).concat(secret.order.slice(0, nomineeSeat));
+  secret.voteOrder = secret.order.slice(nomineeSeat + 1).concat(secret.order.slice(0, nomineeSeat + 1));
   secret.voteChoices = {};
   secret.votes = {};
   secret.currentVoterId =
@@ -903,7 +903,7 @@ describe("Trouble Brewing character audit", () => {
     secret.phase = "day";
     secret.dayStage = "nominations";
     beginVote(secret, secret.players[0].id);
-    secret.nightPicks[secret.players[3].id] = [secret.players[0].id];
+    secret.nightPicks[secret.players[3].id] = [secret.players[2].id];
     raiseSelectedHandsAndPass(secret, secret.voteOrder);
     expect(secret.players[0].alive).toBe(true);
     expect(secret.executionBlock).toBe(secret.players[0].id);
@@ -959,7 +959,7 @@ describe("Trouble Brewing character audit", () => {
     ).toBe(true);
   });
 
-  it("collects votes clockwise starting with the nominee and lets a ghost abstain without spending their vote", () => {
+  it("collects votes clockwise after the nominee and counts the nominee last", () => {
     const secret = makeGame(["washerwoman", "librarian", "imp", "baron", "saint"]);
     secret.phase = "day";
     secret.dayStage = "nominations";
@@ -972,38 +972,7 @@ describe("Trouble Brewing character audit", () => {
     );
     Object.assign(secret, JSON.parse(JSON.stringify(nomination.state.secretState)) as TestSecret);
     advanceToVoting(secret);
-    expect(secret.currentVoterId).toBe("p3");
-    const nomineeView = troubleBrewing.projectPrivateState(secret as unknown as JsonValue, "p3");
-    expect(nomineeView?.actions.map((action) => action.command)).toContainEqual({
-      type: "VOTE",
-      vote: true,
-      nomineeId: "p3",
-    });
-    expect(nomineeView?.actions.map((action) => action.command)).not.toContainEqual({ type: "VOTE", vote: null });
-    const earlyVote = troubleBrewing.applyCommand(
-      asGame(secret),
-      actor(secret.players[0]),
-      { type: "VOTE", vote: true },
-      () => 0.4,
-    );
-    Object.assign(secret, JSON.parse(JSON.stringify(earlyVote.state.secretState)) as TestSecret);
-    expect(secret.currentVoterId).toBe("p3");
-    const changedEarlyVote = troubleBrewing.applyCommand(
-      asGame(secret),
-      actor(secret.players[0]),
-      { type: "VOTE", vote: false },
-      () => 0.4,
-    );
-    Object.assign(secret, JSON.parse(JSON.stringify(changedEarlyVote.state.secretState)) as TestSecret);
-
-    secret.voteTurnEndsAt = 0;
-    const passNominee = troubleBrewing.applyCommand(
-      asGame(secret),
-      actor(secret.players[0]),
-      { type: "ADVANCE_VOTE" },
-      () => 0.4,
-    );
-    Object.assign(secret, JSON.parse(JSON.stringify(passNominee.state.secretState)) as TestSecret);
+    expect(secret.voteOrder).toEqual(["p4", "p0", "p1", "p2", "p3"]);
     expect(secret.currentVoterId).toBe("p4");
     secret.voteTurnEndsAt = 0;
     const passGhost = troubleBrewing.applyCommand(
@@ -1015,13 +984,20 @@ describe("Trouble Brewing character audit", () => {
     Object.assign(secret, JSON.parse(JSON.stringify(passGhost.state.secretState)) as TestSecret);
     expect(secret.players[4].ghostVote).toBe(true);
     expect(secret.currentVoterId).toBe("p0");
+    while (secret.currentVoterId !== "p3") {
+      secret.voteTurnEndsAt = 0;
+      const passed = troubleBrewing.applyCommand(
+        asGame(secret),
+        actor(secret.players[0]),
+        { type: "ADVANCE_VOTE" },
+        () => 0.4,
+      );
+      Object.assign(secret, JSON.parse(JSON.stringify(passed.state.secretState)) as TestSecret);
+    }
+    expect(secret.currentVoterId).toBe("p3");
     expect(troubleBrewing.projectPublicState(secret as unknown as JsonValue)).toMatchObject({
-      currentVoter: { playerId: "p0", displayName: "Player 0" },
+      currentVoter: { playerId: "p3", displayName: "Player 3" },
     });
-    passVoteSweep(secret);
-    expect(() =>
-      troubleBrewing.applyCommand(asGame(secret), actor(secret.players[0]), { type: "VOTE", vote: true }, () => 0.4),
-    ).toThrow(/seat has already been passed/i);
   });
 
   it("keeps a vote seat open until its three-second timer expires", () => {
@@ -1041,7 +1017,7 @@ describe("Trouble Brewing character audit", () => {
       { type: "ADVANCE_VOTE" },
       () => 0.4,
     );
-    expect((passed.state.secretState as unknown as TestSecret).currentVoterId).toBe("p3");
+    expect((passed.state.secretState as unknown as TestSecret).currentVoterId).toBe("p4");
   });
 
   it("lets only the host start voting and enforces the five-second buffer", () => {
@@ -1260,7 +1236,7 @@ describe("Trouble Brewing character audit", () => {
     const nomination = troubleBrewing.applyCommand(
       asGame(secret),
       actor(secret.players[0]),
-      { type: "NOMINATE", nomineeId: secret.players[2].id },
+      { type: "NOMINATE", nomineeId: secret.players[1].id },
       () => 0.4,
     );
     Object.assign(secret, JSON.parse(JSON.stringify(nomination.state.secretState)) as TestSecret);

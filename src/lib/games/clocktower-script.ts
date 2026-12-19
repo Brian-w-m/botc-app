@@ -386,7 +386,9 @@ export function createClocktowerScript({
     if (s.voteOrder?.length) return s.voteOrder;
     if (!s.currentNominee) return [];
     const nomineeSeat = s.order.indexOf(s.currentNominee);
-    return s.order.slice(nomineeSeat).concat(s.order.slice(0, nomineeSeat));
+    return s.order
+      .slice(nomineeSeat + 1)
+      .concat(s.order.slice(0, nomineeSeat + 1));
   }
   function voteChoices(s: S) {
     return (
@@ -1863,8 +1865,8 @@ export function createClocktowerScript({
       if (s.currentNominee && !s.voteOrder.length) {
         const nomineeSeat = s.order.indexOf(s.currentNominee);
         s.voteOrder = s.order
-          .slice(nomineeSeat)
-          .concat(s.order.slice(0, nomineeSeat));
+          .slice(nomineeSeat + 1)
+          .concat(s.order.slice(0, nomineeSeat + 1));
       }
       if (
         s.currentNominee &&
@@ -2099,8 +2101,8 @@ export function createClocktowerScript({
         s.voteChoices = {};
         const nomineeSeat = s.order.indexOf(target.id);
         s.voteOrder = s.order
-          .slice(nomineeSeat)
-          .concat(s.order.slice(0, nomineeSeat));
+          .slice(nomineeSeat + 1)
+          .concat(s.order.slice(0, nomineeSeat + 1));
         s.voteCursor = 0;
         s.notices.push(
           `${p.name} nominated ${target.name}${registersAlive(target) ? "" : " (dead)"}.`,
