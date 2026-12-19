@@ -9,6 +9,7 @@ import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 const botSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("add") }),
   z.object({ operation: z.literal("remove"), botPlayerId: z.string().uuid() }),
+  z.object({ operation: z.literal("kick"), playerId: z.string().uuid() }),
 ]);
 
 export async function POST(
@@ -54,6 +55,59 @@ export async function POST(
       { error: "Only the host can manage bots." },
       { status: 403 },
     );
+
+  if (body.data.operation === "kick") {
+    const { data: target, error: targetError } = await supabase
+      .from("players")
+      .select("id, is_host")
+      .eq("id", body.data.playerId)
+      .eq("room_id", room.id)
+      .maybeSingle();
+    if (targetError) {
+      logSupabaseError("Lobby player lookup before kick failed", targetError);
+      return NextResponse.json(
+        { error: "Could not find that player." },
+        { status: 500 },
+      );
+    }
+    if (!target || target.is_host || target.id === host.id)
+      return NextResponse.json(
+        { error: "That player cannot be kicked." },
+        { status: 400 },
+      );
+    const { data: kicked, error: kickError } = await supabase.rpc(
+      "leave_room_lobby",
+      { p_room_id: room.id, p_player_id: target.id },
+    );
+    if (kickError) {
+      logSupabaseError("Lobby player kick failed", kickError);
+      return NextResponse.json(
+        { error: "Could not kick that player." },
+        { status: 500 },
+      );
+    }
+    if (!kicked)
+      return NextResponse.json(
+        {
+          error:
+            "Players can only be kicked in the lobby or after the game finishes.",
+        },
+        { status: 409 },
+      );
+    publishRoomVersionAfterResponse(supabase, room.id, Date.now());
+    const { data: view, error: viewError } = await supabase.rpc(
+      "get_lobby_view",
+      { p_code: code, p_session_hash: sessionHash },
+    );
+    if (viewError) logSupabaseError("Lobby view after kick failed", viewError);
+    const lobby = view as { status: string; lobby?: LobbyViewRow } | null;
+    return NextResponse.json({
+      lobby:
+        lobby?.status === "ok" && lobby.lobby
+          ? toLobbyResponse(lobby.lobby)
+          : null,
+    });
+  }
 
   const { data, error } = await supabase.rpc("manage_lobby_bot", {
     p_room_id: room.id,
