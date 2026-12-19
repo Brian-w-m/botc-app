@@ -948,10 +948,10 @@ a {
 }
 
 .event-summary {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
+  column-gap: 12px;
   min-height: 44px;
   cursor: pointer;
   list-style: none;
@@ -963,8 +963,11 @@ a {
 }
 
 .event-summary::after {
+  display: grid;
+  place-items: center;
+  grid-column: 2;
+  grid-row: 1;
   content: "⌄";
-  margin-left: auto;
   color: var(--accent);
 }
 
@@ -973,8 +976,16 @@ details[open] > .event-summary::after {
 }
 
 .event-summary__latest {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--accent);
   font-size: 16px;
+}
+
+.event-summary__content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
 }
 
 .event-list {
@@ -1210,6 +1221,17 @@ details[open] > .event-summary::after {
 }
 
 @media (width <= 540px) {
+  .roundtable__board--medium,
+  .roundtable__board--large {
+    min-width: 0;
+  }
+
+  .roundtable__board--medium .roundtable__seat,
+  .roundtable__board--large .roundtable__seat {
+    width: clamp(42px, 13vw, 50px);
+    min-height: 48px;
+  }
+
   .panel--voting {
     padding: 12px;
   }
@@ -1249,6 +1271,12 @@ details[open] > .event-summary::after {
     font-size: 8px;
   }
 
+  .roundtable--voting .roundtable__board--medium .roundtable__seat,
+  .roundtable--voting .roundtable__board--large .roundtable__seat {
+    width: clamp(42px, 13vw, 50px);
+    min-height: 48px;
+  }
+
   .roundtable--voting .roundtable__board--medium {
     height: 320px;
     aspect-ratio: auto;
@@ -1257,16 +1285,6 @@ details[open] > .event-summary::after {
   .roundtable--voting .roundtable__board--large {
     height: 400px;
     aspect-ratio: auto;
-  }
-
-  .roundtable--voting .roundtable__board--medium .roundtable__seat {
-    width: 60px;
-    min-height: 56px;
-  }
-
-  .roundtable--voting .roundtable__board--large .roundtable__seat {
-    width: 56px;
-    min-height: 56px;
   }
 
   .roundtable--voting .roundtable__board--medium .roundtable__name,
