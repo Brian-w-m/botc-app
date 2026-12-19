@@ -802,19 +802,19 @@ a {
 }
 
 .roundtable--voting .roundtable__center-label {
-  font-size: 10px;
-}
-
-.roundtable--voting .roundtable__center-name {
-  font-size: 13px;
-}
-
-.roundtable--voting .roundtable__center-line {
   font-size: 12px;
 }
 
+.roundtable--voting .roundtable__center-name {
+  font-size: 15px;
+}
+
+.roundtable--voting .roundtable__center-line {
+  font-size: 14px;
+}
+
 .roundtable--voting .roundtable__center-small {
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .roundtable__center-big {
@@ -892,7 +892,7 @@ a {
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font: 600 12px/1.15 var(--ui-font);
+  font: 600 12px var(--ui-font);
 }
 
 .roundtable__ballot {
@@ -922,7 +922,7 @@ a {
 
 .roundtable__board--medium .roundtable__name,
 .roundtable__board--large .roundtable__name {
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .roundtable__board--medium .roundtable__ballot,
@@ -1286,7 +1286,7 @@ details[open] > .event-summary::after {
   }
 
   .roundtable__board--compact .roundtable__name {
-    font-size: 10px;
+    font-size: 11px;
   }
 
   .roundtable__board--compact .roundtable__ballot {
@@ -1299,19 +1299,9 @@ details[open] > .event-summary::after {
     min-height: 48px;
   }
 
-  .roundtable--voting .roundtable__board--medium {
-    height: 320px;
-    aspect-ratio: auto;
-  }
-
-  .roundtable--voting .roundtable__board--large {
-    height: 400px;
-    aspect-ratio: auto;
-  }
-
   .roundtable--voting .roundtable__board--medium .roundtable__name,
   .roundtable--voting .roundtable__board--large .roundtable__name {
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .roundtable--voting .roundtable__board--medium .roundtable__life-icon svg,
@@ -1339,25 +1329,25 @@ details[open] > .event-summary::after {
   .roundtable--voting .roundtable__board--compact .roundtable__center-label,
   .roundtable--voting .roundtable__board--medium .roundtable__center-label,
   .roundtable--voting .roundtable__board--large .roundtable__center-label {
-    font-size: clamp(8px, 2vw, 10px);
+    font-size: clamp(10px, 2.4vw, 12px);
   }
 
   .roundtable--voting .roundtable__board--compact .roundtable__center-name,
   .roundtable--voting .roundtable__board--medium .roundtable__center-name,
   .roundtable--voting .roundtable__board--large .roundtable__center-name {
-    font-size: clamp(10px, 2.6vw, 13px);
+    font-size: clamp(12px, 3vw, 15px);
   }
 
   .roundtable--voting .roundtable__board--compact .roundtable__center-line,
   .roundtable--voting .roundtable__board--medium .roundtable__center-line,
   .roundtable--voting .roundtable__board--large .roundtable__center-line {
-    font-size: clamp(9px, 2.4vw, 12px);
+    font-size: clamp(11px, 2.8vw, 14px);
   }
 
   .roundtable--voting .roundtable__board--compact .roundtable__center-small,
   .roundtable--voting .roundtable__board--medium .roundtable__center-small,
   .roundtable--voting .roundtable__board--large .roundtable__center-small {
-    font-size: clamp(7px, 1.8vw, 9px);
+    font-size: clamp(9px, 2.2vw, 11px);
   }
 }
 

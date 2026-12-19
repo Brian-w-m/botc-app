@@ -100,16 +100,10 @@ export default function RoundTable({
                     ?.displayName ?? "Next seat"}
                 </strong>
                 <span className="roundtable__center-line">
-                  {vote.seatsPassed}/{vote.eligibleSeats} counted
-                </span>
-                <span className="roundtable__center-line">
                   <b>{vote.votesFor}</b> hands raised
                 </span>
                 <span className="roundtable__center-line">
                   <b>{vote.votesNeeded}</b> to lead
-                </span>
-                <span className="roundtable__center-small">
-                  {vote.votesLocked} yes locked
                 </span>
               </>
             ) : mode === "lobby" ? (
