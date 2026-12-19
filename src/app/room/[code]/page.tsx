@@ -330,7 +330,10 @@ export default function RoomPage({
     }
   }
 
-  async function manageBot(operation: "add" | "remove", botPlayerId?: string) {
+  async function manageBot(
+    operation: "add" | "remove" | "kick",
+    playerId?: string,
+  ) {
     setBotBusy(true);
     setError("");
     try {
@@ -341,7 +344,11 @@ export default function RoomPage({
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(
-          operation === "add" ? { operation } : { operation, botPlayerId },
+          operation === "add"
+            ? { operation }
+            : operation === "remove"
+              ? { operation, botPlayerId: playerId }
+              : { operation, playerId },
         ),
       });
       const result = await response.json();
@@ -440,6 +447,9 @@ export default function RoomPage({
     me?.is_host &&
     !randomizeSeating &&
     (!lobby?.game || lobby.game.phase === "finished"),
+  );
+  const canManageLobbyPlayers = Boolean(
+    me?.is_host && (!lobby?.game || lobby.game.phase === "finished"),
   );
   const selectedScriptAvailable = Boolean(selectedRuleset);
 
@@ -684,12 +694,19 @@ export default function RoomPage({
                 players={lobby.players}
                 currentPlayerId={lobby.currentPlayerId}
                 canReorder={canReorderSeats}
+                canRemovePlayers={canManageLobbyPlayers}
                 busy={seatingBusy || startBusy || botBusy}
                 announcement={seatingAnnouncement}
                 onMove={(playerId, targetIndex) =>
                   void movePlayer(playerId, targetIndex)
                 }
-                onRemoveBot={(playerId) => void manageBot("remove", playerId)}
+                onRemoveBot={(playerId) => {
+                  const player = lobby.players.find(
+                    ({ id }) => id === playerId,
+                  );
+                  if (player?.is_bot) void manageBot("remove", playerId);
+                  else if (player) void manageBot("kick", playerId);
+                }}
               />
               <div
                 className="screen-grid screen-grid--two"

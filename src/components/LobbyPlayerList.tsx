@@ -15,6 +15,7 @@ type Props = {
   players: LobbyPlayerListPlayer[];
   currentPlayerId: string;
   canReorder: boolean;
+  canRemovePlayers: boolean;
   busy: boolean;
   announcement: string;
   onMove: (playerId: string, targetIndex: number) => void;
@@ -25,6 +26,7 @@ export default function LobbyPlayerList({
   players,
   currentPlayerId,
   canReorder,
+  canRemovePlayers,
   busy,
   announcement,
   onMove,
@@ -114,40 +116,45 @@ export default function LobbyPlayerList({
               >
                 {player.is_ready ? "Ready" : "Waiting"}
               </span>
-              {canReorder && (
+              {(canReorder || canRemovePlayers) && (
                 <>
-                  <span className="seat-order-buttons">
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        onMove(player.id, index - 1);
-                        if (event.detail > 0) event.currentTarget.blur();
-                      }}
-                      disabled={index === 0 || busy}
-                      className="btn btn--secondary btn--small"
-                      aria-label={`Move ${player.display_name} up from seat ${index + 1}`}
-                    >
-                      <ChevronUp size={18} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        onMove(player.id, index + 1);
-                        if (event.detail > 0) event.currentTarget.blur();
-                      }}
-                      disabled={index === players.length - 1 || busy}
-                      className="btn btn--secondary btn--small"
-                      aria-label={`Move ${player.display_name} down from seat ${index + 1}`}
-                    >
-                      <ChevronDown size={18} />
-                    </button>
-                  </span>
-                  {player.is_bot ? (
+                  {canReorder && (
+                    <span className="seat-order-buttons">
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          onMove(player.id, index - 1);
+                          if (event.detail > 0) event.currentTarget.blur();
+                        }}
+                        disabled={index === 0 || busy}
+                        className="btn btn--secondary btn--small"
+                        aria-label={`Move ${player.display_name} up from seat ${index + 1}`}
+                      >
+                        <ChevronUp size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          onMove(player.id, index + 1);
+                          if (event.detail > 0) event.currentTarget.blur();
+                        }}
+                        disabled={index === players.length - 1 || busy}
+                        className="btn btn--secondary btn--small"
+                        aria-label={`Move ${player.display_name} down from seat ${index + 1}`}
+                      >
+                        <ChevronDown size={18} />
+                      </button>
+                    </span>
+                  )}
+                  {player.is_bot ||
+                  (canRemovePlayers &&
+                    player.id !== currentPlayerId &&
+                    !player.is_host) ? (
                     <button
                       onClick={() => onRemoveBot(player.id)}
                       disabled={busy}
                       className="btn btn--secondary btn--small"
-                      aria-label={`Remove ${player.display_name}`}
+                      aria-label={`${player.is_bot ? "Remove" : "Kick"} ${player.display_name}`}
                     >
                       <X size={18} />
                     </button>
