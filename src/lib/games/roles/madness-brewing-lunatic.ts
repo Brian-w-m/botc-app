@@ -23,18 +23,33 @@ export const madnessBrewingLunaticHooks: RoleHooks = {
       fakeMinions.splice(fakeMinions.indexOf(selected), 1);
       names.push(selected.name);
     }
-    const candidates = [
+    const goodCharacters = [
       ...services.byTeam("Townsfolk"),
       ...services.byTeam("Outsider"),
+    ].filter((id) => id !== "lunatic" && id !== "drunk");
+    const inPlay = new Set(
+      s.players.map((player) =>
+        player.realRole === "drunk" ? player.role : player.realRole,
+      ),
+    );
+    const shuffle = (values: string[]) => {
+      for (let index = values.length - 1; index > 0; index--) {
+        const other = Math.floor(random() * (index + 1));
+        [values[index], values[other]] = [values[other], values[index]];
+      }
+      return values;
+    };
+    const possibleBluffs = [
+      ...shuffle(goodCharacters.filter((id) => inPlay.has(id))).slice(0, 2),
+      ...shuffle(goodCharacters.filter((id) => !inPlay.has(id))).slice(0, 1),
     ];
-    for (let index = candidates.length - 1; index > 0; index--) {
-      const other = Math.floor(random() * (index + 1));
-      [candidates[index], candidates[other]] = [
-        candidates[other],
-        candidates[index],
-      ];
-    }
-    const possibleBluffs = candidates.slice(0, 3);
+    const selected = new Set(possibleBluffs);
+    possibleBluffs.push(
+      ...shuffle(goodCharacters.filter((id) => !selected.has(id))).slice(
+        0,
+        3 - possibleBluffs.length,
+      ),
+    );
     p.info.push(
       `Your Minions: ${names.length ? names.join(", ") : "none"}. Possible bluffs: ${possibleBluffs
         .map((role) => services.roleMap[role].name)

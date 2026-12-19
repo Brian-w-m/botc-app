@@ -15,6 +15,32 @@ describe("Madness Brewing", () => {
     );
   });
 
+  it("gives the Lunatic two in-play and one out-of-play bluff, never Lunatic or Drunk", () => {
+    const participants: GameParticipant[] = Array.from({ length: 8 }, (_, index) => ({
+      id: `p${index}`,
+      displayName: `Player ${index}`,
+      isHost: index === 0,
+      isBot: false,
+    }));
+    const initial = madnessBrewing.createInitialState(participants, () => 0, {
+      roleLineup: ["baron", "imp", "drunk", "lunatic", "recluse", "noble", "empath", "fortune-teller"],
+    });
+    const secret = initial.secretState as unknown as {
+      players: Array<{ realRole: string; role: string; info: string[] }>;
+    };
+    const lunatic = secret.players.find(({ realRole }) => realRole === "lunatic")!;
+    const bluffLine = lunatic.info.find((line) => line.includes("Possible bluffs:"))!;
+    const bluffNames = bluffLine.match(/Possible bluffs: (.+)\.$/)![1].split(", ");
+    const bluffIds = bluffNames.map((name) => madnessBrewingRoles.find((role) => role.name === name)!.id);
+    const inPlay = new Set(secret.players.map(({ realRole, role }) => (realRole === "drunk" ? role : realRole)));
+
+    expect(bluffIds).toHaveLength(3);
+    expect(bluffIds.filter((id) => inPlay.has(id))).toHaveLength(2);
+    expect(bluffIds.filter((id) => !inPlay.has(id))).toHaveLength(1);
+    expect(bluffIds).not.toContain("lunatic");
+    expect(bluffIds).not.toContain("drunk");
+  });
+
   it("generates distinct legal lineups for every supported player count", () => {
     for (const playerCount of Object.keys(madnessBrewingSetupCounts).map(Number)) {
       const candidates = generateMadnessBrewingLineupCandidates(playerCount, () => 0, 12);
