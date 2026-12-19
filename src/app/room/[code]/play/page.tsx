@@ -8,9 +8,11 @@ import type {
   PlayerPrivateView,
   PublicGameView,
 } from "@/domain/game/types";
-import RoleSprite from "@/components/RoleSprite";
 import RoundTable, { type RoundTableVote } from "@/components/RoundTable";
 import PrivateRolePanel from "@/components/PrivateRolePanel";
+import FinishedGame from "@/components/game/FinishedGame";
+import PrivateRoleView from "@/components/game/PrivateRoleView";
+import PublicNoticeItem from "@/components/game/PublicNoticeItem";
 import { getScriptOption } from "@/lib/games/script-options";
 import ActionChoices from "@/components/ActionChoices";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
@@ -42,35 +44,6 @@ type Action = NonNullable<PlayerPrivateView["actions"]>[number];
 
 const roleAcknowledgmentKey = (gameId: string, playerId: string) =>
   `role-acknowledged:${gameId}:${playerId}`;
-
-function PrivateInformation({ value }: { value: string }) {
-  if (!value.startsWith("Grimoire: ")) return <>{value}</>;
-  return (
-    <>
-      <span>Grimoire</span>
-      <ul className="list" style={{ marginTop: 10 }}>
-        {value
-          .slice("Grimoire: ".length)
-          .split("; ")
-          .map((entry, index) => (
-            <li className="list-row" key={index + entry}>
-              {entry}
-            </li>
-          ))}
-      </ul>
-    </>
-  );
-}
-
-function PublicNoticeItem({ notice }: { notice: string }) {
-  const { action, detail } = formatPublicNotice(notice);
-  return (
-    <li className="event-row">
-      {action && <span className="event-action">{action}</span>}
-      {detail && <span className="event-detail">{detail}</span>}
-    </li>
-  );
-}
 
 export default function PlayPage({
   params,
@@ -771,34 +744,6 @@ export default function PlayPage({
             action.command.type === "CLOSE_NOMINATIONS",
         ) ?? [])
       : [];
-  const roleActions =
-    privateView?.actions.filter(
-      (action) =>
-        action.command.type !== "NOMINATE" &&
-        action.command.type !== "VOTE" &&
-        action.command.type !== "SLAYER_SHOT" &&
-        action.command.type !== "DAY_ROLE_CLAIM" &&
-        action.command.type !== "ADVANCE_VOTE" &&
-        action.command.type !== "ADVANCE_NOMINATION" &&
-        action.command.type !== "OPEN_NOMINATIONS" &&
-        action.command.type !== "CLOSE_NOMINATIONS",
-    ) ?? [];
-  const slayerClaimActions =
-    game?.phase === "day"
-      ? (privateView?.actions.filter(
-          (action) => action.command.type === "SLAYER_SHOT",
-        ) ?? [])
-      : [];
-  const cannibalAbilityActions =
-    privateView?.role.id === "cannibal" &&
-    slayerClaimActions.length > 0 &&
-    slayerClaimActions.every((action) => action.label.startsWith("Choose "));
-  const gossipClaimActions =
-    game?.phase === "day"
-      ? (privateView?.actions.filter(
-          (action) => action.command.type === "DAY_ROLE_CLAIM",
-        ) ?? [])
-      : [];
   const discussionSeconds = discussionDeadline
     ? Math.max(0, Math.ceil((discussionDeadline - clockNow) / 1000))
     : 0;
@@ -872,10 +817,6 @@ export default function PlayPage({
     publicView?.currentNomination?.nomineeId,
     voteTurnDeadline,
   ]);
-  const longestRoleWord =
-    privateView?.role.name
-      .split(" ")
-      .reduce((longest, word) => Math.max(longest, word.length), 0) ?? 0;
   const latestNotice = publicView?.notices.at(-1);
   const latestEvent = latestNotice ? formatPublicNotice(latestNotice) : null;
   const dayTitle =
@@ -986,74 +927,12 @@ export default function PlayPage({
         ) : game ? (
           <>
             {game.phase === "finished" ? (
-              <section className="panel panel--now" role="status">
-                <span className="ribbon">The end</span>
-                <h2 className="section-title">
-                  {publicView?.headline ?? "The game has ended"}
-                </h2>
-                <p className="section-subtitle">
-                  {publicView?.endReason ?? "The final roles are now public."}
-                </p>
-                {Boolean(publicView?.notices?.length) && (
-                  <details style={{ marginTop: 16 }}>
-                    <summary className="summary-label">
-                      How the last day ended
-                    </summary>
-                    <ul className="event-list">
-                      {publicView?.notices.map((notice, index) => (
-                        <PublicNoticeItem
-                          key={index + notice}
-                          notice={notice}
-                        />
-                      ))}
-                    </ul>
-                  </details>
-                )}
-                {!showFinalRoles && publicView?.revealedRoles && (
-                  <button
-                    className="btn btn--secondary btn--full"
-                    style={{ marginTop: 20 }}
-                    onClick={() => setShowFinalRoles(true)}
-                  >
-                    Reveal all roles
-                  </button>
-                )}
-                {showFinalRoles && publicView?.revealedRoles && (
-                  <ul className="list" style={{ marginTop: 20 }}>
-                    {publicView.revealedRoles.map((player) => (
-                      <li className="list-row" key={player.playerId}>
-                        <span className="icon-frame">
-                          <RoleSprite roleName={player.roleName} size={44} />
-                        </span>
-                        <div className="list-row__main">
-                          <span className="list-row__name">
-                            {player.displayName}
-                          </span>
-                          <span className="muted small">
-                            {player.roleName} · {player.team}
-                            {player.alive ? "" : " · dead"}
-                          </span>
-                          {player.believedAs && (
-                            <span
-                              className="muted small"
-                              style={{ display: "block" }}
-                            >
-                              Believed they were {player.believedAs}
-                            </span>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <Link
-                  href={"/room/" + code}
-                  className="btn btn--full"
-                  style={{ marginTop: 20 }}
-                >
-                  Return to lobby
-                </Link>
-              </section>
+              <FinishedGame
+                code={code}
+                publicView={publicView}
+                showFinalRoles={showFinalRoles}
+                onRevealRoles={() => setShowFinalRoles(true)}
+              />
             ) : (
               <>
                 <div
@@ -1401,202 +1280,17 @@ export default function PlayPage({
                     id="role-panel"
                     aria-labelledby="role-tab"
                   >
-                    <section className="panel">
-                      <span className="ribbon">Private role</span>
-                      {!privateView ? (
-                        <>
-                          <h2 className="section-title">
-                            Waiting for your information
-                          </h2>
-                          <p className="muted">
-                            Your private role appears here when the game is
-                            ready.
-                          </p>
-                        </>
-                      ) : !canShowRole ? (
-                        <>
-                          <h2 className="section-title">Only for your eyes</h2>
-                          <p className="muted">
-                            Turn your screen away before revealing.
-                          </p>
-                          <button
-                            className="btn btn--full"
-                            style={{ marginTop: 18 }}
-                            onClick={revealRole}
-                          >
-                            Reveal private view
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <div className="icon-frame icon-frame--large">
-                            <RoleSprite
-                              roleName={privateView.role.name}
-                              size={88}
-                            />
-                          </div>
-                          <h2
-                            className={
-                              "private-role-name" +
-                              (longestRoleWord >= 12
-                                ? " private-role-name--very-long"
-                                : longestRoleWord >= 10
-                                  ? " private-role-name--long"
-                                  : "")
-                            }
-                          >
-                            {privateView.role.name}
-                          </h2>
-                          <p
-                            className={
-                              "team-tag team-tag--" +
-                              privateView.role.team.toLowerCase()
-                            }
-                          >
-                            {privateView.role.team}
-                          </p>
-                          {game.phase === "night" &&
-                            roleActions.some(
-                              (action) =>
-                                action.command.type === "NIGHT_CHOOSE",
-                            ) && (
-                              <p
-                                className="status status--accent"
-                                style={{ marginTop: 14 }}
-                              >
-                                Action needed now
-                              </p>
-                            )}
-                          <div className="divider" />
-                          <p className="ability-text">
-                            {privateView.role.ability}
-                          </p>
-                          {game.phase === "night" && privateView.prompt && (
-                            <div
-                              className="panel panel--now"
-                              style={{ marginTop: 22 }}
-                            >
-                              <p className="eyebrow">What to do now</p>
-                              <p style={{ margin: "8px 0 0" }}>
-                                {privateView.prompt}
-                              </p>
-                            </div>
-                          )}
-                          {roleActions.length > 0 && (
-                            <div
-                              className={
-                                game.phase === "night" ? "panel panel--now" : ""
-                              }
-                              style={{ marginTop: 22 }}
-                            >
-                              {game.phase === "night" && (
-                                <h3
-                                  className="section-title"
-                                  style={{ fontSize: 21, marginBottom: 12 }}
-                                >
-                                  Make your choice
-                                </h3>
-                              )}
-                              <ActionChoices
-                                actions={roleActions}
-                                players={publicView?.players ?? []}
-                                onAction={(action) => void sendAction(action)}
-                                busy={Boolean(actionId)}
-                                label="Choose a player"
-                                selfId={gameRead?.currentPlayerId}
-                                selfTargetWarning={
-                                  privateView.role.name === "Imp"
-                                    ? "Choosing yourself kills you tonight. If an eligible Minion is alive, they become the Imp."
-                                    : undefined
-                                }
-                              />
-                            </div>
-                          )}
-                          {gossipClaimActions.length > 0 && (
-                            <details
-                              className="panel"
-                              style={{ marginTop: 22 }}
-                            >
-                              <summary className="event-summary">
-                                Claim Gossip
-                              </summary>
-                              <div style={{ marginTop: 16 }}>
-                                <ActionChoices
-                                  actions={gossipClaimActions}
-                                  players={publicView?.players ?? []}
-                                  onAction={(action) => void sendAction(action)}
-                                  busy={Boolean(actionId)}
-                                  label="Choose a player to make a statement about"
-                                />
-                              </div>
-                            </details>
-                          )}
-                          {slayerClaimActions.length > 0 && (
-                            <details
-                              className="panel"
-                              style={{ marginTop: 22 }}
-                            >
-                              <summary className="event-summary">
-                                {cannibalAbilityActions
-                                  ? "Claim Slayer (optional)"
-                                  : privateView.role.id === "slayer"
-                                    ? "Use Slayer ability (optional)"
-                                    : "Claim Slayer (optional)"}
-                              </summary>
-                              <p className="section-subtitle">
-                                {cannibalAbilityActions
-                                  ? "Your shot is announced to the table. If your ability works and you choose the Demon, they die."
-                                  : privateView.role.id === "slayer"
-                                    ? "Once per game during the day, publicly choose a player; the Demon dies if chosen."
-                                    : "Anyone can claim Slayer during the day. Your shot is announced to the table; only a real Slayer can kill."}
-                              </p>
-                              <div style={{ marginTop: 16 }}>
-                                <ActionChoices
-                                  actions={slayerClaimActions}
-                                  players={publicView?.players ?? []}
-                                  onAction={(action) => void sendAction(action)}
-                                  busy={Boolean(actionId)}
-                                  label="Choose a target"
-                                />
-                              </div>
-                            </details>
-                          )}
-                          {privateView.information.length > 0 && (
-                            <section
-                              className="panel panel--now"
-                              style={{ marginTop: 22 }}
-                            >
-                              <h3
-                                className="section-title"
-                                style={{ fontSize: 21 }}
-                              >
-                                Information received
-                              </h3>
-                              <ul
-                                className="notice-list"
-                                style={{ marginTop: 12 }}
-                              >
-                                {[...privateView.information]
-                                  .reverse()
-                                  .map((info, index) => (
-                                    <li key={index + "-" + info}>
-                                      <PrivateInformation value={info} />
-                                    </li>
-                                  ))}
-                              </ul>
-                            </section>
-                          )}
-                          <button
-                            type="button"
-                            className="btn btn--full"
-                            style={{ marginTop: 18 }}
-                            onClick={() => setRoleVisible(false)}
-                          >
-                            Hide private view
-                          </button>
-                        </>
-                      )}
-                    </section>
+                    <PrivateRoleView
+                      phase={game.phase}
+                      privateView={privateView}
+                      players={publicView?.players ?? []}
+                      currentPlayerId={gameRead?.currentPlayerId}
+                      canShowRole={canShowRole}
+                      busy={Boolean(actionId)}
+                      onReveal={revealRole}
+                      onHide={() => setRoleVisible(false)}
+                      onAction={(action) => void sendAction(action)}
+                    />
                   </div>
                 )}
               </>
