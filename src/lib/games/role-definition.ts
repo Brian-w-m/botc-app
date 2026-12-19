@@ -5,6 +5,7 @@ export type RoleDefinition = {
   team: Team;
   ability: string;
   first?: boolean;
+  wakesOnFirstNight?: boolean;
   repeat?: boolean;
   once?: boolean;
   outsiderAdjustment?: number | readonly number[];

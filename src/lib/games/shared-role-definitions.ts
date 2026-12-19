@@ -5,6 +5,7 @@ export type SharedRoleDefinition = {
   team: "Townsfolk" | "Outsider" | "Minion" | "Demon";
   ability: string;
   first?: boolean;
+  wakesOnFirstNight?: boolean;
   repeat?: boolean;
   once?: boolean;
   outsiderAdjustment?: number;
@@ -45,6 +46,7 @@ const sharedRoleDefinitions: Record<
     madnessBrewing:
       "Each night, choose 2 players: you learn if either is a Demon. One good player (the Red Herring) registers as a Demon to you.",
     repeat: true,
+    wakesOnFirstNight: true,
   },
   monk: {
     id: "monk",

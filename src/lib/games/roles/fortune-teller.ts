@@ -8,6 +8,7 @@ export const fortuneTeller: RoleDefinition = {
   ability:
     "Each night, choose two players; learn whether either is the Demon or your red herring.",
   repeat: true,
+  wakesOnFirstNight: true,
 };
 
 export const fortuneTellerHooks: RoleHooks = {

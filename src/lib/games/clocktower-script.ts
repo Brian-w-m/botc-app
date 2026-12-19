@@ -819,7 +819,20 @@ export function createClocktowerScript({
         });
       }
     }
-    for (const entry of s.firstNight ? nightOrder.first : nightOrder.other) {
+    const order = [...(s.firstNight ? nightOrder.first : nightOrder.other)];
+    if (s.firstNight)
+      for (const { id } of roles.filter((role) => role.wakesOnFirstNight)) {
+        if (order.includes(id)) continue;
+        const laterPosition = nightOrder.other.indexOf(id);
+        const nextRole = order.findIndex(
+          (entry) =>
+            laterPosition >= 0 &&
+            nightOrder.other.indexOf(entry) > laterPosition &&
+            nightOrder.other.includes(entry),
+        );
+        order.splice(nextRole < 0 ? order.length : nextRole, 0, id);
+      }
+    for (const entry of order) {
       if (entry === "new-imp-info") {
         for (const id of s.newDemonIds ?? [])
           if (

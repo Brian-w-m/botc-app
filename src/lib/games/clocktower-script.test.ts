@@ -13,7 +13,7 @@ it("reuses roles with a script-specific roster and night order", () => {
     counts: { 5: troubleBrewingSetupCounts[5] },
     roles: troubleBrewingRoles.filter((role) => lineup.includes(role.id)),
     nightOrder: {
-      first: ["washerwoman", "fortune-teller", "poisoner"],
+      first: ["washerwoman", "poisoner"],
       other: ["monk", "imp", "fortune-teller", "poisoner"],
     },
   });
@@ -27,9 +27,13 @@ it("reuses roles with a script-specific roster and night order", () => {
   }));
   const initial = script.ruleset.createInitialState(participants, () => 0.4, { roleLineup: lineup });
   const views = participants.map(({ id }) => script.ruleset.projectPrivateState(initial.secretState, id));
+  const initialSecret = initial.secretState as unknown as {
+    current: { kind: string } | null;
+    queue: Array<{ kind: string }>;
+  };
   const washerwoman = views.find((view) => view?.role?.id === "washerwoman");
   expect(washerwoman?.information[0]).toMatch(/ is the (Fortune Teller|Monk)\.$/);
-  expect(views.find((view) => view?.role?.id === "fortune-teller")?.prompt).toBe("Night action: fortune teller.");
+  expect([initialSecret.current?.kind, ...initialSecret.queue.map(({ kind }) => kind)]).toContain("fortune-teller");
   expect(views.find((view) => view?.role?.id === "poisoner")?.prompt).not.toBe("Night action: poisoner.");
 });
 
