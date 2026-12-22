@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { getPlayerSession } from "@/lib/rooms/client-session";
 
 export function useRoomSession(params: Promise<{ code: string }>) {
-  // Next 15 provides route params as a promise; unwrap it in an effect-friendly way.
   const [code, setCode] = useState("");
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(true);
