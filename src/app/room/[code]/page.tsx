@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { LoaderCircle, LogOut, Plus, RefreshCw } from "lucide-react";
+import { LogOut } from "lucide-react";
 import ScriptMenu from "@/components/ScriptMenu";
 import RoundTable from "@/components/RoundTable";
-import LobbyPlayerList from "@/components/LobbyPlayerList";
 import JoinPanel from "@/components/lobby/JoinPanel";
+import PlayersPanel from "@/components/lobby/PlayersPanel";
 import PreviousGames from "@/components/lobby/PreviousGames";
 import RoomPanel from "@/components/lobby/RoomPanel";
 import { useLobby } from "@/hooks/useLobby";
@@ -41,15 +41,6 @@ export default function RoomPage({
     leaveBusy,
     leaveRoom,
   } = useLobby({ code, token, setToken, setLoading });
-
-  const canReorderSeats = Boolean(
-    me?.is_host &&
-    !randomizeSeating &&
-    (!lobby?.game || lobby.game.phase === "finished"),
-  );
-  const canManageLobbyPlayers = Boolean(
-    me?.is_host && (!lobby?.game || lobby.game.phase === "finished"),
-  );
 
   return (
     <main className="app-shell">
@@ -123,92 +114,21 @@ export default function RoomPage({
               />
             </section>
 
-            <section className="panel">
-              <div className="row row--wrap">
-                <h2 className="section-title">Players</h2>
-                <div
-                  className="row"
-                  style={{ justifyContent: "flex-end", gap: 8 }}
-                >
-                  {me?.is_host &&
-                    (!lobby.game || lobby.game.phase === "finished") && (
-                      <button
-                        type="button"
-                        className={
-                          randomizeSeating
-                            ? "btn btn--small"
-                            : "btn btn--secondary btn--small"
-                        }
-                        aria-label="Randomise seats when the game starts"
-                        aria-pressed={randomizeSeating}
-                        disabled={startBusy || botBusy || seatingBusy}
-                        onClick={toggleRandomizeSeating}
-                      >
-                        Randomise
-                      </button>
-                    )}
-                  <button
-                    onClick={() => void refresh()}
-                    className="btn btn--secondary btn--small"
-                    aria-label="Refresh player list"
-                  >
-                    <RefreshCw size={17} /> Refresh
-                  </button>
-                </div>
-              </div>
-              <LobbyPlayerList
-                players={lobby.players}
-                currentPlayerId={lobby.currentPlayerId}
-                canReorder={canReorderSeats}
-                canRemovePlayers={canManageLobbyPlayers}
-                busy={seatingBusy || startBusy || botBusy}
-                announcement={seatingAnnouncement}
-                onMove={(playerId, targetIndex) =>
-                  void movePlayer(playerId, targetIndex)
-                }
-                onRemoveBot={(playerId) => {
-                  const player = lobby.players.find(
-                    ({ id }) => id === playerId,
-                  );
-                  if (player?.is_bot) void manageBot("remove", playerId);
-                  else if (player) void manageBot("kick", playerId);
-                }}
-              />
-              <div
-                className="screen-grid screen-grid--two"
-                style={{ marginTop: 20 }}
-              >
-                {(!lobby.game || lobby.game.phase === "finished") && (
-                  <button
-                    onClick={() => void toggleReady()}
-                    disabled={!me || readyBusy}
-                    className={
-                      "btn btn--full " + (me?.is_ready ? "btn--secondary" : "")
-                    }
-                  >
-                    {readyBusy && (
-                      <LoaderCircle className="animate-spin" size={18} />
-                    )}
-                    {me?.is_ready ? "I need a moment" : "I’m ready"}
-                  </button>
-                )}
-                {me?.is_host &&
-                  (!lobby.game || lobby.game.phase === "finished") && (
-                    <button
-                      onClick={() => void manageBot("add")}
-                      disabled={
-                        botBusy ||
-                        seatingBusy ||
-                        lobby.players.length >=
-                          (lobby.rulesetPlayerRange?.max ?? 15)
-                      }
-                      className="btn btn--secondary btn--full"
-                    >
-                      <Plus size={18} /> Add bot
-                    </button>
-                  )}
-              </div>
-            </section>
+            <PlayersPanel
+              lobby={lobby}
+              me={me}
+              readyBusy={readyBusy}
+              startBusy={startBusy}
+              botBusy={botBusy}
+              seatingBusy={seatingBusy}
+              seatingAnnouncement={seatingAnnouncement}
+              randomizeSeating={randomizeSeating}
+              onRefresh={refresh}
+              onToggleReady={toggleReady}
+              onToggleRandomizeSeating={toggleRandomizeSeating}
+              onMovePlayer={movePlayer}
+              onManageBot={manageBot}
+            />
 
             {lobby.game?.phase === "finished" && (
               <section className="panel">
