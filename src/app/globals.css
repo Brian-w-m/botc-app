@@ -387,11 +387,6 @@ a {
   color: var(--accent);
 }
 
-.status--dead {
-  border-color: #8b7e98;
-  color: var(--muted);
-}
-
 .icon-frame {
   display: grid;
   flex: none;
@@ -517,12 +512,6 @@ a {
 
 .list > li + li {
   border-top: 2px solid #5d526b;
-}
-
-.role-grid {
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
 }
 
 .list-row {
@@ -796,11 +785,6 @@ a {
   color: #a9ecc5;
 }
 
-.roundtable__center-small {
-  color: var(--muted);
-  font-size: 10px;
-}
-
 .roundtable--voting .roundtable__center-label {
   font-size: 12px;
 }
@@ -811,10 +795,6 @@ a {
 
 .roundtable--voting .roundtable__center-line {
   font-size: 14px;
-}
-
-.roundtable--voting .roundtable__center-small {
-  font-size: 11px;
 }
 
 .roundtable__center-big {
@@ -1322,10 +1302,6 @@ details[open] > .event-summary::after {
     font-size: 10px;
   }
 
-  .roundtable__center-small {
-    font-size: 8px;
-  }
-
   .roundtable--voting .roundtable__board--compact .roundtable__center-label,
   .roundtable--voting .roundtable__board--medium .roundtable__center-label,
   .roundtable--voting .roundtable__board--large .roundtable__center-label {
@@ -1342,12 +1318,6 @@ details[open] > .event-summary::after {
   .roundtable--voting .roundtable__board--medium .roundtable__center-line,
   .roundtable--voting .roundtable__board--large .roundtable__center-line {
     font-size: clamp(11px, 2.8vw, 14px);
-  }
-
-  .roundtable--voting .roundtable__board--compact .roundtable__center-small,
-  .roundtable--voting .roundtable__board--medium .roundtable__center-small,
-  .roundtable--voting .roundtable__board--large .roundtable__center-small {
-    font-size: clamp(9px, 2.2vw, 11px);
   }
 }
 
