@@ -9,6 +9,7 @@ import TownView from "@/components/game/TownView";
 import { getScriptOption } from "@/lib/games/script-options";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { getActionAttention } from "@/lib/games/action-attention";
+import { useBotTurns } from "@/hooks/useBotTurns";
 import { useGame } from "@/hooks/useGame";
 import { useGameActions } from "@/hooks/useGameActions";
 import { usePrivateRole } from "@/hooks/usePrivateRole";
@@ -29,7 +30,6 @@ export default function PlayPage({
   const voteAdvancePending = useRef<string | null>(null);
   const lastNightVibration = useRef<string | null>(null);
   const lastVoteVibration = useRef<string | null>(null);
-  const [botTurnError, setBotTurnError] = useState("");
   const [activeView, setActiveView] = useState<"town" | "role">("town");
   const [roleVisible, setRoleVisible] = useState(false);
   const { gameRead, gameReadRef, error, setError, refresh, settleCommand } =
@@ -64,50 +64,7 @@ export default function PlayPage({
     setShowFinalRoles(false);
   }, [gameRead?.game?.id, gameRead?.game?.phase]);
 
-  useEffect(() => {
-    if (!token || !code || !gameRead?.isHost || !gameRead.botActionPending)
-      return;
-    const controller = new AbortController();
-    let inFlight = false;
-    const timer = window.setInterval(async () => {
-      if (inFlight) return;
-      inFlight = true;
-      try {
-        const response = await roomRequest(code, token, "/game/bots/advance", {
-          method: "POST",
-          signal: controller.signal,
-        });
-        const result = await response.json();
-        if (response.status === 409 && result.stale) {
-          await settleCommand(result);
-          return;
-        }
-        if (!response.ok)
-          throw new Error(result.error ?? "Could not advance the bot turn.");
-        setBotTurnError("");
-        if (result.advanced) await settleCommand(result);
-      } catch (cause) {
-        if (!controller.signal.aborted)
-          setBotTurnError(
-            cause instanceof Error
-              ? cause.message
-              : "Could not advance the bot turn.",
-          );
-      } finally {
-        inFlight = false;
-      }
-    }, 1000);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-    };
-  }, [
-    code,
-    gameRead?.botActionPending,
-    gameRead?.isHost,
-    settleCommand,
-    token,
-  ]);
+  const botTurnError = useBotTurns({ code, token, gameRead, settleCommand });
 
   const nightGameId = gameRead?.game?.id;
   const nightDayNumber = gameRead?.game?.dayNumber;
