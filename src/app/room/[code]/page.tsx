@@ -10,15 +10,13 @@ import {
   Plus,
   RefreshCw,
 } from "lucide-react";
-import JoinRoomForm from "@/components/JoinRoomForm";
-import SavedSeatPicker from "@/components/SavedSeatPicker";
 import ScriptMenu from "@/components/ScriptMenu";
-import RoleSprite from "@/components/RoleSprite";
 import RoundTable from "@/components/RoundTable";
 import LobbyPlayerList from "@/components/LobbyPlayerList";
+import JoinPanel from "@/components/lobby/JoinPanel";
+import PreviousGames from "@/components/lobby/PreviousGames";
 import { useLobby } from "@/hooks/useLobby";
 import { useRoomSession } from "@/hooks/useRoomSession";
-import { getPlayerSession } from "@/lib/rooms/client-session";
 
 export default function RoomPage({
   params,
@@ -106,46 +104,12 @@ export default function RoomPage({
       </header>
       <div className="app-container app-container--narrow">
         {!token && !loading ? (
-          <section className="panel">
-            <span className="ribbon">Room {code}</span>
-            <h2 className="section-title">Take your seat</h2>
-            <p className="section-subtitle">
-              Choose your saved seat on this device, or join with a new name.
-            </p>
-            <div style={{ marginTop: 20 }}>
-              <SavedSeatPicker
-                code={code}
-                embedded
-                onSelected={(_, gameInProgress) => {
-                  if (gameInProgress) {
-                    window.location.assign(`/room/${code}/play`);
-                    return;
-                  }
-                  setToken(getPlayerSession(code));
-                  setLoading(true);
-                }}
-              />
-            </div>
-            <div style={{ marginTop: 20 }}>
-              <JoinRoomForm
-                initialCode={code}
-                showSavedSeats={false}
-                onJoined={(_, gameInProgress) => {
-                  if (gameInProgress) {
-                    window.location.assign(`/room/${code}/play`);
-                    return;
-                  }
-                  setToken(getPlayerSession(code));
-                  setLoading(true);
-                }}
-              />
-            </div>
-            {error && (
-              <p role="alert" className="alert" style={{ marginTop: 16 }}>
-                {error}
-              </p>
-            )}
-          </section>
+          <JoinPanel
+            code={code}
+            error={error}
+            setToken={setToken}
+            setLoading={setLoading}
+          />
         ) : loading && !lobby ? (
           <p role="status" className="panel">
             Opening the table…
@@ -377,47 +341,7 @@ export default function RoomPage({
             )}
 
             {lobby.gameHistory?.length > 0 && (
-              <section className="panel">
-                <h2 className="section-title">Previous games</h2>
-                <ul className="list" style={{ marginTop: 10 }}>
-                  {lobby.gameHistory.map((game) => (
-                    <li key={game.id} style={{ padding: "12px 0" }}>
-                      <details>
-                        <summary className="summary-label">
-                          Game {game.gameNumber} · {game.winner ?? "Finished"} ·
-                          Day {game.dayNumber} ·{" "}
-                          {new Date(game.finishedAt).toLocaleDateString()}
-                        </summary>
-                        {game.publicState.endReason && (
-                          <p className="muted">{game.publicState.endReason}</p>
-                        )}
-                        {game.publicState.revealedRoles?.length ? (
-                          <ul className="list">
-                            {game.publicState.revealedRoles.map((player) => (
-                              <li className="list-row" key={player.playerId}>
-                                <span className="icon-frame">
-                                  <RoleSprite
-                                    roleName={player.roleName}
-                                    size={44}
-                                  />
-                                </span>
-                                <span>
-                                  {player.displayName} · {player.roleName} ·{" "}
-                                  {player.team}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="muted">
-                            Role reveal is unavailable for this game.
-                          </p>
-                        )}
-                      </details>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+              <PreviousGames games={lobby.gameHistory} />
             )}
             {error && (
               <p role="alert" className="alert" style={{ marginTop: 16 }}>
