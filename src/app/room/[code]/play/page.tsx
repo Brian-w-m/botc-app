@@ -12,6 +12,7 @@ import { getActionAttention } from "@/lib/games/action-attention";
 import { useBotTurns } from "@/hooks/useBotTurns";
 import { useGame } from "@/hooks/useGame";
 import { useGameActions } from "@/hooks/useGameActions";
+import { useNominationTimers } from "@/hooks/useNominationTimers";
 import { usePrivateRole } from "@/hooks/usePrivateRole";
 import { useRoomSession } from "@/hooks/useRoomSession";
 import { createCommandId } from "@/lib/rooms/command-id";
@@ -25,8 +26,6 @@ export default function PlayPage({
 }) {
   const { code, token, setToken, loading, setLoading } = useRoomSession(params);
   const [clockNow, setClockNow] = useState(0);
-  const autoOpenPending = useRef(false);
-  const nominationAdvancePending = useRef<string | null>(null);
   const voteAdvancePending = useRef<string | null>(null);
   const lastNightVibration = useRef<string | null>(null);
   const lastVoteVibration = useRef<string | null>(null);
@@ -97,137 +96,21 @@ export default function PlayPage({
     gameRead?.game?.publicState.nominationEndsAt ?? null;
   const voteTurnDeadline = gameRead?.game?.publicState.voteTurnEndsAt ?? null;
   useEffect(() => {
-    if (
-      gameRead?.game?.phase !== "day" ||
-      gameRead.game.publicState.dayStage !== "discussion"
-    )
-      autoOpenPending.current = false;
-  }, [
-    discussionDeadline,
-    gameRead?.game?.phase,
-    gameRead?.game?.publicState.dayStage,
-  ]);
-  useEffect(() => {
     if (!discussionDeadline && !nominationDeadline && !voteTurnDeadline) return;
     setClockNow(Date.now());
     const timer = window.setInterval(() => setClockNow(Date.now()), 200);
     return () => window.clearInterval(timer);
   }, [discussionDeadline, nominationDeadline, voteTurnDeadline]);
 
-  useEffect(() => {
-    const game = gameRead?.game;
-    if (
-      !game ||
-      game.phase !== "day" ||
-      game.publicState.dayStage !== "discussion" ||
-      !discussionDeadline ||
-      Date.now() < discussionDeadline ||
-      autoOpenPending.current
-    )
-      return;
-    autoOpenPending.current = true;
-    void roomRequest(code, token, "/game/commands", {
-      method: "POST",
-      body: {
-        commandId: createCommandId(),
-        expectedVersion: game.version,
-        command: { type: "OPEN_NOMINATIONS" },
-      },
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          autoOpenPending.current = false;
-          await refresh();
-          return;
-        }
-        await settleCommand(await response.json());
-      })
-      .catch(() => {
-        autoOpenPending.current = false;
-        setError(
-          "The nomination timer ended, but nominations could not open. Retrying…",
-        );
-      });
-  }, [
+  useNominationTimers({
     code,
-    discussionDeadline,
-    gameRead?.game,
-    refresh,
-    setError,
-    settleCommand,
     token,
-  ]);
-
-  useEffect(() => {
-    const game = gameRead?.game;
-    const nomination = game?.publicState.currentNomination;
-    const stage = game?.publicState.nominationStage;
-    if (
-      !game ||
-      !token ||
-      !code ||
-      !nomination ||
-      stage !== "vote-countdown" ||
-      !nominationDeadline
-    )
-      return;
-    const requestKey = `${game.id}:${nomination.nomineeId}:${stage}:${nominationDeadline}`;
-    const timer = window.setInterval(() => {
-      if (
-        Date.now() < nominationDeadline ||
-        nominationAdvancePending.current === requestKey
-      )
-        return;
-      const latest = gameReadRef.current;
-      if (
-        !latest?.game ||
-        latest.game.id !== game.id ||
-        latest.game.publicState.currentNomination?.nomineeId !==
-          nomination.nomineeId ||
-        latest.game.publicState.nominationStage !== "vote-countdown"
-      )
-        return;
-      nominationAdvancePending.current = requestKey;
-      void roomRequest(code, token, "/game/commands", {
-        method: "POST",
-        body: {
-          commandId: createCommandId(),
-          expectedVersion: latest.game.version,
-          command: {
-            type: "ADVANCE_NOMINATION",
-            nomineeId: nomination.nomineeId,
-            stage,
-          },
-        },
-      })
-        .then(async (response) => {
-          const result = await response.json();
-          if (!response.ok && !result.superseded)
-            setError(
-              "The vote countdown could not advance. Refreshing the game…",
-            );
-          await settleCommand(result);
-        })
-        .catch(() =>
-          setError("The vote countdown could not advance. Retrying…"),
-        )
-        .finally(() => {
-          window.setTimeout(() => {
-            if (nominationAdvancePending.current === requestKey)
-              nominationAdvancePending.current = null;
-          }, 500);
-        });
-    }, 100);
-    return () => window.clearInterval(timer);
-  }, [
-    code,
-    gameRead?.game,
+    gameRead,
     gameReadRef,
-    nominationDeadline,
-    setError,
+    refresh,
     settleCommand,
-    token,
-  ]);
+    setError,
+  });
 
   useEffect(() => {
     const game = gameRead?.game;
