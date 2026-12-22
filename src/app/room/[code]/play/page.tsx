@@ -24,7 +24,6 @@ export default function PlayPage({
   params: Promise<{ code: string }>;
 }) {
   const { code, token, setToken, loading, setLoading } = useRoomSession(params);
-  const [clockNow, setClockNow] = useState(0);
   const lastNightVibration = useRef<string | null>(null);
   const lastVoteVibration = useRef<string | null>(null);
   const [activeView, setActiveView] = useState<"town" | "role">("town");
@@ -88,18 +87,7 @@ export default function PlayPage({
     }
   }, [nightDayNumber, nightGameId, nightPhase, nightActionCandidates]);
 
-  const discussionDeadline =
-    gameRead?.game?.publicState.discussionEndsAt ?? null;
-  const nominationDeadline =
-    gameRead?.game?.publicState.nominationEndsAt ?? null;
   const voteTurnDeadline = gameRead?.game?.publicState.voteTurnEndsAt ?? null;
-  useEffect(() => {
-    if (!discussionDeadline && !nominationDeadline && !voteTurnDeadline) return;
-    setClockNow(Date.now());
-    const timer = window.setInterval(() => setClockNow(Date.now()), 200);
-    return () => window.clearInterval(timer);
-  }, [discussionDeadline, nominationDeadline, voteTurnDeadline]);
-
   useNominationTimers({
     code,
     token,
@@ -131,17 +119,6 @@ export default function PlayPage({
     hasUnreadInformation: hasNewInformation,
   });
   const canShowRole = roleVisible && isRoleAcknowledged && attention !== "vote";
-  const discussionSeconds = discussionDeadline
-    ? Math.max(0, Math.ceil((discussionDeadline - clockNow) / 1000))
-    : 0;
-  const discussionClock = `${Math.floor(discussionSeconds / 60)}:${String(discussionSeconds % 60).padStart(2, "0")}`;
-  const nominationSeconds = nominationDeadline
-    ? Math.max(0, Math.ceil((nominationDeadline - clockNow) / 1000))
-    : 0;
-  const nominationClock = `${Math.floor(nominationSeconds / 60)}:${String(nominationSeconds % 60).padStart(2, "0")}`;
-  const voteCountdownSeconds = voteTurnDeadline
-    ? Math.max(0, Math.ceil((voteTurnDeadline - clockNow) / 1000))
-    : null;
 
   useEffect(() => {
     if (attention !== "vote") return;
@@ -308,9 +285,6 @@ export default function PlayPage({
                       publicView={publicView}
                       privateView={privateView}
                       currentPlayerId={gameRead?.currentPlayerId}
-                      discussionClock={discussionClock}
-                      nominationClock={nominationClock}
-                      voteCountdownSeconds={voteCountdownSeconds}
                       isMyTurn={attention === "vote"}
                       pendingActionId={actionId}
                       nominationError={nominationError}

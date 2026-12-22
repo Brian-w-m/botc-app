@@ -11,9 +11,6 @@ type Props = {
   publicView?: PublicGameView;
   privateView?: PlayerPrivateView | null;
   currentPlayerId?: string;
-  discussionClock: string;
-  nominationClock: string;
-  voteCountdownSeconds: number | null;
   isMyTurn: boolean;
   pendingActionId: string;
   nominationError: string;
@@ -26,9 +23,6 @@ export default function TownView({
   publicView,
   privateView,
   currentPlayerId,
-  discussionClock,
-  nominationClock,
-  voteCountdownSeconds,
   isMyTurn,
   pendingActionId,
   nominationError,
@@ -92,9 +86,6 @@ export default function TownView({
           publicView={publicView}
           currentPlayerId={currentPlayerId}
           dayActions={dayActions}
-          discussionClock={discussionClock}
-          nominationClock={nominationClock}
-          voteCountdownSeconds={voteCountdownSeconds}
           isMyTurn={isMyTurn}
           pendingActionId={pendingActionId}
           nominationError={nominationError}

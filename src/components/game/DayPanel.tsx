@@ -1,6 +1,8 @@
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import ActionChoices from "@/components/ActionChoices";
+import Countdown from "@/components/game/Countdown";
 import VotePanel from "@/components/game/VotePanel";
+import VoteTimer from "@/components/game/VoteTimer";
 
 type Action = PlayerPrivateView["actions"][number];
 
@@ -9,9 +11,6 @@ type Props = {
   publicView?: PublicGameView;
   currentPlayerId?: string;
   dayActions: Action[];
-  discussionClock: string;
-  nominationClock: string;
-  voteCountdownSeconds: number | null;
   isMyTurn: boolean;
   pendingActionId: string;
   nominationError: string;
@@ -23,9 +22,6 @@ export default function DayPanel({
   publicView,
   currentPlayerId,
   dayActions,
-  discussionClock,
-  nominationClock,
-  voteCountdownSeconds,
   isMyTurn,
   pendingActionId,
   nominationError,
@@ -44,15 +40,24 @@ export default function DayPanel({
   const voteSeats = publicView?.currentNomination?.eligibleSeats ?? 0;
   const votesPassed = publicView?.currentNomination?.seatsPassed ?? 0;
   const dayTitle =
-    publicView?.dayStage === "discussion"
-      ? "Discussion · " + discussionClock
-      : publicView?.nominationStage === "accusation-defense"
-        ? "Accusation and defence · " + nominationClock
-        : publicView?.nominationStage === "vote-countdown"
-          ? "Vote begins · " + nominationClock
-          : publicView?.nominationStage === "voting"
-            ? "Vote in progress"
-            : "Nominations open";
+    publicView?.dayStage === "discussion" ? (
+      <>
+        Discussion · <Countdown deadline={publicView.discussionEndsAt} />
+      </>
+    ) : publicView?.nominationStage === "accusation-defense" ? (
+      <>
+        Accusation and defence ·{" "}
+        <Countdown deadline={publicView.nominationEndsAt} />
+      </>
+    ) : publicView?.nominationStage === "vote-countdown" ? (
+      <>
+        Vote begins · <Countdown deadline={publicView.nominationEndsAt} />
+      </>
+    ) : publicView?.nominationStage === "voting" ? (
+      "Vote in progress"
+    ) : (
+      "Nominations open"
+    );
 
   return (
     <section
@@ -77,16 +82,9 @@ export default function DayPanel({
               {publicView.currentVoter?.displayName ?? "Next seat"} now
             </p>
           </div>
-          {voteCountdownSeconds !== null && (
-            <div
-              className="vote-panel__timer"
-              role="timer"
-              aria-label={`${voteCountdownSeconds} seconds left for this seat`}
-            >
-              <strong>{voteCountdownSeconds}</strong>
-              <span>sec</span>
-            </div>
-          )}
+          {publicView.voteTurnEndsAt ? (
+            <VoteTimer deadline={publicView.voteTurnEndsAt} />
+          ) : null}
         </div>
       ) : (
         <h2 className="section-title">{dayTitle}</h2>
