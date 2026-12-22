@@ -11,15 +11,13 @@ import { getScriptOption } from "@/lib/games/script-options";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { getActionAttention } from "@/lib/games/action-attention";
 import { useGame, type GameRead } from "@/hooks/useGame";
+import { usePrivateRole } from "@/hooks/usePrivateRole";
 import { useRoomSession } from "@/hooks/useRoomSession";
 import { createCommandId } from "@/lib/rooms/command-id";
 import { roomRequest } from "@/lib/rooms/room-request";
 import { getPlayerSession } from "@/lib/rooms/client-session";
 
 type Action = NonNullable<PlayerPrivateView["actions"]>[number];
-
-const roleAcknowledgmentKey = (gameId: string, playerId: string) =>
-  `role-acknowledged:${gameId}:${playerId}`;
 
 export default function PlayPage({
   params,
@@ -40,72 +38,26 @@ export default function PlayPage({
   const [roleVisible, setRoleVisible] = useState(false);
   const { gameRead, gameReadRef, error, setError, refresh, settleCommand } =
     useGame({ code, token, setToken, setLoading, setRoleVisible });
+  const {
+    hasNewInformation,
+    isRoleAcknowledged,
+    isRoleIntroductionVisible,
+    roleCheckPending,
+    acknowledgeRole,
+    revealRole,
+    showNewInformation,
+  } = usePrivateRole({
+    gameRead,
+    activeView,
+    setActiveView,
+    roleVisible,
+    setRoleVisible,
+  });
   const [showFinalRoles, setShowFinalRoles] = useState(false);
-  const [acknowledgedInfoCount, setAcknowledgedInfoCount] = useState(0);
-  const [acknowledgedRoleKey, setAcknowledgedRoleKey] = useState<string | null>(
-    null,
-  );
-  const [checkedRoleKey, setCheckedRoleKey] = useState<string | null>(null);
-
-  useEffect(() => {
-    const hideWhenBackgrounded = () => {
-      if (document.hidden) setRoleVisible(false);
-    };
-    document.addEventListener("visibilitychange", hideWhenBackgrounded);
-    const hideOnBlur = () => setRoleVisible(false);
-    window.addEventListener("blur", hideOnBlur);
-    return () => {
-      document.removeEventListener("visibilitychange", hideWhenBackgrounded);
-      window.removeEventListener("blur", hideOnBlur);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!roleVisible || activeView !== "role") return;
-    let timer: number;
-    const reset = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setRoleVisible(false), 60_000);
-    };
-    reset();
-    document.addEventListener("pointerdown", reset);
-    document.addEventListener("keydown", reset);
-    document.addEventListener("scroll", reset, true);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("pointerdown", reset);
-      document.removeEventListener("keydown", reset);
-      document.removeEventListener("scroll", reset, true);
-    };
-  }, [activeView, roleVisible]);
 
   useEffect(() => {
     setShowFinalRoles(false);
   }, [gameRead?.game?.id, gameRead?.game?.phase]);
-
-  useEffect(() => {
-    setRoleVisible(false);
-  }, [gameRead?.game?.id]);
-
-  const informationKey =
-    gameRead?.game?.id && gameRead?.currentPlayerId
-      ? `nightfall:info-seen:${gameRead.game.id}:${gameRead.currentPlayerId}`
-      : "";
-  useEffect(() => {
-    setAcknowledgedInfoCount(
-      informationKey
-        ? Number(window.sessionStorage.getItem(informationKey) ?? 0) || 0
-        : 0,
-    );
-  }, [informationKey]);
-
-  function revealRole() {
-    const count = gameRead?.privateState?.information.length ?? 0;
-    if (informationKey)
-      window.sessionStorage.setItem(informationKey, String(count));
-    setAcknowledgedInfoCount(count);
-    setRoleVisible(true);
-  }
 
   useEffect(() => {
     if (!token || !code || !gameRead?.isHost || !gameRead.botActionPending)
@@ -438,38 +390,10 @@ export default function PlayPage({
         const responseSnapshot = result.snapshot as GameRead | undefined;
         const responseInformationCount =
           responseSnapshot?.privateState?.information.length ?? 0;
-        if (responseInformationCount > acknowledgedInfoCount) {
-          if (informationKey) {
-            try {
-              window.sessionStorage.setItem(
-                informationKey,
-                String(responseInformationCount),
-              );
-            } catch {
-              // Keep the response visible when browser storage is unavailable.
-            }
-          }
-          setAcknowledgedInfoCount(responseInformationCount);
-          setActiveView("role");
-          setRoleVisible(true);
-        }
+        showNewInformation(responseInformationCount);
         const latest = await settleCommand(result);
         const informationCount = latest?.privateState?.information.length ?? 0;
-        if (!responseSnapshot && informationCount > acknowledgedInfoCount) {
-          if (informationKey) {
-            try {
-              window.sessionStorage.setItem(
-                informationKey,
-                String(informationCount),
-              );
-            } catch {
-              // Keep the response visible when browser storage is unavailable.
-            }
-          }
-          setAcknowledgedInfoCount(informationCount);
-          setActiveView("role");
-          setRoleVisible(true);
-        }
+        if (!responseSnapshot) showNewInformation(informationCount);
         return;
       }
       throw new Error(
@@ -491,79 +415,6 @@ export default function PlayPage({
   const game = gameRead?.game;
   const privateView = gameRead?.privateState;
   const publicView = game?.publicState;
-  const currentRoleKey =
-    game?.id && gameRead?.currentPlayerId
-      ? roleAcknowledgmentKey(game.id, gameRead.currentPlayerId)
-      : null;
-  useEffect(() => {
-    if (!currentRoleKey) return;
-    try {
-      setAcknowledgedRoleKey(
-        window.localStorage.getItem(currentRoleKey) === "1"
-          ? currentRoleKey
-          : null,
-      );
-    } catch {
-      setAcknowledgedRoleKey(null);
-    }
-    setCheckedRoleKey(currentRoleKey);
-    const syncAcknowledgment = (event: StorageEvent) => {
-      if (event.key !== currentRoleKey) return;
-      setAcknowledgedRoleKey(event.newValue === "1" ? currentRoleKey : null);
-      setRoleVisible(false);
-    };
-    window.addEventListener("storage", syncAcknowledgment);
-    return () => window.removeEventListener("storage", syncAcknowledgment);
-  }, [currentRoleKey]);
-  const roleCheckPending = Boolean(
-    privateView && currentRoleKey && checkedRoleKey !== currentRoleKey,
-  );
-  const isRoleIntroductionVisible = Boolean(
-    privateView &&
-    currentRoleKey &&
-    checkedRoleKey === currentRoleKey &&
-    acknowledgedRoleKey !== currentRoleKey,
-  );
-  function acknowledgeRole() {
-    if (!currentRoleKey) return;
-    try {
-      window.localStorage.setItem(currentRoleKey, "1");
-    } catch {
-      // Keep this session usable when browser storage is unavailable.
-    }
-    setAcknowledgedRoleKey(currentRoleKey);
-    setRoleVisible(false);
-    const count = privateView?.information.length ?? 0;
-    if (informationKey) {
-      try {
-        window.sessionStorage.setItem(informationKey, String(count));
-      } catch {
-        /* Storage can be disabled. */
-      }
-    }
-    setAcknowledgedInfoCount(count);
-  }
-  const hasNewInformation = Boolean(
-    privateView && privateView.information.length > acknowledgedInfoCount,
-  );
-  useEffect(() => {
-    if (!roleVisible || activeView !== "role" || !hasNewInformation) return;
-    const count = privateView?.information.length ?? 0;
-    if (informationKey) {
-      try {
-        window.sessionStorage.setItem(informationKey, String(count));
-      } catch {
-        // The open role view still acknowledges information if storage is unavailable.
-      }
-    }
-    setAcknowledgedInfoCount(count);
-  }, [
-    activeView,
-    hasNewInformation,
-    informationKey,
-    privateView?.information.length,
-    roleVisible,
-  ]);
   const attention = getActionAttention({
     phase: game?.phase,
     privateView,
@@ -571,10 +422,7 @@ export default function PlayPage({
     playerId: gameRead?.currentPlayerId,
     hasUnreadInformation: hasNewInformation,
   });
-  const canShowRole =
-    roleVisible &&
-    acknowledgedRoleKey === currentRoleKey &&
-    attention !== "vote";
+  const canShowRole = roleVisible && isRoleAcknowledged && attention !== "vote";
   const discussionSeconds = discussionDeadline
     ? Math.max(0, Math.ceil((discussionDeadline - clockNow) / 1000))
     : 0;
