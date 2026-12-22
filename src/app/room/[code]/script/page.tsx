@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logSupabaseError } from "@/lib/rooms/session";
-import ScriptGuide from "@/components/ScriptGuide";
+import ScriptGuide from "@/components/script/ScriptGuide";
 import { getScriptGuideData } from "@/lib/games/script-guide-data";
 
 export default async function RoomScriptPage({

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { LogOut } from "lucide-react";
-import ScriptMenu from "@/components/ScriptMenu";
+import ScriptMenu from "@/components/script/ScriptMenu";
 import RoundTable from "@/components/RoundTable";
 import JoinPanel from "@/components/lobby/JoinPanel";
 import PlayersPanel from "@/components/lobby/PlayersPanel";
