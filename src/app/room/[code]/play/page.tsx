@@ -14,7 +14,7 @@ import TownView from "@/components/game/TownView";
 import { getScriptOption } from "@/lib/games/script-options";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { getActionAttention } from "@/lib/games/action-attention";
-import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { useRoomRealtime } from "@/hooks/useRoomRealtime";
 import { useRoomSession } from "@/hooks/useRoomSession";
 import { createCommandId } from "@/lib/rooms/command-id";
 import { roomRequest } from "@/lib/rooms/room-request";
@@ -61,7 +61,6 @@ export default function PlayPage({
   const [error, setError] = useState("");
   const [nominationError, setNominationError] = useState("");
   const [botTurnError, setBotTurnError] = useState("");
-  const [realtimeLive, setRealtimeLive] = useState(false);
   const pollInFlight = useRef(false);
   const [activeView, setActiveView] = useState<"town" | "role">("town");
   const [roleVisible, setRoleVisible] = useState(false);
@@ -201,6 +200,8 @@ export default function PlayPage({
     },
     [acceptGameRead, refresh],
   );
+
+  const realtimeLive = useRoomRealtime(gameRead?.game?.roomId, token, refresh);
 
   const pollNominationId =
     gameRead?.game?.publicState.currentNomination?.nomineeId;
@@ -481,24 +482,6 @@ export default function PlayPage({
 
     return () => window.clearInterval(timer);
   }, [code, gameRead?.game, refresh, settleCommand, token, voteTurnDeadline]);
-
-  useEffect(() => {
-    const roomId = gameRead?.game?.roomId;
-    const client = getBrowserSupabaseClient();
-    if (!roomId || !client || !token) return;
-    const channel = client
-      .channel(`room:${roomId}`, {
-        config: { broadcast: { self: false } },
-      })
-      .on("broadcast", { event: "room_state_changed" }, () => {
-        void refresh();
-      })
-      .subscribe((status) => setRealtimeLive(status === "SUBSCRIBED"));
-    return () => {
-      setRealtimeLive(false);
-      void client.removeChannel(channel);
-    };
-  }, [gameRead?.game?.roomId, refresh, token]);
 
   async function sendAction(action: Action) {
     const game = gameRead?.game;

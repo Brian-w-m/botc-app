@@ -18,7 +18,7 @@ import ScriptMenu from "@/components/ScriptMenu";
 import RoleSprite from "@/components/RoleSprite";
 import RoundTable from "@/components/RoundTable";
 import LobbyPlayerList from "@/components/LobbyPlayerList";
-import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { useRoomRealtime } from "@/hooks/useRoomRealtime";
 import { useRoomSession } from "@/hooks/useRoomSession";
 import { createCommandId } from "@/lib/rooms/command-id";
 import { roomRequest } from "@/lib/rooms/room-request";
@@ -93,7 +93,6 @@ export default function RoomPage({
   const [seatingBusy, setSeatingBusy] = useState(false);
   const [seatingAnnouncement, setSeatingAnnouncement] = useState("");
   const [copied, setCopied] = useState(false);
-  const [realtimeLive, setRealtimeLive] = useState(false);
   const [selectedRulesetId, setSelectedRulesetId] = useState("");
   const [randomizeSeating, setRandomizeSeating] = useState(false);
 
@@ -142,6 +141,8 @@ export default function RoomPage({
     void refresh();
   }, [refresh, token]);
 
+  const realtimeLive = useRoomRealtime(lobby?.room.id, token, refresh);
+
   // Realtime pushes a signal on every change, so polling is only a safety net.
   // Poll quickly only while the Realtime channel is not connected.
   useEffect(() => {
@@ -152,26 +153,6 @@ export default function RoomPage({
     );
     return () => window.clearInterval(timer);
   }, [realtimeLive, refresh, token]);
-
-  useEffect(() => {
-    const roomId = lobby?.room.id;
-    const client = getBrowserSupabaseClient();
-    if (!roomId || !client || !token) return;
-
-    const channel = client
-      .channel(`room:${roomId}`, {
-        config: { broadcast: { self: false } },
-      })
-      .on("broadcast", { event: "room_state_changed" }, () => {
-        void refresh();
-      })
-      .subscribe((status) => setRealtimeLive(status === "SUBSCRIBED"));
-
-    return () => {
-      setRealtimeLive(false);
-      void client.removeChannel(channel);
-    };
-  }, [lobby?.room.id, refresh, token]);
 
   async function toggleReady() {
     const current = lobby?.players.find(
