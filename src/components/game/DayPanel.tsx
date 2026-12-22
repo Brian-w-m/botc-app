@@ -1,5 +1,5 @@
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
-import ActionChoices from "@/components/ActionChoices";
+import ActionChoices from "@/components/game/ActionChoices";
 import Countdown from "@/components/game/Countdown";
 import VotePanel from "@/components/game/VotePanel";
 import VoteTimer from "@/components/game/VoteTimer";

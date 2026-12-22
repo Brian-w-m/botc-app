@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import PrivateRolePanel from "@/components/PrivateRolePanel";
+import PrivateRolePanel from "@/components/game/PrivateRolePanel";
 import FinishedGame from "@/components/game/FinishedGame";
 import PrivateRoleView from "@/components/game/PrivateRoleView";
 import TownView from "@/components/game/TownView";
