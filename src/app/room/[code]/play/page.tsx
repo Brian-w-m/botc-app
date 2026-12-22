@@ -1,12 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type {
-  GameCommand,
-  PlayerPrivateView,
-  PublicGameView,
-} from "@/domain/game/types";
+import type { GameCommand, PlayerPrivateView } from "@/domain/game/types";
 import PrivateRolePanel from "@/components/PrivateRolePanel";
 import FinishedGame from "@/components/game/FinishedGame";
 import PrivateRoleView from "@/components/game/PrivateRoleView";
@@ -14,29 +10,11 @@ import TownView from "@/components/game/TownView";
 import { getScriptOption } from "@/lib/games/script-options";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { getActionAttention } from "@/lib/games/action-attention";
-import { useRoomRealtime } from "@/hooks/useRoomRealtime";
+import { useGame, type GameRead } from "@/hooks/useGame";
 import { useRoomSession } from "@/hooks/useRoomSession";
 import { createCommandId } from "@/lib/rooms/command-id";
 import { roomRequest } from "@/lib/rooms/room-request";
 import { getPlayerSession } from "@/lib/rooms/client-session";
-
-type GameRead = {
-  rulesetId?: string;
-  game: {
-    id: string;
-    roomId: string;
-    rulesetId: string;
-    rulesetVersion: string;
-    phase: string;
-    dayNumber: number;
-    version: number;
-    publicState: PublicGameView;
-  } | null;
-  privateState?: PlayerPrivateView | null;
-  botActionPending?: boolean;
-  isHost?: boolean;
-  currentPlayerId?: string;
-};
 
 type Action = NonNullable<PlayerPrivateView["actions"]>[number];
 
@@ -49,8 +27,6 @@ export default function PlayPage({
   params: Promise<{ code: string }>;
 }) {
   const { code, token, setToken, loading, setLoading } = useRoomSession(params);
-  const [gameRead, setGameRead] = useState<GameRead | null>(null);
-  const gameReadRef = useRef<GameRead | null>(null);
   const [actionId, setActionId] = useState("");
   const [clockNow, setClockNow] = useState(0);
   const autoOpenPending = useRef(false);
@@ -58,12 +34,12 @@ export default function PlayPage({
   const voteAdvancePending = useRef<string | null>(null);
   const lastNightVibration = useRef<string | null>(null);
   const lastVoteVibration = useRef<string | null>(null);
-  const [error, setError] = useState("");
   const [nominationError, setNominationError] = useState("");
   const [botTurnError, setBotTurnError] = useState("");
-  const pollInFlight = useRef(false);
   const [activeView, setActiveView] = useState<"town" | "role">("town");
   const [roleVisible, setRoleVisible] = useState(false);
+  const { gameRead, gameReadRef, error, setError, refresh, settleCommand } =
+    useGame({ code, token, setToken, setLoading, setRoleVisible });
   const [showFinalRoles, setShowFinalRoles] = useState(false);
   const [acknowledgedInfoCount, setAcknowledgedInfoCount] = useState(0);
   const [acknowledgedRoleKey, setAcknowledgedRoleKey] = useState<string | null>(
@@ -130,110 +106,6 @@ export default function PlayPage({
     setAcknowledgedInfoCount(count);
     setRoleVisible(true);
   }
-
-  // Never let an older snapshot overwrite a newer one (responses can race).
-  const acceptGameRead = useCallback((result: GameRead): GameRead => {
-    const current = gameReadRef.current;
-    const latest =
-      current?.game &&
-      result.game &&
-      current.game.id === result.game.id &&
-      current.game.version > result.game.version
-        ? current
-        : result;
-    gameReadRef.current = latest;
-    setGameRead(latest);
-    return latest;
-  }, []);
-
-  const refresh = useCallback(
-    async (minimumVersion = 0): Promise<GameRead | null> => {
-      if (!code || !token) return null;
-      try {
-        let result: GameRead | null = null;
-        for (let attempt = 0; attempt < 20; attempt++) {
-          const response = await roomRequest(code, token, "/game", {
-            cache: "no-store",
-          });
-          const snapshot = await response.json();
-          if (response.status === 401) {
-            gameReadRef.current = null;
-            setGameRead(null);
-            setRoleVisible(false);
-            setToken("");
-          }
-          if (!response.ok)
-            throw new Error(snapshot.error ?? "Unable to load the game.");
-          result = snapshot as GameRead;
-          if (!result.game || result.game.version >= minimumVersion) break;
-          await new Promise((resolve) => window.setTimeout(resolve, 150));
-        }
-        if (!result || (result.game && result.game.version < minimumVersion)) {
-          throw new Error(
-            "The latest game state is not available yet. Please try again.",
-          );
-        }
-        return acceptGameRead(result);
-      } catch (cause) {
-        setError(
-          cause instanceof Error ? cause.message : "Unable to refresh the game",
-        );
-        return null;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [acceptGameRead, code, setLoading, setToken, token],
-  );
-
-  // Command responses carry the post-command view; only refetch without one.
-  const settleCommand = useCallback(
-    async (result: {
-      version?: unknown;
-      snapshot?: GameRead;
-    }): Promise<GameRead | null> => {
-      if (result.snapshot) {
-        setError("");
-        return acceptGameRead(result.snapshot);
-      }
-      return refresh(typeof result.version === "number" ? result.version : 0);
-    },
-    [acceptGameRead, refresh],
-  );
-
-  const realtimeLive = useRoomRealtime(gameRead?.game?.roomId, token, refresh);
-
-  const pollNominationId =
-    gameRead?.game?.publicState.currentNomination?.nomineeId;
-  const pollNominationStage = gameRead?.game?.publicState.nominationStage;
-
-  useEffect(() => {
-    if (!token) return;
-    void refresh();
-    // A vote seat lasts three seconds. Keep the live view fresh enough that
-    // players don't submit a hand change against a several-second-old snapshot.
-    // Realtime pushes a signal on every change, so polling is a safety net.
-    // While Realtime is connected it can be much slower.
-    const voting = pollNominationStage === "voting";
-    const pollInterval = realtimeLive
-      ? voting
-        ? 1500
-        : 10_000
-      : voting
-        ? 400
-        : pollNominationId
-          ? 2000
-          : 2500;
-    const timer = window.setInterval(() => {
-      // Don't stack polls when responses are slower than the interval.
-      if (pollInFlight.current) return;
-      pollInFlight.current = true;
-      void refresh().finally(() => {
-        pollInFlight.current = false;
-      });
-    }, pollInterval);
-    return () => window.clearInterval(timer);
-  }, [pollNominationId, pollNominationStage, realtimeLive, refresh, token]);
 
   useEffect(() => {
     if (!token || !code || !gameRead?.isHost || !gameRead.botActionPending)
@@ -362,7 +234,15 @@ export default function PlayPage({
           "The nomination timer ended, but nominations could not open. Retrying…",
         );
       });
-  }, [code, discussionDeadline, gameRead?.game, refresh, settleCommand, token]);
+  }, [
+    code,
+    discussionDeadline,
+    gameRead?.game,
+    refresh,
+    setError,
+    settleCommand,
+    token,
+  ]);
 
   useEffect(() => {
     const game = gameRead?.game;
@@ -425,7 +305,15 @@ export default function PlayPage({
         });
     }, 100);
     return () => window.clearInterval(timer);
-  }, [code, gameRead?.game, nominationDeadline, settleCommand, token]);
+  }, [
+    code,
+    gameRead?.game,
+    gameReadRef,
+    nominationDeadline,
+    setError,
+    settleCommand,
+    token,
+  ]);
 
   useEffect(() => {
     const game = gameRead?.game;
@@ -481,7 +369,16 @@ export default function PlayPage({
     }, 100);
 
     return () => window.clearInterval(timer);
-  }, [code, gameRead?.game, refresh, settleCommand, token, voteTurnDeadline]);
+  }, [
+    code,
+    gameRead?.game,
+    gameReadRef,
+    refresh,
+    setError,
+    settleCommand,
+    token,
+    voteTurnDeadline,
+  ]);
 
   async function sendAction(action: Action) {
     const game = gameRead?.game;
