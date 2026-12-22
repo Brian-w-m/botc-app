@@ -15,8 +15,7 @@ import { useGameActions } from "@/hooks/useGameActions";
 import { useNominationTimers } from "@/hooks/useNominationTimers";
 import { usePrivateRole } from "@/hooks/usePrivateRole";
 import { useRoomSession } from "@/hooks/useRoomSession";
-import { createCommandId } from "@/lib/rooms/command-id";
-import { roomRequest } from "@/lib/rooms/room-request";
+import { useVoteSweep } from "@/hooks/useVoteSweep";
 import { getPlayerSession } from "@/lib/rooms/client-session";
 
 export default function PlayPage({
@@ -26,7 +25,6 @@ export default function PlayPage({
 }) {
   const { code, token, setToken, loading, setLoading } = useRoomSession(params);
   const [clockNow, setClockNow] = useState(0);
-  const voteAdvancePending = useRef<string | null>(null);
   const lastNightVibration = useRef<string | null>(null);
   const lastVoteVibration = useRef<string | null>(null);
   const [activeView, setActiveView] = useState<"town" | "role">("town");
@@ -112,70 +110,15 @@ export default function PlayPage({
     setError,
   });
 
-  useEffect(() => {
-    const game = gameRead?.game;
-    const nomination = game?.publicState.currentNomination;
-    const voter = game?.publicState.currentVoter;
-    if (!game || !token || !code || !nomination || !voter || !voteTurnDeadline)
-      return;
-
-    const requestKey = `${game.id}:${nomination.nomineeId}:${voter.playerId}:${voteTurnDeadline}`;
-    const timer = window.setInterval(() => {
-      if (
-        Date.now() < voteTurnDeadline ||
-        voteAdvancePending.current === requestKey
-      )
-        return;
-      const latest = gameReadRef.current;
-      if (
-        !latest?.game ||
-        latest.game.id !== game.id ||
-        latest.game.publicState.currentNomination?.nomineeId !==
-          nomination.nomineeId ||
-        latest.game.publicState.currentVoter?.playerId !== voter.playerId
-      )
-        return;
-
-      voteAdvancePending.current = requestKey;
-      void roomRequest(code, token, "/game/commands", {
-        method: "POST",
-        body: {
-          commandId: createCommandId(),
-          expectedVersion: latest.game.version,
-          // Bind this timer request to the seat it was created for. Concurrent
-          // clients can then safely treat an already-passed seat as superseded.
-          command: {
-            type: "ADVANCE_VOTE",
-            nomineeId: nomination.nomineeId,
-            playerId: voter.playerId,
-          },
-        },
-      })
-        .then(async (response) => {
-          if (!response.ok) {
-            await refresh();
-            return;
-          }
-          await settleCommand(await response.json());
-        })
-        .catch(() => setError("The vote sweep could not advance. Retrying…"))
-        .finally(() => {
-          if (voteAdvancePending.current === requestKey)
-            voteAdvancePending.current = null;
-        });
-    }, 100);
-
-    return () => window.clearInterval(timer);
-  }, [
+  useVoteSweep({
     code,
-    gameRead?.game,
+    token,
+    gameRead,
     gameReadRef,
     refresh,
-    setError,
     settleCommand,
-    token,
-    voteTurnDeadline,
-  ]);
+    setError,
+  });
 
   const game = gameRead?.game;
   const privateView = gameRead?.privateState;
