@@ -15,6 +15,7 @@ import { getScriptOption } from "@/lib/games/script-options";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { getActionAttention } from "@/lib/games/action-attention";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { useRoomSession } from "@/hooks/useRoomSession";
 import { createCommandId } from "@/lib/rooms/command-id";
 import { roomRequest } from "@/lib/rooms/room-request";
 import { getPlayerSession } from "@/lib/rooms/client-session";
@@ -47,11 +48,9 @@ export default function PlayPage({
 }: {
   params: Promise<{ code: string }>;
 }) {
-  const [code, setCode] = useState("");
-  const [token, setToken] = useState("");
+  const { code, token, setToken, loading, setLoading } = useRoomSession(params);
   const [gameRead, setGameRead] = useState<GameRead | null>(null);
   const gameReadRef = useRef<GameRead | null>(null);
-  const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState("");
   const [clockNow, setClockNow] = useState(0);
   const autoOpenPending = useRef(false);
@@ -133,21 +132,6 @@ export default function PlayPage({
     setRoleVisible(true);
   }
 
-  useEffect(() => {
-    let active = true;
-    void params.then(({ code: routeCode }) => {
-      if (!active) return;
-      const normalized = routeCode.toUpperCase();
-      setCode(normalized);
-      const savedToken = getPlayerSession(normalized);
-      setToken(savedToken);
-      setLoading(Boolean(savedToken));
-    });
-    return () => {
-      active = false;
-    };
-  }, [params]);
-
   // Never let an older snapshot overwrite a newer one (responses can race).
   const acceptGameRead = useCallback((result: GameRead): GameRead => {
     const current = gameReadRef.current;
@@ -200,7 +184,7 @@ export default function PlayPage({
         setLoading(false);
       }
     },
-    [acceptGameRead, code, token],
+    [acceptGameRead, code, setLoading, setToken, token],
   );
 
   // Command responses carry the post-command view; only refetch without one.

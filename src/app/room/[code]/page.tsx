@@ -19,6 +19,7 @@ import RoleSprite from "@/components/RoleSprite";
 import RoundTable from "@/components/RoundTable";
 import LobbyPlayerList from "@/components/LobbyPlayerList";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { useRoomSession } from "@/hooks/useRoomSession";
 import { createCommandId } from "@/lib/rooms/command-id";
 import { roomRequest } from "@/lib/rooms/room-request";
 import {
@@ -81,11 +82,8 @@ export default function RoomPage({
   params: Promise<{ code: string }>;
 }) {
   const router = useRouter();
-  // Next 15 provides route params as a promise; unwrap it in an effect-friendly way.
-  const [code, setCode] = useState("");
-  const [token, setToken] = useState("");
+  const { code, token, setToken, loading, setLoading } = useRoomSession(params);
   const [lobby, setLobby] = useState<Lobby | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [readyBusy, setReadyBusy] = useState(false);
   const [leaveBusy, setLeaveBusy] = useState(false);
@@ -100,23 +98,11 @@ export default function RoomPage({
   const [randomizeSeating, setRandomizeSeating] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    void params.then(({ code: routeCode }) => {
-      if (!active) return;
-      const normalized = routeCode.toUpperCase();
-      setCode(normalized);
-      setRandomizeSeating(
-        window.sessionStorage.getItem(`randomize-seating:${normalized}`) ===
-          "true",
-      );
-      const savedToken = getPlayerSession(normalized);
-      setToken(savedToken);
-      setLoading(Boolean(savedToken));
-    });
-    return () => {
-      active = false;
-    };
-  }, [params]);
+    if (!code) return;
+    setRandomizeSeating(
+      window.sessionStorage.getItem(`randomize-seating:${code}`) === "true",
+    );
+  }, [code]);
 
   const refresh = useCallback(async () => {
     if (!code || !token) return;
@@ -149,7 +135,7 @@ export default function RoomPage({
     } finally {
       setLoading(false);
     }
-  }, [code, token]);
+  }, [code, setLoading, setToken, token]);
 
   useEffect(() => {
     if (!token) return;
