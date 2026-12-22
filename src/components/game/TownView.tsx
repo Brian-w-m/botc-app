@@ -2,7 +2,7 @@ import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import RoundTable from "@/components/RoundTable";
 import DayPanel from "@/components/game/DayPanel";
 import PublicNoticeItem from "@/components/game/PublicNoticeItem";
-import { formatPublicNotice } from "@/components/public-notice";
+import { formatPublicNotice } from "@/lib/games/public-notice";
 import { getRoundTableVote } from "@/lib/games/vote-state";
 
 type Props = {

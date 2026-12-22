@@ -1,4 +1,4 @@
-import { formatPublicNotice } from "@/components/public-notice";
+import { formatPublicNotice } from "@/lib/games/public-notice";
 
 export default function PublicNoticeItem({ notice }: { notice: string }) {
   const { action, detail } = formatPublicNotice(notice);
