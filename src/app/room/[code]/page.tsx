@@ -20,6 +20,7 @@ import RoundTable from "@/components/RoundTable";
 import LobbyPlayerList from "@/components/LobbyPlayerList";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { createCommandId } from "@/lib/rooms/command-id";
+import { roomRequest } from "@/lib/rooms/room-request";
 import {
   forgetPlayerSession,
   getPlayerSession,
@@ -120,8 +121,7 @@ export default function RoomPage({
   const refresh = useCallback(async () => {
     if (!code || !token) return;
     try {
-      const response = await fetch(`/api/rooms/${code}`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const response = await roomRequest(code, token, "", {
         cache: "no-store",
       });
       const result = await response.json();
@@ -195,13 +195,9 @@ export default function RoomPage({
     setReadyBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/rooms/${code}/ready`, {
+      const response = await roomRequest(code, token, "/ready", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ ready: !current.is_ready }),
+        body: { ready: !current.is_ready },
       });
       const result = await response.json();
       if (!response.ok)
@@ -239,13 +235,9 @@ export default function RoomPage({
     setScriptBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/rooms/${code}/ruleset`, {
+      const response = await roomRequest(code, token, "/ruleset", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ rulesetId }),
+        body: { rulesetId },
       });
       const result = await response.json();
       if (!response.ok)
@@ -272,9 +264,8 @@ export default function RoomPage({
     setLeaveBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/rooms/${code}/session`, {
+      const response = await roomRequest(code, token, "/session", {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
       });
       const result = await response.json();
       if (!response.ok)
@@ -309,13 +300,9 @@ export default function RoomPage({
         rulesetId: selectedRulesetId,
         randomizeSeating,
       };
-      const response = await fetch(`/api/rooms/${code}/game/${endpoint}`, {
+      const response = await roomRequest(code, token, `/game/${endpoint}`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(body),
+        body,
       });
       const result = await response.json();
       if (!response.ok)
@@ -337,19 +324,14 @@ export default function RoomPage({
     setBotBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/rooms/${code}/bots`, {
+      const response = await roomRequest(code, token, "/bots", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(
+        body:
           operation === "add"
             ? { operation }
             : operation === "remove"
               ? { operation, botPlayerId: playerId }
               : { operation, playerId },
-        ),
       });
       const result = await response.json();
       if (!response.ok)
@@ -393,15 +375,11 @@ export default function RoomPage({
     setSeatingAnnouncement("");
     setLobby({ ...lobby, players: nextPlayers });
     try {
-      const response = await fetch(`/api/rooms/${code}/seating`, {
+      const response = await roomRequest(code, token, "/seating", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
+        body: {
           playerIds: nextPlayers.map((player) => player.id),
-        }),
+        },
       });
       const result = await response.json();
       if (!response.ok)

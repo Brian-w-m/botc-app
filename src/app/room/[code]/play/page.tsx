@@ -16,6 +16,7 @@ import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { getActionAttention } from "@/lib/games/action-attention";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { createCommandId } from "@/lib/rooms/command-id";
+import { roomRequest } from "@/lib/rooms/room-request";
 import { getPlayerSession } from "@/lib/rooms/client-session";
 
 type GameRead = {
@@ -168,8 +169,7 @@ export default function PlayPage({
       try {
         let result: GameRead | null = null;
         for (let attempt = 0; attempt < 20; attempt++) {
-          const response = await fetch(`/api/rooms/${code}/game`, {
-            headers: { Authorization: `Bearer ${token}` },
+          const response = await roomRequest(code, token, "/game", {
             cache: "no-store",
           });
           const snapshot = await response.json();
@@ -259,9 +259,8 @@ export default function PlayPage({
       if (inFlight) return;
       inFlight = true;
       try {
-        const response = await fetch(`/api/rooms/${code}/game/bots/advance`, {
+        const response = await roomRequest(code, token, "/game/bots/advance", {
           method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,
         });
         const result = await response.json();
@@ -356,17 +355,13 @@ export default function PlayPage({
     )
       return;
     autoOpenPending.current = true;
-    void fetch(`/api/rooms/${code}/game/commands`, {
+    void roomRequest(code, token, "/game/commands", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
+      body: {
         commandId: createCommandId(),
         expectedVersion: game.version,
         command: { type: "OPEN_NOMINATIONS" },
-      }),
+      },
     })
       .then(async (response) => {
         if (!response.ok) {
@@ -414,13 +409,9 @@ export default function PlayPage({
       )
         return;
       nominationAdvancePending.current = requestKey;
-      void fetch(`/api/rooms/${code}/game/commands`, {
+      void roomRequest(code, token, "/game/commands", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
+        body: {
           commandId: createCommandId(),
           expectedVersion: latest.game.version,
           command: {
@@ -428,7 +419,7 @@ export default function PlayPage({
             nomineeId: nomination.nomineeId,
             stage,
           },
-        }),
+        },
       })
         .then(async (response) => {
           const result = await response.json();
@@ -476,13 +467,9 @@ export default function PlayPage({
         return;
 
       voteAdvancePending.current = requestKey;
-      void fetch(`/api/rooms/${code}/game/commands`, {
+      void roomRequest(code, token, "/game/commands", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
+        body: {
           commandId: createCommandId(),
           expectedVersion: latest.game.version,
           // Bind this timer request to the seat it was created for. Concurrent
@@ -492,7 +479,7 @@ export default function PlayPage({
             nomineeId: nomination.nomineeId,
             playerId: voter.playerId,
           },
-        }),
+        },
       })
         .then(async (response) => {
           if (!response.ok) {
@@ -539,17 +526,13 @@ export default function PlayPage({
     let expectedVersion = game.version;
     try {
       for (let attempt = 0; attempt < 6; attempt++) {
-        const response = await fetch(`/api/rooms/${code}/game/commands`, {
+        const response = await roomRequest(code, token, "/game/commands", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
+          body: {
             commandId,
             expectedVersion,
             command: action.command satisfies GameCommand,
-          }),
+          },
         });
         const result = await response.json();
         if (
