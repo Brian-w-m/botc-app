@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -18,7 +18,7 @@ import ScriptMenu from "@/components/ScriptMenu";
 import RoleSprite from "@/components/RoleSprite";
 import RoundTable from "@/components/RoundTable";
 import LobbyPlayerList from "@/components/LobbyPlayerList";
-import { useRoomRealtime } from "@/hooks/useRoomRealtime";
+import { useLobby } from "@/hooks/useLobby";
 import { useRoomSession } from "@/hooks/useRoomSession";
 import { createCommandId } from "@/lib/rooms/command-id";
 import { roomRequest } from "@/lib/rooms/room-request";
@@ -27,55 +27,6 @@ import {
   getPlayerSession,
 } from "@/lib/rooms/client-session";
 
-type LobbyPlayer = {
-  id: string;
-  display_name: string;
-  is_host: boolean;
-  is_ready: boolean;
-  is_bot: boolean;
-};
-
-type Lobby = {
-  room: { id: string; code: string; status: string; ruleset_id?: string };
-  players: LobbyPlayer[];
-  currentPlayerId: string;
-  rulesetId: string;
-  availableRulesets: Array<{
-    id: string;
-    name: string;
-    minPlayers: number;
-    maxPlayers: number;
-  }>;
-  scriptName: string;
-  rulesetAvailable: boolean;
-  rulesetPlayerRange: { min: number; max: number } | null;
-  game: {
-    id: string;
-    rulesetId: string;
-    phase: string;
-    dayNumber: number;
-    version: number;
-  } | null;
-  gameHistory: Array<{
-    id: number;
-    gameNumber: number;
-    rulesetId: string;
-    rulesetVersion: string;
-    dayNumber: number;
-    winner: string | null;
-    finishedAt: string;
-    publicState: {
-      endReason?: string;
-      revealedRoles?: Array<{
-        playerId: string;
-        displayName: string;
-        roleName: string;
-        team: string;
-      }>;
-    };
-  }>;
-};
-
 export default function RoomPage({
   params,
 }: {
@@ -83,8 +34,6 @@ export default function RoomPage({
 }) {
   const router = useRouter();
   const { code, token, setToken, loading, setLoading } = useRoomSession(params);
-  const [lobby, setLobby] = useState<Lobby | null>(null);
-  const [error, setError] = useState("");
   const [readyBusy, setReadyBusy] = useState(false);
   const [leaveBusy, setLeaveBusy] = useState(false);
   const [startBusy, setStartBusy] = useState(false);
@@ -93,7 +42,6 @@ export default function RoomPage({
   const [seatingBusy, setSeatingBusy] = useState(false);
   const [seatingAnnouncement, setSeatingAnnouncement] = useState("");
   const [copied, setCopied] = useState(false);
-  const [selectedRulesetId, setSelectedRulesetId] = useState("");
   const [randomizeSeating, setRandomizeSeating] = useState(false);
 
   useEffect(() => {
@@ -103,56 +51,15 @@ export default function RoomPage({
     );
   }, [code]);
 
-  const refresh = useCallback(async () => {
-    if (!code || !token) return;
-    try {
-      const response = await roomRequest(code, token, "", {
-        cache: "no-store",
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        if (response.status === 401) {
-          setToken("");
-          setLobby(null);
-        }
-        throw new Error(result.error ?? "Unable to load the room.");
-      }
-      setLobby(result);
-      setSelectedRulesetId(
-        (current) =>
-          current ||
-          result.rulesetId ||
-          result.game?.rulesetId ||
-          result.availableRulesets?.[0]?.id ||
-          "",
-      );
-      setError("");
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to refresh the room.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [code, setLoading, setToken, token]);
-
-  useEffect(() => {
-    if (!token) return;
-    void refresh();
-  }, [refresh, token]);
-
-  const realtimeLive = useRoomRealtime(lobby?.room.id, token, refresh);
-
-  // Realtime pushes a signal on every change, so polling is only a safety net.
-  // Poll quickly only while the Realtime channel is not connected.
-  useEffect(() => {
-    if (!token) return;
-    const timer = window.setInterval(
-      () => void refresh(),
-      realtimeLive ? 15_000 : 2500,
-    );
-    return () => window.clearInterval(timer);
-  }, [realtimeLive, refresh, token]);
+  const {
+    lobby,
+    setLobby,
+    error,
+    setError,
+    selectedRulesetId,
+    setSelectedRulesetId,
+    refresh,
+  } = useLobby({ code, token, setToken, setLoading });
 
   async function toggleReady() {
     const current = lobby?.players.find(
