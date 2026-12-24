@@ -9,12 +9,13 @@ import TownView from "@/components/game/TownView";
 import { getScriptOption } from "@/lib/games/script-options";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { getActionAttention } from "@/lib/games/action-attention";
+import { useBotTurns } from "@/hooks/useBotTurns";
 import { useGame } from "@/hooks/useGame";
 import { useGameActions } from "@/hooks/useGameActions";
+import { useNominationTimers } from "@/hooks/useNominationTimers";
 import { usePrivateRole } from "@/hooks/usePrivateRole";
 import { useRoomSession } from "@/hooks/useRoomSession";
-import { createCommandId } from "@/lib/rooms/command-id";
-import { roomRequest } from "@/lib/rooms/room-request";
+import { useVoteSweep } from "@/hooks/useVoteSweep";
 import { getPlayerSession } from "@/lib/rooms/client-session";
 
 export default function PlayPage({
@@ -23,13 +24,8 @@ export default function PlayPage({
   params: Promise<{ code: string }>;
 }) {
   const { code, token, setToken, loading, setLoading } = useRoomSession(params);
-  const [clockNow, setClockNow] = useState(0);
-  const autoOpenPending = useRef(false);
-  const nominationAdvancePending = useRef<string | null>(null);
-  const voteAdvancePending = useRef<string | null>(null);
   const lastNightVibration = useRef<string | null>(null);
   const lastVoteVibration = useRef<string | null>(null);
-  const [botTurnError, setBotTurnError] = useState("");
   const [activeView, setActiveView] = useState<"town" | "role">("town");
   const [roleVisible, setRoleVisible] = useState(false);
   const { gameRead, gameReadRef, error, setError, refresh, settleCommand } =
@@ -64,50 +60,7 @@ export default function PlayPage({
     setShowFinalRoles(false);
   }, [gameRead?.game?.id, gameRead?.game?.phase]);
 
-  useEffect(() => {
-    if (!token || !code || !gameRead?.isHost || !gameRead.botActionPending)
-      return;
-    const controller = new AbortController();
-    let inFlight = false;
-    const timer = window.setInterval(async () => {
-      if (inFlight) return;
-      inFlight = true;
-      try {
-        const response = await roomRequest(code, token, "/game/bots/advance", {
-          method: "POST",
-          signal: controller.signal,
-        });
-        const result = await response.json();
-        if (response.status === 409 && result.stale) {
-          await settleCommand(result);
-          return;
-        }
-        if (!response.ok)
-          throw new Error(result.error ?? "Could not advance the bot turn.");
-        setBotTurnError("");
-        if (result.advanced) await settleCommand(result);
-      } catch (cause) {
-        if (!controller.signal.aborted)
-          setBotTurnError(
-            cause instanceof Error
-              ? cause.message
-              : "Could not advance the bot turn.",
-          );
-      } finally {
-        inFlight = false;
-      }
-    }, 1000);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-    };
-  }, [
-    code,
-    gameRead?.botActionPending,
-    gameRead?.isHost,
-    settleCommand,
-    token,
-  ]);
+  const botTurnError = useBotTurns({ code, token, gameRead, settleCommand });
 
   const nightGameId = gameRead?.game?.id;
   const nightDayNumber = gameRead?.game?.dayNumber;
@@ -134,208 +87,26 @@ export default function PlayPage({
     }
   }, [nightDayNumber, nightGameId, nightPhase, nightActionCandidates]);
 
-  const discussionDeadline =
-    gameRead?.game?.publicState.discussionEndsAt ?? null;
-  const nominationDeadline =
-    gameRead?.game?.publicState.nominationEndsAt ?? null;
   const voteTurnDeadline = gameRead?.game?.publicState.voteTurnEndsAt ?? null;
-  useEffect(() => {
-    if (
-      gameRead?.game?.phase !== "day" ||
-      gameRead.game.publicState.dayStage !== "discussion"
-    )
-      autoOpenPending.current = false;
-  }, [
-    discussionDeadline,
-    gameRead?.game?.phase,
-    gameRead?.game?.publicState.dayStage,
-  ]);
-  useEffect(() => {
-    if (!discussionDeadline && !nominationDeadline && !voteTurnDeadline) return;
-    setClockNow(Date.now());
-    const timer = window.setInterval(() => setClockNow(Date.now()), 200);
-    return () => window.clearInterval(timer);
-  }, [discussionDeadline, nominationDeadline, voteTurnDeadline]);
-
-  useEffect(() => {
-    const game = gameRead?.game;
-    if (
-      !game ||
-      game.phase !== "day" ||
-      game.publicState.dayStage !== "discussion" ||
-      !discussionDeadline ||
-      Date.now() < discussionDeadline ||
-      autoOpenPending.current
-    )
-      return;
-    autoOpenPending.current = true;
-    void roomRequest(code, token, "/game/commands", {
-      method: "POST",
-      body: {
-        commandId: createCommandId(),
-        expectedVersion: game.version,
-        command: { type: "OPEN_NOMINATIONS" },
-      },
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          autoOpenPending.current = false;
-          await refresh();
-          return;
-        }
-        await settleCommand(await response.json());
-      })
-      .catch(() => {
-        autoOpenPending.current = false;
-        setError(
-          "The nomination timer ended, but nominations could not open. Retrying…",
-        );
-      });
-  }, [
+  useNominationTimers({
     code,
-    discussionDeadline,
-    gameRead?.game,
-    refresh,
-    setError,
-    settleCommand,
     token,
-  ]);
-
-  useEffect(() => {
-    const game = gameRead?.game;
-    const nomination = game?.publicState.currentNomination;
-    const stage = game?.publicState.nominationStage;
-    if (
-      !game ||
-      !token ||
-      !code ||
-      !nomination ||
-      stage !== "vote-countdown" ||
-      !nominationDeadline
-    )
-      return;
-    const requestKey = `${game.id}:${nomination.nomineeId}:${stage}:${nominationDeadline}`;
-    const timer = window.setInterval(() => {
-      if (
-        Date.now() < nominationDeadline ||
-        nominationAdvancePending.current === requestKey
-      )
-        return;
-      const latest = gameReadRef.current;
-      if (
-        !latest?.game ||
-        latest.game.id !== game.id ||
-        latest.game.publicState.currentNomination?.nomineeId !==
-          nomination.nomineeId ||
-        latest.game.publicState.nominationStage !== "vote-countdown"
-      )
-        return;
-      nominationAdvancePending.current = requestKey;
-      void roomRequest(code, token, "/game/commands", {
-        method: "POST",
-        body: {
-          commandId: createCommandId(),
-          expectedVersion: latest.game.version,
-          command: {
-            type: "ADVANCE_NOMINATION",
-            nomineeId: nomination.nomineeId,
-            stage,
-          },
-        },
-      })
-        .then(async (response) => {
-          const result = await response.json();
-          if (!response.ok && !result.superseded)
-            setError(
-              "The vote countdown could not advance. Refreshing the game…",
-            );
-          await settleCommand(result);
-        })
-        .catch(() =>
-          setError("The vote countdown could not advance. Retrying…"),
-        )
-        .finally(() => {
-          window.setTimeout(() => {
-            if (nominationAdvancePending.current === requestKey)
-              nominationAdvancePending.current = null;
-          }, 500);
-        });
-    }, 100);
-    return () => window.clearInterval(timer);
-  }, [
-    code,
-    gameRead?.game,
-    gameReadRef,
-    nominationDeadline,
-    setError,
-    settleCommand,
-    token,
-  ]);
-
-  useEffect(() => {
-    const game = gameRead?.game;
-    const nomination = game?.publicState.currentNomination;
-    const voter = game?.publicState.currentVoter;
-    if (!game || !token || !code || !nomination || !voter || !voteTurnDeadline)
-      return;
-
-    const requestKey = `${game.id}:${nomination.nomineeId}:${voter.playerId}:${voteTurnDeadline}`;
-    const timer = window.setInterval(() => {
-      if (
-        Date.now() < voteTurnDeadline ||
-        voteAdvancePending.current === requestKey
-      )
-        return;
-      const latest = gameReadRef.current;
-      if (
-        !latest?.game ||
-        latest.game.id !== game.id ||
-        latest.game.publicState.currentNomination?.nomineeId !==
-          nomination.nomineeId ||
-        latest.game.publicState.currentVoter?.playerId !== voter.playerId
-      )
-        return;
-
-      voteAdvancePending.current = requestKey;
-      void roomRequest(code, token, "/game/commands", {
-        method: "POST",
-        body: {
-          commandId: createCommandId(),
-          expectedVersion: latest.game.version,
-          // Bind this timer request to the seat it was created for. Concurrent
-          // clients can then safely treat an already-passed seat as superseded.
-          command: {
-            type: "ADVANCE_VOTE",
-            nomineeId: nomination.nomineeId,
-            playerId: voter.playerId,
-          },
-        },
-      })
-        .then(async (response) => {
-          if (!response.ok) {
-            await refresh();
-            return;
-          }
-          await settleCommand(await response.json());
-        })
-        .catch(() => setError("The vote sweep could not advance. Retrying…"))
-        .finally(() => {
-          if (voteAdvancePending.current === requestKey)
-            voteAdvancePending.current = null;
-        });
-    }, 100);
-
-    return () => window.clearInterval(timer);
-  }, [
-    code,
-    gameRead?.game,
+    gameRead,
     gameReadRef,
     refresh,
-    setError,
     settleCommand,
+    setError,
+  });
+
+  useVoteSweep({
+    code,
     token,
-    voteTurnDeadline,
-  ]);
+    gameRead,
+    gameReadRef,
+    refresh,
+    settleCommand,
+    setError,
+  });
 
   const game = gameRead?.game;
   const privateView = gameRead?.privateState;
@@ -348,17 +119,6 @@ export default function PlayPage({
     hasUnreadInformation: hasNewInformation,
   });
   const canShowRole = roleVisible && isRoleAcknowledged && attention !== "vote";
-  const discussionSeconds = discussionDeadline
-    ? Math.max(0, Math.ceil((discussionDeadline - clockNow) / 1000))
-    : 0;
-  const discussionClock = `${Math.floor(discussionSeconds / 60)}:${String(discussionSeconds % 60).padStart(2, "0")}`;
-  const nominationSeconds = nominationDeadline
-    ? Math.max(0, Math.ceil((nominationDeadline - clockNow) / 1000))
-    : 0;
-  const nominationClock = `${Math.floor(nominationSeconds / 60)}:${String(nominationSeconds % 60).padStart(2, "0")}`;
-  const voteCountdownSeconds = voteTurnDeadline
-    ? Math.max(0, Math.ceil((voteTurnDeadline - clockNow) / 1000))
-    : null;
 
   useEffect(() => {
     if (attention !== "vote") return;
@@ -525,9 +285,6 @@ export default function PlayPage({
                       publicView={publicView}
                       privateView={privateView}
                       currentPlayerId={gameRead?.currentPlayerId}
-                      discussionClock={discussionClock}
-                      nominationClock={nominationClock}
-                      voteCountdownSeconds={voteCountdownSeconds}
                       isMyTurn={attention === "vote"}
                       pendingActionId={actionId}
                       nominationError={nominationError}
