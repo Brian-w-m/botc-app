@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import RoleSprite from "@/components/RoleSprite";
-import ScriptSetup from "@/components/ScriptSetup";
+import ScriptSetup from "@/components/script/ScriptSetup";
 import type { RoleDefinition } from "@/lib/games/role-definition";
 import styles from "./ScriptGuide.module.css";
 

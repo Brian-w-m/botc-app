@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Ghost, Hand, Skull } from "lucide-react";
+import styles from "./RoundTable.module.css";
 
 export type RoundTablePlayer = {
   id: string;
@@ -60,18 +61,9 @@ export default function RoundTable({
   }, [seatingKey, radius, currentVoteIndex, players.length]);
 
   return (
-    <div
-      className={
-        "roundtable" +
-        (vote
-          ? " roundtable--voting"
-          : mode === "lobby"
-            ? " roundtable--lobby"
-            : "")
-      }
-    >
+    <div className={vote ? styles["roundtable--voting"] : undefined}>
       <div
-        className="roundtable__scroll"
+        className={styles.roundtable__scroll}
         ref={scrollRef}
         tabIndex={players.length > 8 ? 0 : undefined}
         aria-label={
@@ -82,54 +74,63 @@ export default function RoundTable({
       >
         <div
           className={
-            "roundtable__board" +
+            styles.roundtable__board +
+            " " +
             (players.length > 12
-              ? " roundtable__board--large"
+              ? styles["roundtable__board--large"]
               : players.length > 8
-                ? " roundtable__board--medium"
-                : " roundtable__board--compact")
+                ? styles["roundtable__board--medium"]
+                : styles["roundtable__board--compact"])
           }
         >
-          <div className="roundtable__ring" aria-hidden="true" />
-          <div className="roundtable__center">
+          <div className={styles.roundtable__ring} aria-hidden="true" />
+          <div className={styles.roundtable__center}>
             {vote ? (
               <>
-                <span className="roundtable__center-label">Counting now</span>
-                <strong className="roundtable__center-name">
+                <span className={styles["roundtable__center-label"]}>
+                  Counting now
+                </span>
+                <strong className={styles["roundtable__center-name"]}>
                   {players.find((player) => player.id === vote.currentVoterId)
                     ?.displayName ?? "Next seat"}
                 </strong>
-                <span className="roundtable__center-line">
+                <span className={styles["roundtable__center-line"]}>
                   <b>{vote.votesFor}</b> hands raised
                 </span>
-                <span className="roundtable__center-line">
+                <span className={styles["roundtable__center-line"]}>
                   <b>{vote.votesNeeded}</b> to lead
                 </span>
               </>
             ) : mode === "lobby" ? (
               <>
-                <span className="roundtable__center-label">At the table</span>
-                <strong className="roundtable__center-big">
+                <span className={styles["roundtable__center-label"]}>
+                  At the table
+                </span>
+                <strong className={styles["roundtable__center-big"]}>
                   {players.length}
                 </strong>
-                <span className="roundtable__center-line">
+                <span className={styles["roundtable__center-line"]}>
                   {players.length === 1 ? "player" : "players"}
                 </span>
               </>
             ) : (
               <>
-                <span className="roundtable__center-label">Players</span>
-                <span className="roundtable__center-line roundtable__center-line--alive">
+                <span className={styles["roundtable__center-label"]}>
+                  Players
+                </span>
+                <span
+                  className={`${styles["roundtable__center-line"]} ${styles["roundtable__center-line--alive"]}`}
+                >
                   <b>{aliveCount}</b> alive
                 </span>
-                <span className="roundtable__center-line">
+                <span className={styles["roundtable__center-line"]}>
                   <b>{players.length - aliveCount}</b> dead
                 </span>
               </>
             )}
           </div>
           <ol
-            className="roundtable__seats"
+            className={styles.roundtable__seats}
             aria-label="Players in clockwise seating order"
           >
             {players.map((player, index) => {
@@ -169,21 +170,21 @@ export default function RoundTable({
                 <li
                   key={player.id}
                   className={[
-                    "roundtable__seat",
+                    styles.roundtable__seat,
                     mode === "lobby"
-                      ? "roundtable__seat--lobby"
+                      ? ""
                       : player.alive
-                        ? "roundtable__seat--alive"
+                        ? styles["roundtable__seat--alive"]
                         : player.hasGhostVote
-                          ? "roundtable__seat--ghost"
-                          : "roundtable__seat--spent",
+                          ? styles["roundtable__seat--ghost"]
+                          : styles["roundtable__seat--spent"],
                     now || highlightedPlayerId === player.id
-                      ? "roundtable__seat--now"
+                      ? styles["roundtable__seat--now"]
                       : "",
                     vote?.nomineeId === player.id
-                      ? "roundtable__seat--nominee"
+                      ? styles["roundtable__seat--nominee"]
                       : "",
-                    raised ? "roundtable__seat--raised" : "",
+                    raised ? styles["roundtable__seat--raised"] : "",
                   ]
                     .filter(Boolean)
                     .join(" ")}
@@ -194,7 +195,10 @@ export default function RoundTable({
                   aria-label={`${player.displayName}${seatDescription ? `. ${seatDescription}` : ""}`}
                 >
                   {!player.alive && mode !== "lobby" && (
-                    <span className="roundtable__life-icon" aria-hidden="true">
+                    <span
+                      className={styles["roundtable__life-icon"]}
+                      aria-hidden="true"
+                    >
                       {player.hasGhostVote ? (
                         <Ghost size={14} />
                       ) : (
@@ -202,12 +206,16 @@ export default function RoundTable({
                       )}
                     </span>
                   )}
-                  <span className="roundtable__name">{player.displayName}</span>
+                  <span className={styles.roundtable__name}>
+                    {player.displayName}
+                  </span>
                   {vote && (
                     <span
                       className={
-                        "roundtable__ballot" +
-                        (passed && raised ? " roundtable__ballot--locked" : "")
+                        styles.roundtable__ballot +
+                        (passed && raised
+                          ? " " + styles["roundtable__ballot--locked"]
+                          : "")
                       }
                     >
                       {raised && !passed && (
@@ -217,7 +225,7 @@ export default function RoundTable({
                     </span>
                   )}
                   {!vote && currentPlayerId === player.id && (
-                    <span className="roundtable__you">You</span>
+                    <span className={styles.roundtable__you}>You</span>
                   )}
                 </li>
               );
@@ -226,18 +234,24 @@ export default function RoundTable({
         </div>
       </div>
       {mode !== "lobby" && (
-        <div className="roundtable__legend" aria-label="Seat colours">
+        <div className={styles.roundtable__legend} aria-label="Seat colours">
           <span>
-            <i className="roundtable__key roundtable__key--alive" />
+            <i
+              className={`${styles.roundtable__key} ${styles["roundtable__key--alive"]}`}
+            />
             Alive
           </span>
           <span>
-            <i className="roundtable__key roundtable__key--ghost" />
+            <i
+              className={`${styles.roundtable__key} ${styles["roundtable__key--ghost"]}`}
+            />
             <Ghost size={13} aria-hidden="true" />
             Dead · ghost vote
           </span>
           <span>
-            <i className="roundtable__key roundtable__key--spent" />
+            <i
+              className={`${styles.roundtable__key} ${styles["roundtable__key--spent"]}`}
+            />
             <Skull size={13} aria-hidden="true" />
             Dead · vote used
           </span>

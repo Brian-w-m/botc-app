@@ -1,5 +1,5 @@
 import Link from "next/link";
-import ScriptMenu from "@/components/ScriptMenu";
+import ScriptMenu from "@/components/script/ScriptMenu";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 
 export default function Home() {

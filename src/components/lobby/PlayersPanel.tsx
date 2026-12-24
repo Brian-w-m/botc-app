@@ -1,5 +1,5 @@
 import { LoaderCircle, Plus, RefreshCw } from "lucide-react";
-import LobbyPlayerList from "@/components/LobbyPlayerList";
+import LobbyPlayerList from "@/components/lobby/LobbyPlayerList";
 import type { Lobby, LobbyPlayer } from "@/hooks/useLobby";
 
 type Props = {

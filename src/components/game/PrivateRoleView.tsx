@@ -1,5 +1,5 @@
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
-import ActionChoices from "@/components/ActionChoices";
+import ActionChoices from "@/components/game/ActionChoices";
 import RoleSprite from "@/components/RoleSprite";
 
 type Props = {

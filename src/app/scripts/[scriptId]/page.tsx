@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import ScriptGuide from "@/components/ScriptGuide";
+import ScriptGuide from "@/components/script/ScriptGuide";
 import { getScriptGuideData } from "@/lib/games/script-guide-data";
 import { scriptOptions } from "@/lib/games/script-options";
 
