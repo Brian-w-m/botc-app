@@ -18,8 +18,10 @@ import ScriptMenu from "@/components/ScriptMenu";
 import RoleSprite from "@/components/RoleSprite";
 import RoundTable from "@/components/RoundTable";
 import LobbyPlayerList from "@/components/LobbyPlayerList";
-import { getBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { useRoomRealtime } from "@/hooks/useRoomRealtime";
+import { useRoomSession } from "@/hooks/useRoomSession";
 import { createCommandId } from "@/lib/rooms/command-id";
+import { roomRequest } from "@/lib/rooms/room-request";
 import {
   forgetPlayerSession,
   getPlayerSession,
@@ -80,11 +82,8 @@ export default function RoomPage({
   params: Promise<{ code: string }>;
 }) {
   const router = useRouter();
-  // Next 15 provides route params as a promise; unwrap it in an effect-friendly way.
-  const [code, setCode] = useState("");
-  const [token, setToken] = useState("");
+  const { code, token, setToken, loading, setLoading } = useRoomSession(params);
   const [lobby, setLobby] = useState<Lobby | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [readyBusy, setReadyBusy] = useState(false);
   const [leaveBusy, setLeaveBusy] = useState(false);
@@ -94,34 +93,20 @@ export default function RoomPage({
   const [seatingBusy, setSeatingBusy] = useState(false);
   const [seatingAnnouncement, setSeatingAnnouncement] = useState("");
   const [copied, setCopied] = useState(false);
-  const [realtimeLive, setRealtimeLive] = useState(false);
   const [selectedRulesetId, setSelectedRulesetId] = useState("");
   const [randomizeSeating, setRandomizeSeating] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    void params.then(({ code: routeCode }) => {
-      if (!active) return;
-      const normalized = routeCode.toUpperCase();
-      setCode(normalized);
-      setRandomizeSeating(
-        window.sessionStorage.getItem(`randomize-seating:${normalized}`) ===
-          "true",
-      );
-      const savedToken = getPlayerSession(normalized);
-      setToken(savedToken);
-      setLoading(Boolean(savedToken));
-    });
-    return () => {
-      active = false;
-    };
-  }, [params]);
+    if (!code) return;
+    setRandomizeSeating(
+      window.sessionStorage.getItem(`randomize-seating:${code}`) === "true",
+    );
+  }, [code]);
 
   const refresh = useCallback(async () => {
     if (!code || !token) return;
     try {
-      const response = await fetch(`/api/rooms/${code}`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const response = await roomRequest(code, token, "", {
         cache: "no-store",
       });
       const result = await response.json();
@@ -149,12 +134,14 @@ export default function RoomPage({
     } finally {
       setLoading(false);
     }
-  }, [code, token]);
+  }, [code, setLoading, setToken, token]);
 
   useEffect(() => {
     if (!token) return;
     void refresh();
   }, [refresh, token]);
+
+  const realtimeLive = useRoomRealtime(lobby?.room.id, token, refresh);
 
   // Realtime pushes a signal on every change, so polling is only a safety net.
   // Poll quickly only while the Realtime channel is not connected.
@@ -167,26 +154,6 @@ export default function RoomPage({
     return () => window.clearInterval(timer);
   }, [realtimeLive, refresh, token]);
 
-  useEffect(() => {
-    const roomId = lobby?.room.id;
-    const client = getBrowserSupabaseClient();
-    if (!roomId || !client || !token) return;
-
-    const channel = client
-      .channel(`room:${roomId}`, {
-        config: { broadcast: { self: false } },
-      })
-      .on("broadcast", { event: "room_state_changed" }, () => {
-        void refresh();
-      })
-      .subscribe((status) => setRealtimeLive(status === "SUBSCRIBED"));
-
-    return () => {
-      setRealtimeLive(false);
-      void client.removeChannel(channel);
-    };
-  }, [lobby?.room.id, refresh, token]);
-
   async function toggleReady() {
     const current = lobby?.players.find(
       (player) => player.id === lobby.currentPlayerId,
@@ -195,13 +162,9 @@ export default function RoomPage({
     setReadyBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/rooms/${code}/ready`, {
+      const response = await roomRequest(code, token, "/ready", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ ready: !current.is_ready }),
+        body: { ready: !current.is_ready },
       });
       const result = await response.json();
       if (!response.ok)
@@ -239,13 +202,9 @@ export default function RoomPage({
     setScriptBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/rooms/${code}/ruleset`, {
+      const response = await roomRequest(code, token, "/ruleset", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ rulesetId }),
+        body: { rulesetId },
       });
       const result = await response.json();
       if (!response.ok)
@@ -272,9 +231,8 @@ export default function RoomPage({
     setLeaveBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/rooms/${code}/session`, {
+      const response = await roomRequest(code, token, "/session", {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
       });
       const result = await response.json();
       if (!response.ok)
@@ -309,13 +267,9 @@ export default function RoomPage({
         rulesetId: selectedRulesetId,
         randomizeSeating,
       };
-      const response = await fetch(`/api/rooms/${code}/game/${endpoint}`, {
+      const response = await roomRequest(code, token, `/game/${endpoint}`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(body),
+        body,
       });
       const result = await response.json();
       if (!response.ok)
@@ -337,19 +291,14 @@ export default function RoomPage({
     setBotBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/rooms/${code}/bots`, {
+      const response = await roomRequest(code, token, "/bots", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(
+        body:
           operation === "add"
             ? { operation }
             : operation === "remove"
               ? { operation, botPlayerId: playerId }
               : { operation, playerId },
-        ),
       });
       const result = await response.json();
       if (!response.ok)
@@ -393,15 +342,11 @@ export default function RoomPage({
     setSeatingAnnouncement("");
     setLobby({ ...lobby, players: nextPlayers });
     try {
-      const response = await fetch(`/api/rooms/${code}/seating`, {
+      const response = await roomRequest(code, token, "/seating", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
+        body: {
           playerIds: nextPlayers.map((player) => player.id),
-        }),
+        },
       });
       const result = await response.json();
       if (!response.ok)
