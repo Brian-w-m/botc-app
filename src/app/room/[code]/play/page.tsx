@@ -1,12 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type {
-  GameCommand,
-  PlayerPrivateView,
-  PublicGameView,
-} from "@/domain/game/types";
 import PrivateRolePanel from "@/components/PrivateRolePanel";
 import FinishedGame from "@/components/game/FinishedGame";
 import PrivateRoleView from "@/components/game/PrivateRoleView";
@@ -14,34 +9,13 @@ import TownView from "@/components/game/TownView";
 import { getScriptOption } from "@/lib/games/script-options";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { getActionAttention } from "@/lib/games/action-attention";
-import { useRoomRealtime } from "@/hooks/useRoomRealtime";
+import { useGame } from "@/hooks/useGame";
+import { useGameActions } from "@/hooks/useGameActions";
+import { usePrivateRole } from "@/hooks/usePrivateRole";
 import { useRoomSession } from "@/hooks/useRoomSession";
 import { createCommandId } from "@/lib/rooms/command-id";
 import { roomRequest } from "@/lib/rooms/room-request";
 import { getPlayerSession } from "@/lib/rooms/client-session";
-
-type GameRead = {
-  rulesetId?: string;
-  game: {
-    id: string;
-    roomId: string;
-    rulesetId: string;
-    rulesetVersion: string;
-    phase: string;
-    dayNumber: number;
-    version: number;
-    publicState: PublicGameView;
-  } | null;
-  privateState?: PlayerPrivateView | null;
-  botActionPending?: boolean;
-  isHost?: boolean;
-  currentPlayerId?: string;
-};
-
-type Action = NonNullable<PlayerPrivateView["actions"]>[number];
-
-const roleAcknowledgmentKey = (gameId: string, playerId: string) =>
-  `role-acknowledged:${gameId}:${playerId}`;
 
 export default function PlayPage({
   params,
@@ -49,191 +23,46 @@ export default function PlayPage({
   params: Promise<{ code: string }>;
 }) {
   const { code, token, setToken, loading, setLoading } = useRoomSession(params);
-  const [gameRead, setGameRead] = useState<GameRead | null>(null);
-  const gameReadRef = useRef<GameRead | null>(null);
-  const [actionId, setActionId] = useState("");
   const [clockNow, setClockNow] = useState(0);
   const autoOpenPending = useRef(false);
   const nominationAdvancePending = useRef<string | null>(null);
   const voteAdvancePending = useRef<string | null>(null);
   const lastNightVibration = useRef<string | null>(null);
   const lastVoteVibration = useRef<string | null>(null);
-  const [error, setError] = useState("");
-  const [nominationError, setNominationError] = useState("");
   const [botTurnError, setBotTurnError] = useState("");
-  const pollInFlight = useRef(false);
   const [activeView, setActiveView] = useState<"town" | "role">("town");
   const [roleVisible, setRoleVisible] = useState(false);
+  const { gameRead, gameReadRef, error, setError, refresh, settleCommand } =
+    useGame({ code, token, setToken, setLoading, setRoleVisible });
+  const {
+    hasNewInformation,
+    isRoleAcknowledged,
+    isRoleIntroductionVisible,
+    roleCheckPending,
+    acknowledgeRole,
+    revealRole,
+    showNewInformation,
+  } = usePrivateRole({
+    gameRead,
+    activeView,
+    setActiveView,
+    roleVisible,
+    setRoleVisible,
+  });
+  const { actionId, nominationError, sendAction } = useGameActions({
+    code,
+    token,
+    gameRead,
+    refresh,
+    settleCommand,
+    setError,
+    showNewInformation,
+  });
   const [showFinalRoles, setShowFinalRoles] = useState(false);
-  const [acknowledgedInfoCount, setAcknowledgedInfoCount] = useState(0);
-  const [acknowledgedRoleKey, setAcknowledgedRoleKey] = useState<string | null>(
-    null,
-  );
-  const [checkedRoleKey, setCheckedRoleKey] = useState<string | null>(null);
-
-  useEffect(() => {
-    const hideWhenBackgrounded = () => {
-      if (document.hidden) setRoleVisible(false);
-    };
-    document.addEventListener("visibilitychange", hideWhenBackgrounded);
-    const hideOnBlur = () => setRoleVisible(false);
-    window.addEventListener("blur", hideOnBlur);
-    return () => {
-      document.removeEventListener("visibilitychange", hideWhenBackgrounded);
-      window.removeEventListener("blur", hideOnBlur);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!roleVisible || activeView !== "role") return;
-    let timer: number;
-    const reset = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setRoleVisible(false), 60_000);
-    };
-    reset();
-    document.addEventListener("pointerdown", reset);
-    document.addEventListener("keydown", reset);
-    document.addEventListener("scroll", reset, true);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("pointerdown", reset);
-      document.removeEventListener("keydown", reset);
-      document.removeEventListener("scroll", reset, true);
-    };
-  }, [activeView, roleVisible]);
 
   useEffect(() => {
     setShowFinalRoles(false);
   }, [gameRead?.game?.id, gameRead?.game?.phase]);
-
-  useEffect(() => {
-    setRoleVisible(false);
-  }, [gameRead?.game?.id]);
-
-  const informationKey =
-    gameRead?.game?.id && gameRead?.currentPlayerId
-      ? `nightfall:info-seen:${gameRead.game.id}:${gameRead.currentPlayerId}`
-      : "";
-  useEffect(() => {
-    setAcknowledgedInfoCount(
-      informationKey
-        ? Number(window.sessionStorage.getItem(informationKey) ?? 0) || 0
-        : 0,
-    );
-  }, [informationKey]);
-
-  function revealRole() {
-    const count = gameRead?.privateState?.information.length ?? 0;
-    if (informationKey)
-      window.sessionStorage.setItem(informationKey, String(count));
-    setAcknowledgedInfoCount(count);
-    setRoleVisible(true);
-  }
-
-  // Never let an older snapshot overwrite a newer one (responses can race).
-  const acceptGameRead = useCallback((result: GameRead): GameRead => {
-    const current = gameReadRef.current;
-    const latest =
-      current?.game &&
-      result.game &&
-      current.game.id === result.game.id &&
-      current.game.version > result.game.version
-        ? current
-        : result;
-    gameReadRef.current = latest;
-    setGameRead(latest);
-    return latest;
-  }, []);
-
-  const refresh = useCallback(
-    async (minimumVersion = 0): Promise<GameRead | null> => {
-      if (!code || !token) return null;
-      try {
-        let result: GameRead | null = null;
-        for (let attempt = 0; attempt < 20; attempt++) {
-          const response = await roomRequest(code, token, "/game", {
-            cache: "no-store",
-          });
-          const snapshot = await response.json();
-          if (response.status === 401) {
-            gameReadRef.current = null;
-            setGameRead(null);
-            setRoleVisible(false);
-            setToken("");
-          }
-          if (!response.ok)
-            throw new Error(snapshot.error ?? "Unable to load the game.");
-          result = snapshot as GameRead;
-          if (!result.game || result.game.version >= minimumVersion) break;
-          await new Promise((resolve) => window.setTimeout(resolve, 150));
-        }
-        if (!result || (result.game && result.game.version < minimumVersion)) {
-          throw new Error(
-            "The latest game state is not available yet. Please try again.",
-          );
-        }
-        return acceptGameRead(result);
-      } catch (cause) {
-        setError(
-          cause instanceof Error ? cause.message : "Unable to refresh the game",
-        );
-        return null;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [acceptGameRead, code, setLoading, setToken, token],
-  );
-
-  // Command responses carry the post-command view; only refetch without one.
-  const settleCommand = useCallback(
-    async (result: {
-      version?: unknown;
-      snapshot?: GameRead;
-    }): Promise<GameRead | null> => {
-      if (result.snapshot) {
-        setError("");
-        return acceptGameRead(result.snapshot);
-      }
-      return refresh(typeof result.version === "number" ? result.version : 0);
-    },
-    [acceptGameRead, refresh],
-  );
-
-  const realtimeLive = useRoomRealtime(gameRead?.game?.roomId, token, refresh);
-
-  const pollNominationId =
-    gameRead?.game?.publicState.currentNomination?.nomineeId;
-  const pollNominationStage = gameRead?.game?.publicState.nominationStage;
-
-  useEffect(() => {
-    if (!token) return;
-    void refresh();
-    // A vote seat lasts three seconds. Keep the live view fresh enough that
-    // players don't submit a hand change against a several-second-old snapshot.
-    // Realtime pushes a signal on every change, so polling is a safety net.
-    // While Realtime is connected it can be much slower.
-    const voting = pollNominationStage === "voting";
-    const pollInterval = realtimeLive
-      ? voting
-        ? 1500
-        : 10_000
-      : voting
-        ? 400
-        : pollNominationId
-          ? 2000
-          : 2500;
-    const timer = window.setInterval(() => {
-      // Don't stack polls when responses are slower than the interval.
-      if (pollInFlight.current) return;
-      pollInFlight.current = true;
-      void refresh().finally(() => {
-        pollInFlight.current = false;
-      });
-    }, pollInterval);
-    return () => window.clearInterval(timer);
-  }, [pollNominationId, pollNominationStage, realtimeLive, refresh, token]);
 
   useEffect(() => {
     if (!token || !code || !gameRead?.isHost || !gameRead.botActionPending)
@@ -362,7 +191,15 @@ export default function PlayPage({
           "The nomination timer ended, but nominations could not open. Retrying…",
         );
       });
-  }, [code, discussionDeadline, gameRead?.game, refresh, settleCommand, token]);
+  }, [
+    code,
+    discussionDeadline,
+    gameRead?.game,
+    refresh,
+    setError,
+    settleCommand,
+    token,
+  ]);
 
   useEffect(() => {
     const game = gameRead?.game;
@@ -425,7 +262,15 @@ export default function PlayPage({
         });
     }, 100);
     return () => window.clearInterval(timer);
-  }, [code, gameRead?.game, nominationDeadline, settleCommand, token]);
+  }, [
+    code,
+    gameRead?.game,
+    gameReadRef,
+    nominationDeadline,
+    setError,
+    settleCommand,
+    token,
+  ]);
 
   useEffect(() => {
     const game = gameRead?.game;
@@ -481,192 +326,20 @@ export default function PlayPage({
     }, 100);
 
     return () => window.clearInterval(timer);
-  }, [code, gameRead?.game, refresh, settleCommand, token, voteTurnDeadline]);
-
-  async function sendAction(action: Action) {
-    const game = gameRead?.game;
-    if (!game) return;
-    setActionId(action.id);
-    setError("");
-    setNominationError("");
-    const commandId = createCommandId();
-    let expectedVersion = game.version;
-    try {
-      for (let attempt = 0; attempt < 6; attempt++) {
-        const response = await roomRequest(code, token, "/game/commands", {
-          method: "POST",
-          body: {
-            commandId,
-            expectedVersion,
-            command: action.command satisfies GameCommand,
-          },
-        });
-        const result = await response.json();
-        if (
-          response.status === 409 &&
-          typeof result.currentVersion === "number"
-        ) {
-          const latest = await refresh(result.currentVersion);
-          const available = latest?.privateState?.actions.some(
-            (candidate) =>
-              JSON.stringify(candidate.command) ===
-              JSON.stringify(action.command),
-          );
-          const sameVote =
-            action.command.type !== "VOTE" ||
-            latest?.game?.publicState.currentNomination?.nomineeId ===
-              game.publicState.currentNomination?.nomineeId;
-          if (!latest?.game || !available || !sameVote) {
-            if (action.command.type === "VOTE") {
-              throw new Error(
-                sameVote
-                  ? "This vote action is no longer available in the current state. Check the refreshed vote to see whether your hand was counted."
-                  : "That nomination has finished. The current game state has been refreshed.",
-              );
-            }
-            throw new Error(
-              "The game changed while your action was being submitted. We refreshed the game; please check the current vote and try again if the action is still available.",
-            );
-          }
-          expectedVersion = latest.game.version;
-          await new Promise((resolve) =>
-            window.setTimeout(resolve, 50 + attempt * 40),
-          );
-          continue;
-        }
-        if (!response.ok)
-          throw new Error(
-            result.error ?? "That action could not be submitted.",
-          );
-        const responseSnapshot = result.snapshot as GameRead | undefined;
-        const responseInformationCount =
-          responseSnapshot?.privateState?.information.length ?? 0;
-        if (responseInformationCount > acknowledgedInfoCount) {
-          if (informationKey) {
-            try {
-              window.sessionStorage.setItem(
-                informationKey,
-                String(responseInformationCount),
-              );
-            } catch {
-              // Keep the response visible when browser storage is unavailable.
-            }
-          }
-          setAcknowledgedInfoCount(responseInformationCount);
-          setActiveView("role");
-          setRoleVisible(true);
-        }
-        const latest = await settleCommand(result);
-        const informationCount = latest?.privateState?.information.length ?? 0;
-        if (!responseSnapshot && informationCount > acknowledgedInfoCount) {
-          if (informationKey) {
-            try {
-              window.sessionStorage.setItem(
-                informationKey,
-                String(informationCount),
-              );
-            } catch {
-              // Keep the response visible when browser storage is unavailable.
-            }
-          }
-          setAcknowledgedInfoCount(informationCount);
-          setActiveView("role");
-          setRoleVisible(true);
-        }
-        return;
-      }
-      throw new Error(
-        "The game is changing quickly. It has been refreshed; please try your action again.",
-      );
-    } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "That action could not be submitted.";
-      if (action.command.type === "NOMINATE") setNominationError(message);
-      else setError(message);
-      await refresh();
-    } finally {
-      setActionId("");
-    }
-  }
+  }, [
+    code,
+    gameRead?.game,
+    gameReadRef,
+    refresh,
+    setError,
+    settleCommand,
+    token,
+    voteTurnDeadline,
+  ]);
 
   const game = gameRead?.game;
   const privateView = gameRead?.privateState;
   const publicView = game?.publicState;
-  const currentRoleKey =
-    game?.id && gameRead?.currentPlayerId
-      ? roleAcknowledgmentKey(game.id, gameRead.currentPlayerId)
-      : null;
-  useEffect(() => {
-    if (!currentRoleKey) return;
-    try {
-      setAcknowledgedRoleKey(
-        window.localStorage.getItem(currentRoleKey) === "1"
-          ? currentRoleKey
-          : null,
-      );
-    } catch {
-      setAcknowledgedRoleKey(null);
-    }
-    setCheckedRoleKey(currentRoleKey);
-    const syncAcknowledgment = (event: StorageEvent) => {
-      if (event.key !== currentRoleKey) return;
-      setAcknowledgedRoleKey(event.newValue === "1" ? currentRoleKey : null);
-      setRoleVisible(false);
-    };
-    window.addEventListener("storage", syncAcknowledgment);
-    return () => window.removeEventListener("storage", syncAcknowledgment);
-  }, [currentRoleKey]);
-  const roleCheckPending = Boolean(
-    privateView && currentRoleKey && checkedRoleKey !== currentRoleKey,
-  );
-  const isRoleIntroductionVisible = Boolean(
-    privateView &&
-    currentRoleKey &&
-    checkedRoleKey === currentRoleKey &&
-    acknowledgedRoleKey !== currentRoleKey,
-  );
-  function acknowledgeRole() {
-    if (!currentRoleKey) return;
-    try {
-      window.localStorage.setItem(currentRoleKey, "1");
-    } catch {
-      // Keep this session usable when browser storage is unavailable.
-    }
-    setAcknowledgedRoleKey(currentRoleKey);
-    setRoleVisible(false);
-    const count = privateView?.information.length ?? 0;
-    if (informationKey) {
-      try {
-        window.sessionStorage.setItem(informationKey, String(count));
-      } catch {
-        /* Storage can be disabled. */
-      }
-    }
-    setAcknowledgedInfoCount(count);
-  }
-  const hasNewInformation = Boolean(
-    privateView && privateView.information.length > acknowledgedInfoCount,
-  );
-  useEffect(() => {
-    if (!roleVisible || activeView !== "role" || !hasNewInformation) return;
-    const count = privateView?.information.length ?? 0;
-    if (informationKey) {
-      try {
-        window.sessionStorage.setItem(informationKey, String(count));
-      } catch {
-        // The open role view still acknowledges information if storage is unavailable.
-      }
-    }
-    setAcknowledgedInfoCount(count);
-  }, [
-    activeView,
-    hasNewInformation,
-    informationKey,
-    privateView?.information.length,
-    roleVisible,
-  ]);
   const attention = getActionAttention({
     phase: game?.phase,
     privateView,
@@ -674,10 +347,7 @@ export default function PlayPage({
     playerId: gameRead?.currentPlayerId,
     hasUnreadInformation: hasNewInformation,
   });
-  const canShowRole =
-    roleVisible &&
-    acknowledgedRoleKey === currentRoleKey &&
-    attention !== "vote";
+  const canShowRole = roleVisible && isRoleAcknowledged && attention !== "vote";
   const discussionSeconds = discussionDeadline
     ? Math.max(0, Math.ceil((discussionDeadline - clockNow) / 1000))
     : 0;
