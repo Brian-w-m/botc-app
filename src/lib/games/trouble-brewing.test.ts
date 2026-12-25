@@ -437,7 +437,7 @@ describe("Trouble Brewing character audit", () => {
     expect(result.state.phase).toBe("finished");
     expect((result.state.secretState as unknown as TestSecret).winner).toBe("Evil");
     expect(result.state.publicState).toMatchObject({
-      endReason: "The Saint was executed. Evil wins.",
+      endReason: "The Saint was executed.",
     });
   });
 

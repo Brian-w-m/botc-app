@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import AbilityNote from "@/components/AbilityNote";
 import RoleSprite from "@/components/RoleSprite";
 import ScriptSetup from "@/components/script/ScriptSetup";
 import type { RoleDefinition } from "@/lib/games/role-definition";
@@ -84,9 +85,8 @@ export default function ScriptGuide({
         aria-labelledby="characters-heading"
         className={styles["guide-section"]}
       >
-        <span className="ribbon">Characters</span>
-        <h2 className="section-title" id="characters-heading">
-          Meet the village
+        <h2 className="ribbon" id="characters-heading">
+          Characters
         </h2>
         <p className="section-subtitle">
           All {roles.length} characters are shown here. Tap one to read its
@@ -175,6 +175,7 @@ export default function ScriptGuide({
                         </summary>
                         <div className={styles["role-details"]}>
                           <p>{role.ability}</p>
+                          <AbilityNote ability={role.ability} />
                         </div>
                       </details>
                     </li>

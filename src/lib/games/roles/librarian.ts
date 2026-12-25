@@ -6,7 +6,7 @@ export const librarian: RoleDefinition = {
   name: "Librarian",
   team: "Townsfolk",
   ability:
-    "At the start, learn two players; one is a named Outsider (or learn that none are in play).",
+    "You start knowing that 1 of 2 players is a particular Outsider. (Or that zero are in play.)",
   first: true,
 };
 

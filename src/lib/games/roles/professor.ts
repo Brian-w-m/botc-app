@@ -7,7 +7,7 @@ export const professor: RoleDefinition = {
   name: "Professor",
   team: "Townsfolk",
   ability:
-    "Once per game after the first night, choose a dead player. If they are Townsfolk, they return to life.",
+    "Once per game, at night*, choose a dead player: if they are a Townsfolk, they are resurrected.",
 };
 
 export const professorHooks: RoleHooks = {

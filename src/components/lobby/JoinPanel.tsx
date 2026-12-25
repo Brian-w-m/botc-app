@@ -17,12 +17,7 @@ export default function JoinPanel({
 }: Props) {
   return (
     <section className="panel">
-      <span className="ribbon">Room {code}</span>
-      <h2 className="section-title">Take your seat</h2>
-      <p className="section-subtitle">
-        Choose your saved seat on this device, or join with a new name.
-      </p>
-      <div style={{ marginTop: 20 }}>
+      <div className="stack">
         <SavedSeatPicker
           code={code}
           embedded
@@ -35,8 +30,6 @@ export default function JoinPanel({
             setLoading(true);
           }}
         />
-      </div>
-      <div style={{ marginTop: 20 }}>
         <JoinRoomForm
           initialCode={code}
           showSavedSeats={false}

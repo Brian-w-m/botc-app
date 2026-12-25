@@ -5,7 +5,7 @@ export const investigator: RoleDefinition = {
   id: "investigator",
   name: "Investigator",
   team: "Townsfolk",
-  ability: "At the start, learn two players; one is a named Minion.",
+  ability: "You start knowing that 1 of 2 players is a particular Minion.",
   first: true,
 };
 

@@ -7,7 +7,7 @@ export const gossip: RoleDefinition = {
   name: "Gossip",
   team: "Townsfolk",
   ability:
-    "Make a public claim during the day. A true claim may cause a death that night.",
+    "Each day, you may make a public statement. Tonight, if it was true, a player dies.",
 };
 
 export const gossipHooks: RoleHooks = {

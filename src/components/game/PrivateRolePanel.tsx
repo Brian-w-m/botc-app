@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { PlayerPrivateView } from "@/domain/game/types";
+import AbilityNote from "@/components/AbilityNote";
 import RoleSprite from "@/components/RoleSprite";
 
 type Props = {
@@ -110,14 +111,13 @@ export default function PrivateRolePanel({
       tabIndex={-1}
     >
       <div className="role-introduction__content">
-        <span className="ribbon">Your role</span>
+        <span id="role-introduction-title" className="ribbon">
+          Your role
+        </span>
         {!revealed ? (
           <section className="panel panel--now">
-            <h2 id="role-introduction-title" className="section-title">
-              Only for your eyes
-            </h2>
             <p className="section-subtitle">
-              Turn your screen away before revealing.
+              Turn your screen away or cover it with your hand before you look.
             </p>
             <button
               className="btn btn--full"
@@ -125,7 +125,7 @@ export default function PrivateRolePanel({
               style={{ marginTop: 22 }}
               onClick={() => setRevealed(true)}
             >
-              Reveal private role
+              Reveal my role
             </button>
           </section>
         ) : (
@@ -134,7 +134,6 @@ export default function PrivateRolePanel({
               <RoleSprite roleName={privateView.role.name} size={88} />
             </div>
             <h2
-              id="role-introduction-title"
               className={
                 "private-role-name" +
                 (longestRoleWord >= 12
@@ -155,6 +154,7 @@ export default function PrivateRolePanel({
             </p>
             <div className="divider" />
             <p className="ability-text">{privateView.role.ability}</p>
+            <AbilityNote ability={privateView.role.ability} />
             {privateView.information.length > 0 && (
               <div className="panel panel--now" style={{ marginTop: 22 }}>
                 <h3 className="section-title" style={{ fontSize: 21 }}>

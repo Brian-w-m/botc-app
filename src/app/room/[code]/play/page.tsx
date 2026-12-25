@@ -54,11 +54,6 @@ export default function PlayPage({
     setError,
     showNewInformation,
   });
-  const [showFinalRoles, setShowFinalRoles] = useState(false);
-
-  useEffect(() => {
-    setShowFinalRoles(false);
-  }, [gameRead?.game?.id, gameRead?.game?.phase]);
 
   const botTurnError = useBotTurns({ code, token, gameRead, settleCommand });
 
@@ -109,6 +104,7 @@ export default function PlayPage({
   });
 
   const game = gameRead?.game;
+  const isOpening = loading && !game;
   const privateView = gameRead?.privateState;
   const publicView = game?.publicState;
   const attention = getActionAttention({
@@ -158,15 +154,18 @@ export default function PlayPage({
           <div
             className="row row--wrap"
             style={{
+              minHeight: 30,
               marginTop: 20,
               justifyContent: "flex-start",
               gap: 8,
             }}
           >
-            <p className="eyebrow" style={{ margin: 0 }}>
-              {getScriptOption(game?.rulesetId ?? gameRead?.rulesetId).name} ·
-              Room {code}
-            </p>
+            {!isOpening && (
+              <p className="eyebrow" style={{ margin: 0 }}>
+                {getScriptOption(game?.rulesetId ?? gameRead?.rulesetId).name} ·
+                Room {code}
+              </p>
+            )}
             {game && (
               <span
                 className={
@@ -179,33 +178,22 @@ export default function PlayPage({
             )}
           </div>
           <h1 className="page-title page-title--display">
-            {game?.phase === "finished"
-              ? "Game over"
-              : game?.phase === "night"
-                ? "Night " + (game.dayNumber + 1)
-                : game?.phase === "day"
-                  ? "Day " + game.dayNumber
-                  : "Your game"}
+            {isOpening
+              ? "\u00a0"
+              : game?.phase === "finished"
+                ? "Game over"
+                : game?.phase === "night"
+                  ? "Night " + (game.dayNumber + 1)
+                  : game?.phase === "day"
+                    ? "Day " + game.dayNumber
+                    : "Your game"}
           </h1>
-          <p className="page-subtitle">
-            {game?.phase === "night"
-              ? "Keep your screen private."
-              : game?.phase === "day"
-                ? "Talk, nominate, vote clockwise."
-                : game?.phase === "finished"
-                  ? publicView?.headline
-                  : "The table will appear here when the game begins."}
-          </p>
         </div>
       </header>
       <div className="app-container app-container--narrow">
         {!token ? (
           <section className="panel">
             <h2 className="section-title">Choose your seat</h2>
-            <p className="muted">
-              Select your own seat before opening the game. Private roles stay
-              on each player’s screen.
-            </p>
             {error && (
               <p role="alert" className="alert">
                 {error}
@@ -234,12 +222,7 @@ export default function PlayPage({
         ) : game ? (
           <>
             {game.phase === "finished" ? (
-              <FinishedGame
-                code={code}
-                publicView={publicView}
-                showFinalRoles={showFinalRoles}
-                onRevealRoles={() => setShowFinalRoles(true)}
-              />
+              <FinishedGame code={code} publicView={publicView} />
             ) : (
               <>
                 <div
@@ -281,7 +264,6 @@ export default function PlayPage({
                   >
                     <TownView
                       phase={game.phase}
-                      dayNumber={game.dayNumber}
                       publicView={publicView}
                       privateView={privateView}
                       currentPlayerId={gameRead?.currentPlayerId}

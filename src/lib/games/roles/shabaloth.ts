@@ -6,7 +6,7 @@ export const shabaloth: RoleDefinition = {
   name: "Shabaloth",
   team: "Demon",
   ability:
-    "After the first night, attack two players in order. A dead player attacked the previous night may return to life.",
+    "Each night*, choose 2 players: they die. A dead player you chose last night might be regurgitated.",
 };
 
 export const shabalothHooks: RoleHooks = {

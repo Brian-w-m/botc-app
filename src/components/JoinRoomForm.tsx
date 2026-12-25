@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import {
@@ -44,6 +43,7 @@ export default function JoinRoomForm({
   const [previewState, setPreviewState] = useState<
     "idle" | "checking" | "missing" | "unavailable"
   >("idle");
+  const [previewRefresh, setPreviewRefresh] = useState(0);
   const [savedSeatState, setSavedSeatState] = useState<
     "none" | "checking" | "ready" | "invalid" | "unavailable"
   >("none");
@@ -88,7 +88,18 @@ export default function JoinRoomForm({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [code, lockedCode]);
+  }, [code, lockedCode, previewRefresh]);
+
+  useEffect(() => {
+    // Refresh on return rather than polling: previews are rate limited.
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible")
+        setPreviewRefresh((count) => count + 1);
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () =>
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+  }, []);
 
   useEffect(() => {
     const token =
@@ -171,6 +182,7 @@ export default function JoinRoomForm({
           );
         } else {
           setFormError(message);
+          if (response.status === 409) setPreviewRefresh((count) => count + 1);
         }
         return;
       }
@@ -196,7 +208,7 @@ export default function JoinRoomForm({
       ? "Game in progress · new players cannot join"
       : preview?.status === "finished"
         ? "Between games · join the next round"
-        : "Gathering players";
+        : "Open to join";
   const newSeatBlocked =
     preview?.status === "in_progress" && savedSeatState !== "ready";
 
@@ -251,15 +263,10 @@ export default function JoinRoomForm({
           )}
         </div>
       ) : (
-        <p className="field-help">
-          Room {code} ·{" "}
-          <Link href="/join" className="text-link">
-            Use another code
-          </Link>
-        </p>
+        <p className="field-help">Room {code}</p>
       )}
 
-      {code.length === 6 && (
+      {code.length === 6 && previewState !== "missing" && (
         <div
           className="panel panel--quiet"
           style={{ marginTop: 18, padding: 14 }}
@@ -280,8 +287,6 @@ export default function JoinRoomForm({
             "Checking the table…"
           ) : previewState === "unavailable" ? (
             "Table details are unavailable. You can still try joining."
-          ) : previewState === "missing" ? (
-            "Check the room code before joining."
           ) : null}
         </div>
       )}
@@ -327,22 +332,22 @@ export default function JoinRoomForm({
       </div>
       {savedSeatState === "ready" && (
         <p className="success" style={{ marginTop: 16 }}>
-          Saved seat checked. Continue as {name.trim()}.
+          You’ve already joined as {name.trim()}.
         </p>
       )}
       {savedSeatState === "checking" && (
         <p role="status" className="field-help">
-          Checking your saved seat…
+          Checking if you’ve already joined…
         </p>
       )}
       {savedSeatState === "invalid" && !nameError && (
         <p className="alert" style={{ marginTop: 16 }}>
-          This saved seat no longer works. Ask your group before joining again.
+          Your old seat no longer works. Ask your group before joining again.
         </p>
       )}
       {savedSeatState === "unavailable" && (
         <p className="field-help">
-          Could not check your saved seat. Try again when connected.
+          Could not check if you’ve already joined. Try again when connected.
         </p>
       )}
       {formError && (
@@ -362,7 +367,7 @@ export default function JoinRoomForm({
         style={{ marginTop: 24 }}
       >
         {busy && <LoaderCircle className="animate-spin" size={18} />}
-        {savedSeatState === "ready" ? "Resume seat" : "Join game"}
+        {savedSeatState === "ready" ? "Rejoin" : "Join game"}
       </button>
     </form>
   );

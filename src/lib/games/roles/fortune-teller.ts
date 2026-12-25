@@ -6,7 +6,7 @@ export const fortuneTeller: RoleDefinition = {
   name: "Fortune Teller",
   team: "Townsfolk",
   ability:
-    "Each night, choose two players; learn whether either is the Demon or your red herring.",
+    "Each night, choose 2 players: you learn if either is a Demon. There is a good player that registers as a Demon to you.",
   repeat: true,
   wakesOnFirstNight: true,
 };

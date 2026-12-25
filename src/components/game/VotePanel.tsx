@@ -76,7 +76,8 @@ export default function VotePanel({
         publicView.players.find((player) => player.id === currentPlayerId)
           ?.alive === false && (
           <p className="muted small vote-actions__hint">
-            A ghost vote is spent only on yes.
+            You get one vote while dead. It’s only used if your hand is up when
+            your seat is counted.
           </p>
         )}
     </div>

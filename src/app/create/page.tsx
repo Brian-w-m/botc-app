@@ -26,8 +26,8 @@ export default function CreateRoomPage() {
           const seconds = Number(response.headers.get("Retry-After"));
           throw new Error(
             Number.isFinite(seconds) && seconds > 0
-              ? `Too many new tables. Try again in ${Math.ceil(seconds / 60)} minute${seconds > 60 ? "s" : ""}, or continue a saved table from Home.`
-              : "Too many new tables. Try again later, or continue a saved table from Home.",
+              ? `Too many new tables. Try again in ${Math.ceil(seconds / 60)} minute${seconds > 60 ? "s" : ""}, or return to your table from Home.`
+              : "Too many new tables. Try again later, or return to your table from Home.",
           );
         }
         throw new Error(result.error ?? "Unable to create room.");
@@ -49,18 +49,10 @@ export default function CreateRoomPage() {
             ← Home
           </Link>
           <h1 className="page-title page-title--display">Start a table</h1>
-          <p className="page-subtitle">
-            Create a room, invite your group, then choose a script in the lobby
-            before starting the game.
-          </p>
         </div>
       </header>
       <div className="app-container app-container--narrow">
         <section className="panel">
-          <p className="section-subtitle" style={{ marginBottom: 18 }}>
-            Share the room code or invite link so players can join from their
-            phones.
-          </p>
           <form onSubmit={createRoom}>
             <div className="field-group">
               <label htmlFor="hostName" className="field-label">
@@ -79,9 +71,6 @@ export default function CreateRoomPage() {
                 enterKeyHint="done"
               />
             </div>
-            <p className="field-help">
-              You will have a player seat and a private role.
-            </p>
             {error && (
               <p role="alert" className="alert" style={{ marginTop: 16 }}>
                 {error}
@@ -97,13 +86,6 @@ export default function CreateRoomPage() {
             </button>
           </form>
         </section>
-        <p className="muted small" style={{ marginTop: 16 }}>
-          Already have a table on this device?{" "}
-          <Link href="/" className="text-link">
-            Choose a saved seat
-          </Link>
-          .
-        </p>
       </div>
     </main>
   );

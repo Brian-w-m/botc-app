@@ -7,7 +7,7 @@ export const goon: RoleDefinition = {
   name: "Goon",
   team: "Outsider",
   ability:
-    "The first player to select you with an ability each night becomes drunk until dusk. Your alignment becomes theirs.",
+    "Each night, the 1st player to choose you with their ability is drunk until dusk. You become their alignment.",
 };
 
 export const goonHooks: RoleHooks = {

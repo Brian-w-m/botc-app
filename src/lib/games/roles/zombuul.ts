@@ -6,7 +6,7 @@ export const zombuul: RoleDefinition = {
   name: "Zombuul",
   team: "Demon",
   ability:
-    "After the first night, attack if nobody died that day. The first time you would die, you appear dead and secretly stay alive.",
+    "Each night*, if no-one died today, choose a player: they die. The 1st time you die, you live but register as dead.",
 };
 
 export const zombuulHooks: RoleHooks = {

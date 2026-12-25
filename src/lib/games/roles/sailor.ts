@@ -7,7 +7,7 @@ export const sailor: RoleDefinition = {
   name: "Sailor",
   team: "Townsfolk",
   ability:
-    "Choose a living player each night. One of you becomes drunk until dusk. You survive death while sober.",
+    "Each night, choose an alive player: either you or they are drunk until dusk. You can't die.",
 };
 
 export const sailorHooks: RoleHooks = {

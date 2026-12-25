@@ -7,7 +7,7 @@ export const minstrel: RoleDefinition = {
   name: "Minstrel",
   team: "Townsfolk",
   ability:
-    "When a Minion dies by execution, everyone else becomes drunk until the following dusk.",
+    "When a Minion dies by execution, all other players (except Travellers) are drunk until dusk tomorrow.",
 };
 
 export const minstrelHooks: RoleHooks = {

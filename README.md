@@ -1,4 +1,4 @@
-# Nightfall
+# Blood on the Clocktower
 
 A phone-first app for in-person Trouble Brewing games. The app runs the
 Storyteller flow; the room host is also a player. Each player sees public Town

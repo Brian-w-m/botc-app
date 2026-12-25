@@ -11,7 +11,7 @@ import {
 describe("Madness Brewing", () => {
   it("describes the Fortune Teller's good-player red herring", () => {
     expect(madnessBrewingRoles.find((role) => role.id === "fortune-teller")?.ability).toBe(
-      "Each night, choose 2 players: you learn if either is a Demon. One good player (the Red Herring) registers as a Demon to you.",
+      "Each night, choose 2 players: you learn if either is a Demon. There is a good player that registers as a Demon to you.",
     );
   });
 

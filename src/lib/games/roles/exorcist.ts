@@ -6,7 +6,7 @@ export const exorcist: RoleDefinition = {
   name: "Exorcist",
   team: "Townsfolk",
   ability:
-    "After the first night, select a different player each night. If you pick the Demon, they learn who picked them and miss their own wake.",
+    "Each night*, choose a player (different to last night): the Demon, if chosen, learns who you are then doesn't wake tonight.",
 };
 
 export const exorcistHooks: RoleHooks = {

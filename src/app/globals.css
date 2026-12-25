@@ -228,6 +228,17 @@ a {
   border-color: var(--accent);
 }
 
+.night-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.night-alert svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
 .role-introduction .panel {
   margin-top: 4px;
 }
@@ -341,6 +352,14 @@ a {
   font-size: 16px;
 }
 
+.site-footer {
+  margin-top: 40px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+  text-wrap: balance;
+}
+
 .screen-grid {
   display: grid;
   gap: 16px;
@@ -449,29 +468,10 @@ a {
   background: var(--demon);
 }
 
-.game-basics {
-  display: grid;
-  gap: 12px;
-  margin-bottom: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.game-basics li {
-  padding-left: 12px;
-  border-left: 2px solid var(--frame);
-}
-
-.game-basics strong,
-.how-to-play strong {
-  color: var(--text);
-  font-weight: 700;
-}
-
 .how-to-play {
   display: grid;
-  gap: 16px;
-  margin-bottom: 0;
+  gap: 12px;
+  margin: 18px 0;
   padding: 0;
   list-style: none;
   counter-reset: how-to-play;
@@ -497,11 +497,6 @@ a {
   content: counter(how-to-play);
   font-weight: 700;
   line-height: 1;
-}
-
-.how-to-play p {
-  margin: 4px 0 0;
-  color: var(--muted);
 }
 
 .list {
@@ -685,10 +680,6 @@ a {
     width: 36px;
     height: 36px;
   }
-}
-
-.table-panel {
-  overflow: hidden;
 }
 
 .notice-list {

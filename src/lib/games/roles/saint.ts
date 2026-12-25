@@ -4,5 +4,5 @@ export const saint: RoleDefinition = {
   id: "saint",
   name: "Saint",
   team: "Outsider",
-  ability: "If executed, evil wins.",
+  ability: "If you die by execution, your team loses.",
 };

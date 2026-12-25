@@ -6,7 +6,7 @@ export const spy: RoleDefinition = {
   name: "Spy",
   team: "Minion",
   ability:
-    "Each night see the full Grimoire; the game may treat you as good or as a Townsfolk/Outsider.",
+    "Each night, you see the Grimoire. You might register as good & as a Townsfolk or Outsider, even if dead.",
   repeat: true,
 };
 

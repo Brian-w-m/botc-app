@@ -115,6 +115,11 @@
   line-height: 1.5;
 }
 
+.role-details p + p {
+  margin-top: 5px;
+  font-size: 16px;
+}
+
 .help-section {
   margin: 0 0 24px;
 }

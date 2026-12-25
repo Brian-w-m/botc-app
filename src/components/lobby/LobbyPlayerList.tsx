@@ -126,9 +126,11 @@ export default function LobbyPlayerList({
               </span>
               <div className="list-row__main">
                 <span className="list-row__name">{player.display_name}</span>
-                <span className="muted small">
-                  {player.is_bot ? "Bot" : player.is_host ? "Host" : "Player"}
-                </span>
+                {(player.is_bot || player.is_host) && (
+                  <span className="muted small">
+                    {player.is_bot ? "Bot" : "Host"}
+                  </span>
+                )}
               </div>
             </div>
             <div

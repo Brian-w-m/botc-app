@@ -75,7 +75,7 @@ describe("shared role mechanics", () => {
     ).toEqual({ spy: false });
   });
 
-  it("provides one shared role catalog with script-specific wording", () => {
+  it("provides one shared role catalog for both scripts", () => {
     const sharedIds = [
       "librarian",
       "empath",
@@ -94,16 +94,11 @@ describe("shared role mechanics", () => {
       "imp",
     ] as const;
     for (const id of sharedIds) {
-      const trouble = sharedRoleDefinition(id, "trouble-brewing");
-      const madness = sharedRoleDefinition(id, "madness-brewing");
-      expect(troubleBrewingRoles.find((role) => role.id === id)).toEqual(trouble);
-      expect(madnessBrewingRoles.find((role) => role.id === id)).toEqual(madness);
-      expect(madness).toMatchObject({ id, name: trouble.name, team: trouble.team });
-      expect(madness.ability.length).toBeGreaterThan(0);
+      const shared = sharedRoleDefinition(id);
+      expect(troubleBrewingRoles.find((role) => role.id === id)).toEqual(shared);
+      expect(madnessBrewingRoles.find((role) => role.id === id)).toEqual(shared);
+      expect(shared.ability.length).toBeGreaterThan(0);
     }
-    expect(sharedRoleDefinition("fortune-teller", "madness-brewing").ability).toContain(
-      "One good player (the Red Herring) registers as a Demon to you.",
-    );
   });
 
   it("resolves shared Fortune Teller, Slayer, Mayor, and Saint rules through the common handlers", () => {

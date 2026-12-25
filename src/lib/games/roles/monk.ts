@@ -6,7 +6,8 @@ export const monk: RoleDefinition = {
   id: "monk",
   name: "Monk",
   team: "Townsfolk",
-  ability: "Each night after the first, protect a player from the Demon.",
+  ability:
+    "Each night*, choose a player (not yourself): they are safe from the Demon tonight.",
   repeat: true,
 };
 

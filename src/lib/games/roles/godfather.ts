@@ -7,7 +7,7 @@ export const godfather: RoleDefinition = {
   team: "Minion",
   outsiderAdjustment: [-1, 1],
   ability:
-    "Setup has one more or one fewer Outsider. Learn which Outsiders are in play. After a day when one dies, choose a player to kill that night.",
+    "You start knowing which Outsiders are in play. If 1 died today, choose a player tonight: they die. [-1 or +1 Outsider]",
 };
 
 export const godfatherHooks: RoleHooks = {

@@ -855,13 +855,13 @@ export function createClocktowerScript({
     const imp = s.players.find((p) => p.team === "Demon" && p.alive);
     if (!imp) {
       s.winner = "Good";
-      s.endReason ??= "The Demon is dead. Good wins.";
+      s.endReason ??= "The Demon is dead.";
       s.phase = "finished";
       return true;
     }
     if (s.players.filter((p) => p.alive).length <= 2) {
       s.winner = "Evil";
-      s.endReason = "Only two players remain alive. Evil wins.";
+      s.endReason = "Only two players remain alive.";
       s.phase = "finished";
       return true;
     }
@@ -971,7 +971,7 @@ export function createClocktowerScript({
       abilityWorks(p)
     ) {
       s.winner = "Evil";
-      s.endReason = "The Saint was executed. Evil wins.";
+      s.endReason = "The Saint was executed.";
       s.phase = "finished";
     }
     if (p.realRole === "imp" && by !== "demon") {
@@ -985,7 +985,7 @@ export function createClocktowerScript({
         s.newDemonIds ??= [];
         s.newDemonIds.push(sw.id);
       } else {
-        s.endReason = "The Demon died without a successor. Good wins.";
+        s.endReason = "The Demon died without a successor.";
       }
     }
     for (const player of s.players) {
@@ -1196,8 +1196,8 @@ export function createClocktowerScript({
     const executedGood = executed && alignmentOf(executed) === "Good";
     s.winner = executedGood ? "Evil" : "Good";
     s.endReason = executedGood
-      ? "A good player was executed on the Mastermind's final day. Evil wins."
-      : "No good player was executed on the Mastermind's final day. Good wins.";
+      ? "A good player was executed on the Mastermind's final day."
+      : "No good player was executed on the Mastermind's final day.";
     s.phase = "finished";
   }
 
@@ -1564,14 +1564,11 @@ export function createClocktowerScript({
           nomineeId: s.currentNominee,
         });
       else if (canVoteYes)
-        add(
-          registersAlive(p) ? "Raise hand to vote yes" : "Use ghost vote: yes",
-          {
-            type: "VOTE",
-            vote: true,
-            nomineeId: s.currentNominee,
-          },
-        );
+        add(registersAlive(p) ? "Raise hand to vote yes" : "Use ghost vote", {
+          type: "VOTE",
+          vote: true,
+          nomineeId: s.currentNominee,
+        });
       if (p.isBot)
         add("Keep hand down (no)", {
           type: "VOTE",
@@ -1664,6 +1661,7 @@ export function createClocktowerScript({
   }
   const ruleset: GameRuleset = {
     id,
+    name,
     version,
     minPlayers,
     maxPlayers,

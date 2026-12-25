@@ -6,7 +6,7 @@ export const pacifist: RoleDefinition = {
   id: "pacifist",
   name: "Pacifist",
   team: "Townsfolk",
-  ability: "A good player may survive execution while your ability is working.",
+  ability: "Executed good players might not die.",
 };
 
 export const pacifistHooks: RoleHooks = {

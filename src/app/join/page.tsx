@@ -10,10 +10,6 @@ export default function JoinPage() {
             ← Home
           </Link>
           <h1 className="page-title page-title--display">Take your seat</h1>
-          <p className="page-subtitle">
-            Enter the six-character code your group shared, then choose the name
-            they will see at the table. Your role stays private on your device.
-          </p>
         </div>
       </header>
       <div className="app-container app-container--narrow">

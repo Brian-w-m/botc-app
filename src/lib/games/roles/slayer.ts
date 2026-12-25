@@ -5,6 +5,6 @@ export const slayer: RoleDefinition = {
   name: "Slayer",
   team: "Townsfolk",
   ability:
-    "Once per game during the day, publicly choose a player; the Demon dies if chosen.",
+    "Once per game, during the day, publicly choose a player: if they are the Demon, they die.",
   once: true,
 };

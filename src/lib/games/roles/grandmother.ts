@@ -8,7 +8,7 @@ export const grandmother: RoleDefinition = {
   team: "Townsfolk",
   first: true,
   ability:
-    "On the first night, learn a good player and their role. If the Demon kills that player, you die too.",
+    "You start knowing a good player & their character. If the Demon kills them, you die too.",
 };
 
 export const grandmotherHooks: RoleHooks = {

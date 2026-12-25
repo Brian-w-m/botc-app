@@ -6,7 +6,7 @@ export const assassin: RoleDefinition = {
   name: "Assassin",
   team: "Minion",
   ability:
-    "Once per game after the first night, you may kill a player through death protection.",
+    "Once per game, at night*, choose a player: they die, even if for some reason they could not.",
 };
 
 export const assassinHooks: RoleHooks = {

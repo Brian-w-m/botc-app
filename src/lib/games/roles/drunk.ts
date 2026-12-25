@@ -5,5 +5,5 @@ export const drunk: RoleDefinition = {
   name: "Drunk",
   team: "Outsider",
   ability:
-    "You believe you are a Townsfolk character, but your ability does not work.",
+    "You do not know you are the Drunk. You think you are a Townsfolk character, but you are not.",
 };

@@ -6,7 +6,7 @@ export const gambler: RoleDefinition = {
   name: "Gambler",
   team: "Townsfolk",
   ability:
-    "After the first night, guess a player's character. An incorrect guess kills you.",
+    "Each night*, choose a player & guess their character: if you guess wrong, you die.",
 };
 
 export const gamblerHooks: RoleHooks = {

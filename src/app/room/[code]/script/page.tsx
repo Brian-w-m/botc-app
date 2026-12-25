@@ -39,9 +39,6 @@ export default async function RoomScriptPage({
               ← Game
             </Link>
           </div>
-          <p className="eyebrow" style={{ marginTop: 20 }}>
-            The script
-          </p>
           <h1 className="page-title page-title--display">{name}</h1>
         </div>
       </header>

@@ -11,8 +11,7 @@ export async function inspectSavedPlayerSession(
   });
   if (response.status === 401 || response.status === 404)
     return { valid: false, gameInProgress: false };
-  if (!response.ok)
-    throw new Error("Could not check your saved seat. Try again.");
+  if (!response.ok) throw new Error("Could not check your seat. Try again.");
 
   const room = (await response.json()) as {
     currentPlayerId?: string;
