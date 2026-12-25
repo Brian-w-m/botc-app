@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useCopyInviteLink } from "@/hooks/useCopyInviteLink";
 import { useRoomRealtime } from "@/hooks/useRoomRealtime";
 import { forgetPlayerSession } from "@/lib/rooms/client-session";
 import { createCommandId } from "@/lib/rooms/command-id";
@@ -65,6 +66,10 @@ export function useLobby({ code, token, setToken, setLoading }: Options) {
   const router = useRouter();
   const [lobby, setLobby] = useState<Lobby | null>(null);
   const [error, setError] = useState("");
+  const { copied, copyInviteLink: copyCode } = useCopyInviteLink(
+    code,
+    setError,
+  );
   const [selectedRulesetId, setSelectedRulesetId] = useState("");
   const [readyBusy, setReadyBusy] = useState(false);
   const [leaveBusy, setLeaveBusy] = useState(false);
@@ -73,7 +78,6 @@ export function useLobby({ code, token, setToken, setLoading }: Options) {
   const [botBusy, setBotBusy] = useState(false);
   const [seatingBusy, setSeatingBusy] = useState(false);
   const [seatingAnnouncement, setSeatingAnnouncement] = useState("");
-  const [copied, setCopied] = useState(false);
   const [randomizeSeating, setRandomizeSeating] = useState(false);
 
   useEffect(() => {
@@ -157,20 +161,6 @@ export function useLobby({ code, token, setToken, setLoading }: Options) {
       );
     } finally {
       setReadyBusy(false);
-    }
-  }
-
-  async function copyCode() {
-    try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/room/${code}`,
-      );
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      setError(
-        "Copy wasn’t available. Share this room code with your friends.",
-      );
     }
   }
 

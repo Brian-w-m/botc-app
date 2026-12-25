@@ -16,7 +16,7 @@ export default function JoinPanel({
   setLoading,
 }: Props) {
   return (
-    <section className="panel">
+    <section className="section">
       <div className="stack">
         <SavedSeatPicker
           code={code}

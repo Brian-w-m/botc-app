@@ -1,9 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LogOut } from "lucide-react";
-import ScriptMenu from "@/components/script/ScriptMenu";
-import RoundTable from "@/components/RoundTable";
+import { BookOpen, LogOut } from "lucide-react";
 import JoinPanel from "@/components/lobby/JoinPanel";
 import PlayersPanel from "@/components/lobby/PlayersPanel";
 import PreviousGames from "@/components/lobby/PreviousGames";
@@ -50,7 +48,14 @@ export default function RoomPage({
             <Link href="/" className="text-link">
               ← Home
             </Link>
-            <ScriptMenu />
+            <Link
+              href={"/room/" + code + "/script?from=lobby"}
+              className="btn btn--secondary btn--small"
+            >
+              <BookOpen size={18} aria-hidden="true" />
+              {lobby?.scriptName ?? "Script"}
+              {lobby && <span className="sr-only"> script</span>}
+            </Link>
           </div>
           <h1 className="page-title page-title--display">
             {!token && !loading ? "Take your seat" : "Gather around"}
@@ -66,7 +71,7 @@ export default function RoomPage({
             setLoading={setLoading}
           />
         ) : loading && !lobby ? (
-          <p role="status" className="panel">
+          <p role="status" className="section">
             Opening the table…
           </p>
         ) : lobby ? (
@@ -79,42 +84,30 @@ export default function RoomPage({
               selectedRulesetId={selectedRulesetId}
               scriptBusy={scriptBusy}
               startBusy={startBusy}
+              readyBusy={readyBusy}
               seatingBusy={seatingBusy}
               onCopyCode={copyCode}
               onSelectRuleset={selectRuleset}
+              onToggleReady={toggleReady}
               onStartGame={startGame}
             />
-
-            <section className="panel">
-              <h2 className="section-title">Around the table</h2>
-              <RoundTable
-                mode="lobby"
-                players={lobby.players.map((player) => ({
-                  id: player.id,
-                  displayName: player.display_name,
-                }))}
-                currentPlayerId={lobby.currentPlayerId}
-              />
-            </section>
 
             <PlayersPanel
               lobby={lobby}
               me={me}
-              readyBusy={readyBusy}
               startBusy={startBusy}
               botBusy={botBusy}
               seatingBusy={seatingBusy}
               seatingAnnouncement={seatingAnnouncement}
               randomizeSeating={randomizeSeating}
               onRefresh={refresh}
-              onToggleReady={toggleReady}
               onToggleRandomizeSeating={toggleRandomizeSeating}
               onMovePlayer={movePlayer}
               onManageBot={manageBot}
             />
 
             {lobby.game?.phase === "finished" && (
-              <section className="panel">
+              <section className="section">
                 <Link
                   href={"/room/" + code + "/play"}
                   className="btn btn--secondary btn--full"
@@ -133,7 +126,7 @@ export default function RoomPage({
               </p>
             )}
             {(!lobby.game || lobby.game.phase === "finished") && (
-              <div style={{ marginTop: 24 }}>
+              <div style={{ marginTop: 16 }}>
                 <button
                   onClick={() => void leaveRoom()}
                   disabled={leaveBusy}
@@ -145,7 +138,7 @@ export default function RoomPage({
             )}
           </>
         ) : (
-          <section className="panel">
+          <section className="section">
             <h2 className="section-title">Room unavailable</h2>
             <p className="muted">{error || "We couldn’t load this room."}</p>
             <Link href="/join" className="btn btn--full">

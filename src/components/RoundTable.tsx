@@ -9,6 +9,7 @@ export type RoundTablePlayer = {
   displayName: string;
   alive?: boolean;
   hasGhostVote?: boolean;
+  ready?: boolean;
 };
 
 export type RoundTableVote = {
@@ -151,7 +152,9 @@ export default function RoundTable({
                     : "";
               const lifeStatus =
                 mode === "lobby"
-                  ? ""
+                  ? player.ready
+                    ? "Ready"
+                    : "Waiting"
                   : player.alive
                     ? "Alive"
                     : player.hasGhostVote
@@ -172,7 +175,9 @@ export default function RoundTable({
                   className={[
                     styles.roundtable__seat,
                     mode === "lobby"
-                      ? ""
+                      ? player.ready
+                        ? styles["roundtable__seat--ready"]
+                        : styles["roundtable__seat--waiting"]
                       : player.alive
                         ? styles["roundtable__seat--alive"]
                         : player.hasGhostVote
@@ -233,7 +238,22 @@ export default function RoundTable({
           </ol>
         </div>
       </div>
-      {mode !== "lobby" && (
+      {mode === "lobby" ? (
+        <div className={styles.roundtable__legend} aria-hidden="true">
+          <span>
+            <i
+              className={`${styles.roundtable__key} ${styles["roundtable__seat--ready"]}`}
+            />
+            Ready
+          </span>
+          <span>
+            <i
+              className={`${styles.roundtable__key} ${styles["roundtable__seat--waiting"]}`}
+            />
+            Waiting
+          </span>
+        </div>
+      ) : (
         <div className={styles.roundtable__legend} aria-label="Seat colours">
           <span>
             <i
