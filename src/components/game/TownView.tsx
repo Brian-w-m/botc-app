@@ -1,31 +1,36 @@
-import { CircleAlert } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import RoundTable from "@/components/RoundTable";
 import TitleWithInfo from "@/components/TitleWithInfo";
 import DayPanel from "@/components/game/DayPanel";
+import GameLog from "@/components/game/GameLog";
 import PublicNoticeItem from "@/components/game/PublicNoticeItem";
-import { formatPublicNotice } from "@/lib/games/public-notice";
+import { getHeadlines } from "@/lib/games/public-notice";
 import { getRoundTableVote } from "@/lib/games/vote-state";
 
 type Props = {
   phase: string;
+  dayNumber: number;
   publicView?: PublicGameView;
   privateView?: PlayerPrivateView | null;
   currentPlayerId?: string;
   isMyTurn: boolean;
   pendingActionId: string;
   nominationError: string;
+  onOpenRole: () => void;
   onAction: (action: PlayerPrivateView["actions"][number]) => void;
 };
 
 export default function TownView({
   phase,
+  dayNumber,
   publicView,
   privateView,
   currentPlayerId,
   isMyTurn,
   pendingActionId,
   nominationError,
+  onOpenRole,
   onAction,
 }: Props) {
   const dayActions =
@@ -33,52 +38,53 @@ export default function TownView({
       ? (privateView?.actions.filter(
           (action) =>
             action.command.type === "NOMINATE" ||
-            action.command.type === "VOTE" ||
-            action.command.type === "ADVANCE_VOTE" ||
-            action.command.type === "ADVANCE_NOMINATION" ||
-            action.command.type === "OPEN_NOMINATIONS" ||
-            action.command.type === "CLOSE_NOMINATIONS",
+            action.command.type === "VOTE",
         ) ?? [])
       : [];
   const roundTableVote = getRoundTableVote(publicView);
-  const latestNotice = publicView?.notices.at(-1);
-  const latestEvent = latestNotice ? formatPublicNotice(latestNotice) : null;
+  const notices = publicView?.notices ?? [];
+  const headlines = getHeadlines(notices, phase);
+  const isNews = phase === "day" && publicView?.dayStage === "discussion";
+  const isVoting = publicView?.nominationStage === "voting";
+  const block = publicView?.executionBlock ? (
+    <section className="panel">
+      <p className="eyebrow">On the block</p>
+      <h2 className="section-title">{publicView.executionBlock.nomineeName}</h2>
+      <p className="muted small" style={{ margin: 0 }}>
+        {publicView.executionBlock.votes} votes · a later nominee needs more.
+      </p>
+    </section>
+  ) : publicView?.executionBlockTied ? (
+    <p role="status" className="panel">
+      Vote tied. No one on the block.
+    </p>
+  ) : null;
 
   return (
     <>
-      {publicView?.nominationStage !== "voting" &&
-        Boolean(publicView?.notices?.length) && (
-          <details className="panel">
-            <summary className="event-summary">
-              <span className="event-summary__content">
-                <span>Night &amp; day</span>
-                {latestEvent && (
-                  <span className="event-summary__latest">
-                    {[latestEvent.action, latestEvent.detail]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                )}
-              </span>
-            </summary>
-            <ul className="event-list" aria-label="Events, newest first">
-              {[...(publicView?.notices ?? [])]
-                .slice(0, -1)
-                .reverse()
-                .map((notice, index) => (
-                  <PublicNoticeItem
-                    key={index + "-" + notice}
-                    notice={notice}
-                  />
-                ))}
+      {!isVoting && notices.length > 0 && (
+        <div className={"town-notice" + (isNews ? " town-notice--new" : "")}>
+          <div role="status">
+            <ul className="log">
+              {headlines.map((notice) => (
+                <PublicNoticeItem key={notice} notice={notice} />
+              ))}
             </ul>
+          </div>
+          <details key={phase + dayNumber}>
+            <summary className="event-summary town-notice__toggle">
+              Game log
+            </summary>
+            <GameLog notices={notices} dayNumber={dayNumber} />
           </details>
-        )}
+        </div>
+      )}
+      {!isVoting && block}
       {phase === "night" ? (
-        <section className="panel panel--now night-alert">
-          <CircleAlert size={24} aria-hidden="true" />
-          <p>Check My role to see if you have a night action.</p>
-        </section>
+        <button type="button" className="btn btn--full" onClick={onOpenRole}>
+          Check My role to see if you have a night action.
+          <ChevronRight size={20} className="flex-none" aria-hidden="true" />
+        </button>
       ) : (
         <DayPanel
           publicView={publicView}
@@ -91,25 +97,9 @@ export default function TownView({
         />
       )}
 
-      {publicView?.executionBlock && (
-        <section className="panel">
-          <span className="status status--accent">On the block</span>
-          <h2 className="section-title" style={{ marginTop: 10 }}>
-            {publicView.executionBlock.nomineeName}
-          </h2>
-          <p className="muted">
-            {publicView.executionBlock.votes} votes · a later nominee needs
-            more.
-          </p>
-        </section>
-      )}
-      {publicView?.executionBlockTied && (
-        <p role="status" className="panel">
-          Vote tied. No one on the block.
-        </p>
-      )}
+      {isVoting && block}
 
-      <section className="panel">
+      <section className="section">
         <TitleWithInfo
           title="Around the table"
           infoLabel="About seating"

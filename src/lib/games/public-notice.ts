@@ -88,3 +88,20 @@ export function formatPublicNotice(notice: string): PublicNoticeDisplay {
 
   return { action: null, detail: notice };
 }
+
+export function splitPublicNotices(notices: string[]) {
+  const dawn = Math.max(
+    0,
+    notices.indexOf("The town gathers. Discussion begins."),
+  );
+  return { night: notices.slice(0, dawn), day: notices.slice(dawn) };
+}
+
+export function getHeadlines(notices: string[], phase: string) {
+  const { night, day } = splitPublicNotices(notices);
+  return phase === "day"
+    ? night.filter((notice) =>
+        /died during the night\.$|returned to life overnight\.$/.test(notice),
+      )
+    : day.filter((notice) => /execut/.test(notice));
+}

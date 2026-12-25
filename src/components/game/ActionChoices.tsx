@@ -145,7 +145,7 @@ export default function ActionChoices({
           )}
           {characterPicker}
           {selected && validFirst === selfId && selfTargetWarning && (
-            <p className="alert" role="status" style={{ marginTop: 10 }}>
+            <p className="alert" role="status" style={{ marginTop: 12 }}>
               {selfTargetWarning}
             </p>
           )}

@@ -1,4 +1,4 @@
-import { LoaderCircle } from "lucide-react";
+import { Check, LoaderCircle } from "lucide-react";
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import { getMyVote } from "@/lib/games/vote-state";
 
@@ -41,6 +41,9 @@ export default function VotePanel({
       )}
       {!myVoteLocked && myVoteSeatIndex >= 0 && (
         <p className="vote-actions__status" role="status">
+          {myHandRaised && (
+            <Check className="mr-1 inline" size={18} aria-hidden="true" />
+          )}
           Your hand is <strong>{myHandRaised ? "up" : "down"}</strong>.{" "}
           {isMyTurn
             ? "Your seat is being counted now."

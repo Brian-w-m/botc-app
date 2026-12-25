@@ -1,3 +1,4 @@
+import { Skull } from "lucide-react";
 import Link from "next/link";
 import type { PublicGameView } from "@/domain/game/types";
 import RoleSprite from "@/components/RoleSprite";
@@ -10,9 +11,9 @@ type Props = {
 
 export default function FinishedGame({ code, publicView }: Props) {
   return (
-    <section className="panel panel--now">
+    <section className="section">
       <div role="status">
-        <h2 className="section-title">
+        <h2 className="section-title section-title--pixel">
           {publicView?.headline ?? "The game has ended"}
         </h2>
         <p className="section-subtitle">
@@ -21,10 +22,10 @@ export default function FinishedGame({ code, publicView }: Props) {
       </div>
       {Boolean(publicView?.notices?.length) && (
         <details style={{ marginTop: 16 }}>
-          <summary className="event-summary" style={{ fontSize: 16 }}>
+          <summary className="event-summary event-summary--pixel">
             How the last day ended
           </summary>
-          <ul className="event-list">
+          <ul className="log">
             {publicView?.notices.map((notice, index) => (
               <PublicNoticeItem key={index + notice} notice={notice} />
             ))}
@@ -41,8 +42,10 @@ export default function FinishedGame({ code, publicView }: Props) {
               <div className="list-row__main">
                 <span className="list-row__name">{player.displayName}</span>
                 <span className="muted small">
-                  {player.roleName} · {player.team}
-                  {player.alive ? "" : " · dead"}
+                  {player.roleName} ·{" "}
+                  <span className={"team-tag--" + player.team.toLowerCase()}>
+                    {player.team}
+                  </span>
                 </span>
                 {player.believedAs && (
                   <span className="muted small" style={{ display: "block" }}>
@@ -50,6 +53,12 @@ export default function FinishedGame({ code, publicView }: Props) {
                   </span>
                 )}
               </div>
+              {!player.alive && (
+                <span className="dead-label">
+                  <Skull size={16} aria-hidden="true" />
+                  Dead
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -57,7 +66,7 @@ export default function FinishedGame({ code, publicView }: Props) {
       <Link
         href={"/room/" + code}
         className="btn btn--full"
-        style={{ marginTop: 20 }}
+        style={{ marginTop: 24 }}
       >
         Return to lobby
       </Link>

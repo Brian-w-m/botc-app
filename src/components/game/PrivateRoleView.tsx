@@ -1,7 +1,7 @@
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import ActionChoices from "@/components/game/ActionChoices";
 import AbilityNote from "@/components/AbilityNote";
-import RoleSprite from "@/components/RoleSprite";
+import RoleHeading from "@/components/game/RoleHeading";
 
 type Props = {
   phase: string;
@@ -20,7 +20,7 @@ function PrivateInformation({ value }: { value: string }) {
   return (
     <>
       <span>Grimoire</span>
-      <ul className="list" style={{ marginTop: 10 }}>
+      <ul className="list" style={{ marginTop: 12 }}>
         {value
           .slice("Grimoire: ".length)
           .split("; ")
@@ -57,6 +57,9 @@ export default function PrivateRoleView({
         action.command.type !== "OPEN_NOMINATIONS" &&
         action.command.type !== "CLOSE_NOMINATIONS",
     ) ?? [];
+  const needsNightChoice =
+    phase === "night" &&
+    roleActions.some((action) => action.command.type === "NIGHT_CHOOSE");
   const slayerClaimActions =
     phase === "day"
       ? (privateView?.actions.filter(
@@ -73,13 +76,9 @@ export default function PrivateRoleView({
           (action) => action.command.type === "DAY_ROLE_CLAIM",
         ) ?? [])
       : [];
-  const longestRoleWord =
-    privateView?.role.name
-      .split(" ")
-      .reduce((longest, word) => Math.max(longest, word.length), 0) ?? 0;
 
   return (
-    <section className="panel">
+    <section className="section">
       {!privateView ? (
         <h2 className="section-title">Waiting for your role</h2>
       ) : !canShowRole ? (
@@ -89,7 +88,7 @@ export default function PrivateRoleView({
           </p>
           <button
             className="btn btn--full"
-            style={{ marginTop: 18 }}
+            style={{ marginTop: 16 }}
             onClick={onReveal}
           >
             Reveal my role
@@ -97,44 +96,19 @@ export default function PrivateRoleView({
         </>
       ) : (
         <>
-          <div className="icon-frame icon-frame--large">
-            <RoleSprite roleName={privateView.role.name} size={88} />
-          </div>
-          <h2
-            className={
-              "private-role-name" +
-              (longestRoleWord >= 12
-                ? " private-role-name--very-long"
-                : longestRoleWord >= 10
-                  ? " private-role-name--long"
-                  : "")
-            }
-          >
-            {privateView.role.name}
-          </h2>
-          <p
-            className={
-              "team-tag team-tag--" + privateView.role.team.toLowerCase()
-            }
-          >
-            {privateView.role.team}
-          </p>
-          {phase === "night" &&
-            roleActions.some(
-              (action) => action.command.type === "NIGHT_CHOOSE",
-            ) && (
-              <p className="status status--accent" style={{ marginTop: 14 }}>
-                Action needed now
-              </p>
-            )}
+          <RoleHeading role={privateView.role} />
           <div className="divider" />
           <p className="ability-text">{privateView.role.ability}</p>
           <AbilityNote ability={privateView.role.ability} />
           {roleActions.length > 0 && (
             <div
-              className={phase === "night" ? "panel panel--now" : ""}
-              style={{ marginTop: 22 }}
+              className={
+                needsNightChoice ? "panel role-action" : "role-section"
+              }
             >
+              {needsNightChoice && (
+                <h3 className="action-title">Action needed now</h3>
+              )}
               <ActionChoices
                 actions={roleActions}
                 players={players}
@@ -150,8 +124,22 @@ export default function PrivateRoleView({
               />
             </div>
           )}
+          {phase === "night" && !needsNightChoice && (
+            <div className="role-section" role="status">
+              <h3 className="role-section__title">
+                {privateView.mayActAtNight
+                  ? "No action needed right now"
+                  : "No night action"}
+              </h3>
+              <p className="muted small" style={{ margin: 0 }}>
+                {privateView.mayActAtNight
+                  ? "If you need to do something tonight, it will appear here."
+                  : "You don't need to do anything at night."}
+              </p>
+            </div>
+          )}
           {gossipClaimActions.length > 0 && (
-            <details className="panel" style={{ marginTop: 22 }}>
+            <details className="role-section">
               <summary className="event-summary">Claim Gossip</summary>
               <div style={{ marginTop: 16 }}>
                 <ActionChoices
@@ -165,7 +153,7 @@ export default function PrivateRoleView({
             </details>
           )}
           {slayerClaimActions.length > 0 && (
-            <details className="panel" style={{ marginTop: 22 }}>
+            <details className="role-section">
               <summary className="event-summary">
                 {cannibalAbilityActions
                   ? "Claim Slayer (optional)"
@@ -192,11 +180,9 @@ export default function PrivateRoleView({
             </details>
           )}
           {privateView.information.length > 0 && (
-            <section className="panel panel--now" style={{ marginTop: 22 }}>
-              <h3 className="section-title" style={{ fontSize: 21 }}>
-                Information received
-              </h3>
-              <ul className="notice-list" style={{ marginTop: 12 }}>
+            <section className="role-section">
+              <h3 className="role-section__title">Information received</h3>
+              <ul className="notice-list">
                 {[...privateView.information].reverse().map((info, index) => (
                   <li key={index + "-" + info}>
                     <PrivateInformation value={info} />
@@ -207,8 +193,8 @@ export default function PrivateRoleView({
           )}
           <button
             type="button"
-            className="btn btn--full"
-            style={{ marginTop: 18 }}
+            className="btn btn--secondary btn--full"
+            style={{ marginTop: 16 }}
             onClick={onHide}
           >
             Hide my role

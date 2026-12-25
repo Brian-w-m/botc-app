@@ -1645,6 +1645,11 @@ export function createClocktowerScript({
                   : "Choose a player to nominate. The top vote getter is executed when nominations close.";
     }
     const projectedInfo = isCannibal ? info.map(projectCannibalInfo) : info;
+    // Uses the role the player sees, so it can't reveal a Drunk or Lunatic.
+    const shownRoleHooks = roleHooks.get(p.role);
+    const mayActAtNight =
+      p.role === "cannibal" ||
+      Boolean(shownRoleHooks?.nightChoice ?? shownRoleHooks?.nightChoiceFor);
     return {
       role: {
         id: p.role,
@@ -1654,6 +1659,7 @@ export function createClocktowerScript({
           ? `${role.ability} You are not told which character's ability you have. Choices are shown without explanation, and information you receive is labeled “Your information” below.`
           : role.ability,
       },
+      mayActAtNight,
       information: isCannibal ? projectedInfo : [...new Set(projectedInfo)],
       prompt,
       actions,
