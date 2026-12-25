@@ -1664,6 +1664,7 @@ export function createClocktowerScript({
   }
   const ruleset: GameRuleset = {
     id,
+    name,
     version,
     minPlayers,
     maxPlayers,
