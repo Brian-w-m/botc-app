@@ -52,7 +52,7 @@ export default function CreateRoomPage() {
         </div>
       </header>
       <div className="app-container app-container--narrow">
-        <section className="panel">
+        <section className="section">
           <form onSubmit={createRoom}>
             <div className="field-group">
               <label htmlFor="hostName" className="field-label">
