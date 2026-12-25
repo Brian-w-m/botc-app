@@ -1,13 +1,13 @@
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import ActionChoices from "@/components/game/ActionChoices";
 import Countdown from "@/components/game/Countdown";
+import TitleWithInfo from "@/components/TitleWithInfo";
 import VotePanel from "@/components/game/VotePanel";
 import VoteTimer from "@/components/game/VoteTimer";
 
 type Action = PlayerPrivateView["actions"][number];
 
 type Props = {
-  dayNumber: number;
   publicView?: PublicGameView;
   currentPlayerId?: string;
   dayActions: Action[];
@@ -18,7 +18,6 @@ type Props = {
 };
 
 export default function DayPanel({
-  dayNumber,
   publicView,
   currentPlayerId,
   dayActions,
@@ -66,14 +65,10 @@ export default function DayPanel({
         (publicView?.nominationStage === "voting" ? " panel--voting" : "")
       }
     >
-      {publicView?.nominationStage !== "voting" && (
-        <span className="ribbon">Day {dayNumber}</span>
-      )}
       {publicView?.nominationStage === "voting" &&
       publicView.currentNomination ? (
         <div className="vote-panel__heading">
           <div>
-            <p className="eyebrow">Vote in progress</p>
             <h2 className="section-title">
               Voting on {publicView.currentNomination.nomineeName}
             </h2>
@@ -86,13 +81,20 @@ export default function DayPanel({
             <VoteTimer deadline={publicView.voteTurnEndsAt} />
           ) : null}
         </div>
+      ) : publicView?.dayStage === "discussion" ? (
+        <TitleWithInfo
+          title={dayTitle}
+          infoLabel="About discussion"
+          info="Nominations open when the timer ends."
+        />
+      ) : publicView?.nominationStage === "accusation-defense" ? (
+        <TitleWithInfo
+          title={dayTitle}
+          infoLabel="About accusation and defence"
+          info="The nominator can make an accusation and the nominee can respond."
+        />
       ) : (
         <h2 className="section-title">{dayTitle}</h2>
-      )}
-      {publicView?.dayStage === "discussion" && (
-        <p className="section-subtitle">
-          Nominations open when the timer ends.
-        </p>
       )}
       {publicView?.nominationStage === "voting" && (
         <VotePanel
@@ -128,16 +130,8 @@ export default function DayPanel({
               </p>
             </>
           )}
-          {publicView.nominationStage === "accusation-defense" && (
-            <p className="muted">
-              The nominator can make an accusation and the nominee can respond.
-            </p>
-          )}
           {publicView.nominationStage === "vote-countdown" && (
-            <p className="muted">
-              Voting starts when the five-second buffer ends. You can raise or
-              lower your hand now.
-            </p>
+            <p className="muted">You can raise or lower your hand now.</p>
           )}
         </div>
       )}
@@ -157,9 +151,6 @@ export default function DayPanel({
                 {action.label}
               </button>
             ))}
-            <p className="muted small">
-              Votes are counted clockwise after the buffer.
-            </p>
           </div>
         )}
       {nominationActions.length > 0 && (

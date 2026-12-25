@@ -6,28 +6,24 @@ import PublicNoticeItem from "@/components/game/PublicNoticeItem";
 type Props = {
   code: string;
   publicView?: PublicGameView;
-  showFinalRoles: boolean;
-  onRevealRoles: () => void;
 };
 
-export default function FinishedGame({
-  code,
-  publicView,
-  showFinalRoles,
-  onRevealRoles,
-}: Props) {
+export default function FinishedGame({ code, publicView }: Props) {
   return (
-    <section className="panel panel--now" role="status">
-      <span className="ribbon">The end</span>
-      <h2 className="section-title">
-        {publicView?.headline ?? "The game has ended"}
-      </h2>
-      <p className="section-subtitle">
-        {publicView?.endReason ?? "The final roles are now public."}
-      </p>
+    <section className="panel panel--now">
+      <div role="status">
+        <h2 className="section-title">
+          {publicView?.headline ?? "The game has ended"}
+        </h2>
+        <p className="section-subtitle">
+          {publicView?.endReason ?? "The final roles are now public."}
+        </p>
+      </div>
       {Boolean(publicView?.notices?.length) && (
         <details style={{ marginTop: 16 }}>
-          <summary className="summary-label">How the last day ended</summary>
+          <summary className="event-summary" style={{ fontSize: 16 }}>
+            How the last day ended
+          </summary>
           <ul className="event-list">
             {publicView?.notices.map((notice, index) => (
               <PublicNoticeItem key={index + notice} notice={notice} />
@@ -35,16 +31,7 @@ export default function FinishedGame({
           </ul>
         </details>
       )}
-      {!showFinalRoles && publicView?.revealedRoles && (
-        <button
-          className="btn btn--secondary btn--full"
-          style={{ marginTop: 20 }}
-          onClick={onRevealRoles}
-        >
-          Reveal all roles
-        </button>
-      )}
-      {showFinalRoles && publicView?.revealedRoles && (
+      {publicView?.revealedRoles && (
         <ul className="list" style={{ marginTop: 20 }}>
           {publicView.revealedRoles.map((player) => (
             <li className="list-row" key={player.playerId}>

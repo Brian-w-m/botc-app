@@ -1,5 +1,6 @@
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import ActionChoices from "@/components/game/ActionChoices";
+import AbilityNote from "@/components/AbilityNote";
 import RoleSprite from "@/components/RoleSprite";
 
 type Props = {
@@ -79,24 +80,19 @@ export default function PrivateRoleView({
 
   return (
     <section className="panel">
-      <span className="ribbon">Private role</span>
       {!privateView ? (
-        <>
-          <h2 className="section-title">Waiting for your information</h2>
-          <p className="muted">
-            Your private role appears here when the game is ready.
-          </p>
-        </>
+        <h2 className="section-title">Waiting for your role</h2>
       ) : !canShowRole ? (
         <>
-          <h2 className="section-title">Only for your eyes</h2>
-          <p className="muted">Turn your screen away before revealing.</p>
+          <p className="section-subtitle">
+            Turn your screen away or cover it with your hand before you look.
+          </p>
           <button
             className="btn btn--full"
             style={{ marginTop: 18 }}
             onClick={onReveal}
           >
-            Reveal private view
+            Reveal my role
           </button>
         </>
       ) : (
@@ -133,31 +129,18 @@ export default function PrivateRoleView({
             )}
           <div className="divider" />
           <p className="ability-text">{privateView.role.ability}</p>
-          {phase === "night" && privateView.prompt && (
-            <div className="panel panel--now" style={{ marginTop: 22 }}>
-              <p className="eyebrow">What to do now</p>
-              <p style={{ margin: "8px 0 0" }}>{privateView.prompt}</p>
-            </div>
-          )}
+          <AbilityNote ability={privateView.role.ability} />
           {roleActions.length > 0 && (
             <div
               className={phase === "night" ? "panel panel--now" : ""}
               style={{ marginTop: 22 }}
             >
-              {phase === "night" && (
-                <h3
-                  className="section-title"
-                  style={{ fontSize: 21, marginBottom: 12 }}
-                >
-                  Make your choice
-                </h3>
-              )}
               <ActionChoices
                 actions={roleActions}
                 players={players}
                 onAction={onAction}
                 busy={busy}
-                label="Choose a player"
+                label="Player"
                 selfId={currentPlayerId}
                 selfTargetWarning={
                   privateView.role.name === "Imp"
@@ -176,7 +159,7 @@ export default function PrivateRoleView({
                   players={players}
                   onAction={onAction}
                   busy={busy}
-                  label="Choose a player to make a statement about"
+                  label="Who is your statement about?"
                 />
               </div>
             </details>
@@ -194,7 +177,7 @@ export default function PrivateRoleView({
                 {cannibalAbilityActions
                   ? "Your shot is announced to the table. If your ability works and you choose the Demon, they die."
                   : privateView.role.id === "slayer"
-                    ? "Once per game during the day, publicly choose a player; the Demon dies if chosen."
+                    ? privateView.role.ability
                     : "Anyone can claim Slayer during the day. Your shot is announced to the table; only a real Slayer can kill."}
               </p>
               <div style={{ marginTop: 16 }}>
@@ -203,7 +186,7 @@ export default function PrivateRoleView({
                   players={players}
                   onAction={onAction}
                   busy={busy}
-                  label="Choose a target"
+                  label="Player"
                 />
               </div>
             </details>
@@ -228,7 +211,7 @@ export default function PrivateRoleView({
             style={{ marginTop: 18 }}
             onClick={onHide}
           >
-            Hide private view
+            Hide my role
           </button>
         </>
       )}

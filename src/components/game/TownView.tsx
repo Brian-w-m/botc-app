@@ -1,5 +1,7 @@
+import { CircleAlert } from "lucide-react";
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import RoundTable from "@/components/RoundTable";
+import TitleWithInfo from "@/components/TitleWithInfo";
 import DayPanel from "@/components/game/DayPanel";
 import PublicNoticeItem from "@/components/game/PublicNoticeItem";
 import { formatPublicNotice } from "@/lib/games/public-notice";
@@ -7,7 +9,6 @@ import { getRoundTableVote } from "@/lib/games/vote-state";
 
 type Props = {
   phase: string;
-  dayNumber: number;
   publicView?: PublicGameView;
   privateView?: PlayerPrivateView | null;
   currentPlayerId?: string;
@@ -19,7 +20,6 @@ type Props = {
 
 export default function TownView({
   phase,
-  dayNumber,
   publicView,
   privateView,
   currentPlayerId,
@@ -75,14 +75,12 @@ export default function TownView({
           </details>
         )}
       {phase === "night" ? (
-        <section className="panel">
-          <span className="ribbon">Night {dayNumber + 1}</span>
-          <h2 className="section-title">The village sleeps</h2>
-          <p className="section-subtitle">Keep your phone nearby.</p>
+        <section className="panel panel--now night-alert">
+          <CircleAlert size={24} aria-hidden="true" />
+          <p>Check My role to see if you have a night action.</p>
         </section>
       ) : (
         <DayPanel
-          dayNumber={dayNumber}
           publicView={publicView}
           currentPlayerId={currentPlayerId}
           dayActions={dayActions}
@@ -111,13 +109,12 @@ export default function TownView({
         </p>
       )}
 
-      <section className="panel table-panel">
-        <h2 className="section-title">Around the table</h2>
-        <p className="section-subtitle">
-          {roundTableVote
-            ? "Follow the vote clockwise around the table."
-            : "Seats run clockwise from the top."}
-        </p>
+      <section className="panel">
+        <TitleWithInfo
+          title="Around the table"
+          infoLabel="About seating"
+          info="Seats run clockwise from the top. Votes are counted in the same direction."
+        />
         <RoundTable
           players={publicView?.players ?? []}
           currentPlayerId={currentPlayerId}

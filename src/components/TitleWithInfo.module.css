@@ -1,0 +1,35 @@
+.container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.trigger {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-block: -5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.bubble {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 calc(100% + 6px);
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--frame);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 40%);
+}
+
+.bubble--below {
+  inset: calc(100% + 6px) 0 auto;
+}

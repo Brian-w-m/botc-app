@@ -144,12 +144,6 @@ export default function ActionChoices({
             </div>
           )}
           {characterPicker}
-          {selected && (
-            <p className="field-help" style={{ marginTop: 12 }}>
-              Selected: {playerName(validFirst)}
-              {needsSecond ? ` and ${playerName(validSecond)}` : ""}
-            </p>
-          )}
           {selected && validFirst === selfId && selfTargetWarning && (
             <p className="alert" role="status" style={{ marginTop: 10 }}>
               {selfTargetWarning}
@@ -161,13 +155,7 @@ export default function ActionChoices({
             disabled={busy || !selected}
             onClick={() => selected && onAction(selected)}
           >
-            {selected
-              ? needsSecond
-                ? "Confirm both choices"
-                : "Confirm choice"
-              : validFirst && characterActions.length
-                ? "Choose a character"
-                : "Choose a player"}
+            {needsSecond ? "Confirm both choices" : "Confirm choice"}
           </button>
         </div>
       )}

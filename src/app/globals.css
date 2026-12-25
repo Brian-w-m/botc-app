@@ -228,6 +228,17 @@ a {
   border-color: var(--accent);
 }
 
+.night-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.night-alert svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
 .role-introduction .panel {
   margin-top: 4px;
 }
@@ -669,10 +680,6 @@ a {
     width: 36px;
     height: 36px;
   }
-}
-
-.table-panel {
-  overflow: hidden;
 }
 
 .notice-list {
