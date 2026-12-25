@@ -22,6 +22,7 @@ export interface PublicGameView {
     displayName: string;
     alive: boolean;
     hasGhostVote: boolean;
+    isBot?: boolean;
   }>;
   currentNomination: {
     nomineeId: string;

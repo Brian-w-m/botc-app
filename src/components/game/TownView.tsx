@@ -1,7 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import RoundTable from "@/components/RoundTable";
-import TitleWithInfo from "@/components/TitleWithInfo";
 import DayPanel from "@/components/game/DayPanel";
 import GameLog from "@/components/game/GameLog";
 import PublicNoticeItem from "@/components/game/PublicNoticeItem";
@@ -41,7 +40,16 @@ export default function TownView({
             action.command.type === "VOTE",
         ) ?? [])
       : [];
-  const roundTableVote = getRoundTableVote(publicView);
+  const pendingAction = dayActions.find(({ id }) => id === pendingActionId);
+  const roundTableVote = getRoundTableVote(
+    publicView,
+    pendingAction?.command.type === "VOTE"
+      ? {
+          playerId: currentPlayerId,
+          handUp: pendingAction.command.vote === true,
+        }
+      : undefined,
+  );
   const notices = publicView?.notices ?? [];
   const headlines = getHeadlines(notices, phase);
   const isVoting = publicView?.nominationStage === "voting";
@@ -99,15 +107,10 @@ export default function TownView({
       {isVoting && block}
 
       <section className="section">
-        <TitleWithInfo
-          title="Around the table"
-          infoLabel="About seating"
-          info="Seats run clockwise from the top. Votes are counted in the same direction."
-        />
+        <h2 className="sr-only">Around the table</h2>
         <RoundTable
           players={publicView?.players ?? []}
           currentPlayerId={currentPlayerId}
-          highlightedPlayerId={publicView?.highlightedPlayerId}
           vote={roundTableVote}
         />
       </section>
