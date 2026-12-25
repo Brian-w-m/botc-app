@@ -1,18 +1,31 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
+import { BookOpen, ChevronDown } from "lucide-react";
 import { scriptOptions } from "@/lib/games/script-options";
 import styles from "./ScriptMenu.module.css";
 
 export default function ScriptMenu() {
+  const [opensRight, setOpensRight] = useState(false);
+
   return (
     <details className={styles.menu}>
       <summary
-        className={`status ${styles.trigger}`}
+        className={`btn btn--secondary btn--small ${styles.trigger}`}
         aria-label="Browse scripts"
+        onClick={(event) => {
+          const { left, right } = event.currentTarget.getBoundingClientRect();
+          setOpensRight(left + right < window.innerWidth);
+        }}
       >
+        <BookOpen size={18} aria-hidden="true" />
         Scripts
-        <span aria-hidden="true">▾</span>
+        <ChevronDown size={18} aria-hidden="true" />
       </summary>
-      <ul className={styles.options}>
+      <ul
+        className={`${styles.options} ${opensRight ? styles["options--right"] : ""}`}
+      >
         {Object.entries(scriptOptions).map(([id, option]) => (
           <li key={id}>
             <Link href={`/scripts/${id}`} className={styles.option}>
