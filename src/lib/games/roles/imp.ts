@@ -6,7 +6,7 @@ export const imp: RoleDefinition = {
   name: "Imp",
   team: "Demon",
   ability:
-    "Each night choose a player to kill. You may choose yourself to pass the Demon role to a Minion.",
+    "Each night*, choose a player: they die. If you kill yourself this way, a Minion becomes the Imp.",
   repeat: true,
 };
 
@@ -44,7 +44,7 @@ export const impHooks: RoleHooks = {
             s.queue.unshift({ playerId: next.id, kind: "new-imp-info" });
           } else {
             s.winner = "Good";
-            s.endReason = "The Imp died without a successor. Good wins.";
+            s.endReason = "The Imp died without a successor.";
             s.phase = "finished";
             s.notices.push(`${p.name} died during the night.`);
           }

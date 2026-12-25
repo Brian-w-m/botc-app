@@ -7,7 +7,7 @@ export const devilsAdvocate: RoleDefinition = {
   name: "Devil’s Advocate",
   team: "Minion",
   ability:
-    "Pick a living player each night, changing targets from the previous night. They survive execution the following day.",
+    "Each night, choose a living player (different to last night): if executed tomorrow, they don't die.",
 };
 
 export const devilsAdvocateHooks: RoleHooks = {

@@ -6,7 +6,7 @@ export const poisoner: RoleDefinition = {
   name: "Poisoner",
   team: "Minion",
   ability:
-    "Each night choose a player; their ability fails until tomorrow night.",
+    "Each night, choose a player: they are poisoned tonight and tomorrow day.",
   repeat: true,
 };
 

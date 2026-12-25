@@ -5,7 +5,7 @@ export const washerwoman: RoleDefinition = {
   id: "washerwoman",
   name: "Washerwoman",
   team: "Townsfolk",
-  ability: "At the start, learn two players; one is a named Townsfolk.",
+  ability: "You start knowing that 1 of 2 players is a particular Townsfolk.",
   first: true,
 };
 

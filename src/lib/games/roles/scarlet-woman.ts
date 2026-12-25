@@ -4,5 +4,6 @@ export const scarletWoman: RoleDefinition = {
   id: "scarlet-woman",
   name: "Scarlet Woman",
   team: "Minion",
-  ability: "If the Demon dies with at least five alive, become the Demon.",
+  ability:
+    "If there are 5 or more players alive & the Demon dies, you become the Demon. (Travellers don't count.)",
 };

@@ -7,7 +7,7 @@ export const moonchild: RoleDefinition = {
   name: "Moonchild",
   team: "Outsider",
   ability:
-    "When your death is announced, publicly name a living player. If they were good when chosen, they may die tonight.",
+    "When you learn that you died, publicly choose 1 alive player. Tonight, if it was a good player, they die.",
 };
 
 export const moonchildHooks: RoleHooks = {

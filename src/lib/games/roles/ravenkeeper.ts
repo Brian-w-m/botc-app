@@ -5,7 +5,8 @@ export const ravenkeeper: RoleDefinition = {
   id: "ravenkeeper",
   name: "Ravenkeeper",
   team: "Townsfolk",
-  ability: "If killed at night, choose a player and learn their character.",
+  ability:
+    "If you die at night, you are woken to choose a player: you learn their character.",
   repeat: true,
 };
 

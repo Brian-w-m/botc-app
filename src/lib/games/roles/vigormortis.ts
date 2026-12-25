@@ -7,7 +7,7 @@ export const vigormortis: RoleDefinition = {
   team: "Demon",
   outsiderAdjustment: -1,
   ability:
-    "Each night, choose a player: they die. Minions you kill keep their ability & poison 1 Townsfolk neighbor. [-1 Outsider]",
+    "Each night*, choose a player: they die. Minions you kill keep their ability & poison 1 Townsfolk neighbor. [-1 Outsider]",
   repeat: true,
 };
 

@@ -5,7 +5,7 @@ export const fool: RoleDefinition = {
   id: "fool",
   name: "Fool",
   team: "Townsfolk",
-  ability: "Survive the first death that would otherwise kill you.",
+  ability: "The 1st time you die, you don't.",
 };
 
 export const foolHooks: RoleHooks = {

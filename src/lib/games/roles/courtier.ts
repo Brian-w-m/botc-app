@@ -6,7 +6,7 @@ export const courtier: RoleDefinition = {
   name: "Courtier",
   team: "Townsfolk",
   ability:
-    "Once per game at night, choose a character to make drunk for three nights and days.",
+    "Once per game, at night, choose a character: they are drunk for 3 nights & 3 days.",
 };
 
 export const courtierHooks: RoleHooks = {

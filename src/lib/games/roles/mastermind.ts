@@ -6,7 +6,7 @@ export const mastermind: RoleDefinition = {
   name: "Mastermind",
   team: "Minion",
   ability:
-    "If an execution kills the last Demon, play one more day. Evil wins only if a good player is executed on that day.",
+    "If the Demon dies by execution (ending the game), play for 1 more day. If a player is then executed, their team loses.",
 };
 
 export const mastermindHooks: RoleHooks = {

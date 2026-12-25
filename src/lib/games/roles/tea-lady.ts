@@ -6,7 +6,7 @@ export const teaLady: RoleDefinition = {
   id: "tea-lady",
   name: "Tea Lady",
   team: "Townsfolk",
-  ability: "Keep both living neighbors safe from death while both are good.",
+  ability: "If both your alive neighbors are good, they can't die.",
 };
 
 export const teaLadyHooks: RoleHooks = {

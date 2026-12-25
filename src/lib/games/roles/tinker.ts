@@ -5,8 +5,7 @@ export const tinker: RoleDefinition = {
   id: "tinker",
   name: "Tinker",
   team: "Outsider",
-  ability:
-    "The Storyteller may cause your death without another player's attack.",
+  ability: "You might die at any time.",
 };
 
 export const tinkerHooks: RoleHooks = {

@@ -38,13 +38,12 @@ export default function ScriptSetup({
 
   return (
     <section className="panel" aria-labelledby="setup-heading">
-      <span className="ribbon">Player setup</span>
-      <h2 id="setup-heading" className="section-title">
-        Seats at the table
+      <h2 id="setup-heading" className="ribbon">
+        Player setup
       </h2>
       <p className="section-subtitle">
-        Choose a player count to see the base team mix, before character
-        effects. These counts do not reveal the characters in your game.
+        The number of players decides how many of each character type are in the
+        game. Townsfolk and Outsiders are good. Minions and the Demon are evil.
       </p>
       <div className="field-group" style={{ marginTop: 18 }}>
         <label className="field-label" htmlFor="setup-count">
@@ -74,7 +73,9 @@ export default function ScriptSetup({
           </li>
         ))}
       </ul>
-      <p className="muted small">{setupNote}</p>
+      <p className="muted small">
+        Some characters change these numbers. {setupNote}
+      </p>
     </section>
   );
 }

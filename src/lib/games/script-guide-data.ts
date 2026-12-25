@@ -21,7 +21,7 @@ export function getScriptGuideData(scriptId?: string | null) {
       roles: badMoonRisingRoles,
       counts: badMoonRisingSetupCounts,
       setupNote:
-        "If the Godfather is in play, the setup has one more or one fewer Outsider.",
+        "The Godfather adds or removes one Outsider, and the number of Townsfolk changes to match.",
     };
   }
   if (scriptId === MADNESS_BREWING_RULESET_ID) {
@@ -30,7 +30,7 @@ export function getScriptGuideData(scriptId?: string | null) {
       roles: madnessBrewingRoles,
       counts: madnessBrewingSetupCounts,
       setupNote:
-        "The Baron adds two Outsiders; Fang Gu adds one Outsider; Vigormortis removes one Outsider.",
+        "The Baron adds two Outsiders, the Fang Gu adds one and the Vigormortis removes one. The number of Townsfolk changes to match.",
     };
   }
   return {

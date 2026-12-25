@@ -7,7 +7,7 @@ export const chambermaid: RoleDefinition = {
   name: "Chambermaid",
   team: "Townsfolk",
   ability:
-    "Each night, check two other living players to learn how many woke for their own abilities.",
+    "Each night, choose 2 alive players (not yourself): you learn how many woke tonight due to their ability.",
 };
 
 export const chambermaidHooks: RoleHooks = {

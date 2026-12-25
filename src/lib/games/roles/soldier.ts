@@ -6,7 +6,7 @@ export const soldier: RoleDefinition = {
   id: "soldier",
   name: "Soldier",
   team: "Townsfolk",
-  ability: "The Demon cannot kill you at night.",
+  ability: "You are safe from the Demon.",
 };
 
 export const soldierHooks: RoleHooks = {

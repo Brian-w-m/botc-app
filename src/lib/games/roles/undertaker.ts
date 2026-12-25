@@ -5,7 +5,7 @@ export const undertaker: RoleDefinition = {
   id: "undertaker",
   name: "Undertaker",
   team: "Townsfolk",
-  ability: "After an execution, learn that player's character that night.",
+  ability: "Each night*, you learn which character died by execution today.",
   repeat: true,
 };
 

@@ -5,7 +5,8 @@ export const virgin: RoleDefinition = {
   id: "virgin",
   name: "Virgin",
   team: "Townsfolk",
-  ability: "The first Townsfolk to nominate you is executed immediately.",
+  ability:
+    "The 1st time you are nominated, if the nominator is a Townsfolk, they are executed immediately.",
   once: true,
 };
 

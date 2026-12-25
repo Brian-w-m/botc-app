@@ -7,7 +7,7 @@ export const innkeeper: RoleDefinition = {
   name: "Innkeeper",
   team: "Townsfolk",
   ability:
-    "After the first night, choose two players to keep alive tonight. One becomes drunk until the following dusk.",
+    "Each night*, choose 2 players: they can't die tonight, but 1 is drunk until dusk.",
 };
 
 export const innkeeperHooks: RoleHooks = {

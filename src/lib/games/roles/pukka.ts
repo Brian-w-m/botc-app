@@ -6,7 +6,7 @@ export const pukka: RoleDefinition = {
   name: "Pukka",
   team: "Demon",
   ability:
-    "Each night, poison a player. The previous target dies and loses this poison.",
+    "Each night, choose a player: they are poisoned. The previously poisoned player dies then becomes healthy.",
 };
 
 const resolvePreviousVictim: NonNullable<RoleHooks["onNightWakeBlocked"]> = ({
