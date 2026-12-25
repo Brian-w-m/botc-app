@@ -50,28 +50,11 @@ export default function RoomPage({
             <Link href="/" className="text-link">
               ← Home
             </Link>
-            <div className="row" style={{ gap: 8 }}>
-              <span className="status">
-                {lobby?.game?.phase === "finished"
-                  ? "Game finished"
-                  : lobby?.game
-                    ? "Game in progress"
-                    : "Gathering"}
-              </span>
-              <ScriptMenu />
-            </div>
+            <ScriptMenu />
           </div>
-          <p className="eyebrow" style={{ marginTop: 20 }}>
-            The Lantern Room
-          </p>
           <h1 className="page-title page-title--display">
-            {lobby?.game ? "Your table" : "Gather around"}
+            {!token && !loading ? "Take your seat" : "Gather around"}
           </h1>
-          <p className="page-subtitle">
-            {lobby
-              ? `${lobby.scriptName} · ${lobby.players.length} players`
-              : `Room ${code}`}
-          </p>
         </div>
       </header>
       <div className="app-container app-container--narrow">
@@ -102,7 +85,7 @@ export default function RoomPage({
               onStartGame={startGame}
             />
 
-            <section className="panel table-panel">
+            <section className="panel">
               <h2 className="section-title">Around the table</h2>
               <RoundTable
                 mode="lobby"
@@ -132,11 +115,9 @@ export default function RoomPage({
 
             {lobby.game?.phase === "finished" && (
               <section className="panel">
-                <span className="ribbon">Game ended</span>
                 <Link
                   href={"/room/" + code + "/play"}
                   className="btn btn--secondary btn--full"
-                  style={{ marginTop: 18 }}
                 >
                   See last result
                 </Link>
@@ -153,12 +134,6 @@ export default function RoomPage({
             )}
             {(!lobby.game || lobby.game.phase === "finished") && (
               <div style={{ marginTop: 24 }}>
-                {me?.is_host && (
-                  <p className="muted small">
-                    Share the result before leaving; the room may close if no
-                    host remains.
-                  </p>
-                )}
                 <button
                   onClick={() => void leaveRoom()}
                   disabled={leaveBusy}

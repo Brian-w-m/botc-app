@@ -29,10 +29,10 @@ export default function RoomPanel({
   onSelectRuleset,
   onStartGame,
 }: Props) {
-  const humanReady = lobby.players.filter(
-    (player) => !player.is_bot && player.is_ready,
+  const playerCount = lobby.players.length;
+  const readyCount = lobby.players.filter(
+    (player) => player.is_bot || player.is_ready,
   ).length;
-  const humanCount = lobby.players.filter((player) => !player.is_bot).length;
   const selectedRuleset = lobby.availableRulesets.find(
     (ruleset) => ruleset.id === selectedRulesetId,
   );
@@ -40,6 +40,10 @@ export default function RoomPanel({
     ? { min: selectedRuleset.minPlayers, max: selectedRuleset.maxPlayers }
     : lobby.rulesetPlayerRange;
   const selectedScriptAvailable = Boolean(selectedRuleset);
+  const minPlayers = selectedRulesetRange?.min ?? 5;
+  const maxPlayers = selectedRulesetRange?.max ?? 15;
+  const playersNeeded = minPlayers - playerCount;
+  const playersOver = playerCount - maxPlayers;
 
   return (
     <section className="panel">
@@ -63,19 +67,27 @@ export default function RoomPanel({
       <div className="row">
         <span>Players ready</span>
         <strong>
-          {humanReady} / {humanCount}
+          {readyCount} / {playerCount}
         </strong>
       </div>
       <p className="muted small" style={{ margin: "5px 0 0" }}>
-        {selectedRulesetRange?.min ?? 5}–{selectedRulesetRange?.max ?? 15} seats
+        {playersNeeded > 0
+          ? `${playersNeeded} more player${playersNeeded === 1 ? "" : "s"} needed (${minPlayers}–${maxPlayers})`
+          : playersOver > 0
+            ? `${playersOver} player${playersOver === 1 ? "" : "s"} too many (${minPlayers}–${maxPlayers})`
+            : `${minPlayers}–${maxPlayers} players`}
       </p>
+      {!me?.is_host && (
+        <div className="row" style={{ marginTop: 12 }}>
+          <span>Script</span>
+          <strong>{lobby.scriptName}</strong>
+        </div>
+      )}
       {me?.is_host && (!lobby.game || lobby.game.phase === "finished") && (
         <div style={{ marginTop: 20 }}>
           <div className="field-group" style={{ marginBottom: 16 }}>
             <label className="field-label" htmlFor="lobby-script">
-              {lobby.game?.phase === "finished"
-                ? "Script for next game"
-                : "Script"}
+              Script
             </label>
             <select
               id="lobby-script"
@@ -100,9 +112,9 @@ export default function RoomPanel({
               seatingBusy ||
               !selectedScriptAvailable ||
               !selectedRulesetRange ||
-              lobby.players.length < selectedRulesetRange.min ||
-              lobby.players.length > selectedRulesetRange.max ||
-              humanReady < humanCount
+              playerCount < selectedRulesetRange.min ||
+              playerCount > selectedRulesetRange.max ||
+              readyCount < playerCount
             }
           >
             {startBusy && <LoaderCircle className="animate-spin" size={18} />}
@@ -113,22 +125,6 @@ export default function RoomPanel({
           {!selectedScriptAvailable && (
             <p className="muted small">
               The selected script is unavailable on the server.
-            </p>
-          )}
-          {selectedRulesetRange &&
-            lobby.players.length < selectedRulesetRange.min && (
-              <p className="muted small">
-                Add {selectedRulesetRange.min - lobby.players.length} more seat
-                {selectedRulesetRange.min - lobby.players.length === 1
-                  ? ""
-                  : "s"}{" "}
-                to start.
-              </p>
-            )}
-          {humanReady < humanCount && (
-            <p className="muted small">
-              Waiting for {humanCount - humanReady} player
-              {humanCount - humanReady === 1 ? "" : "s"} to get ready.
             </p>
           )}
         </div>
