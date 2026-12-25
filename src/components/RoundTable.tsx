@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Ellipsis, X } from "lucide-react";
 import Villager, { type VillagerState } from "@/components/Villager";
 import { getTableLayout } from "@/lib/games/table-layout";
 import type { getRoundTableVote } from "@/lib/games/vote-state";
@@ -184,7 +184,7 @@ export default function RoundTable(props: Props) {
               canVote &&
               vote!.orderPlayerIds.indexOf(player.id) < vote!.seatsPassed;
             const isFirst = vote?.voterIds[0] === player.id;
-            const isLast = isNominee && canVote && !isFirst;
+            const isLast = vote?.voterIds.at(-1) === player.id && !isFirst;
             const description = [
               label,
               isYou && "You",
@@ -204,7 +204,7 @@ export default function RoundTable(props: Props) {
                     ? styles["roundtable__seat--muted"]
                     : "",
                   isYou ? styles["roundtable__seat--you"] : "",
-                  isNominee ? styles["roundtable__seat--nominee"] : "",
+                  seat.x < 50 ? styles["roundtable__seat--left"] : "",
                   isNow ? styles["roundtable__seat--now"] : "",
                 ]
                   .filter(Boolean)
@@ -232,12 +232,17 @@ export default function RoundTable(props: Props) {
                       <i />
                     </span>
                   )}
+                  {isNow && (
+                    <span aria-hidden="true">
+                      <span className={styles.roundtable__pointer} />
+                      <span className={styles.roundtable__ballot}>
+                        <Ellipsis fill="currentColor" />
+                      </span>
+                    </span>
+                  )}
                   {counted && (
                     <span
-                      className={
-                        styles.roundtable__ballot +
-                        (raised ? "" : " " + styles["roundtable__ballot--no"])
-                      }
+                      className={styles.roundtable__ballot}
                       aria-hidden="true"
                     >
                       {raised ? <Check /> : <X />}

@@ -122,30 +122,24 @@
 }
 
 .roundtable__seat--you .roundtable__name {
-  background: var(--text);
-  color: var(--bg);
-}
-
-.roundtable__seat--nominee .roundtable__name {
-  background: var(--demon);
-  color: var(--accent-text);
+  text-decoration: underline 2px;
+  text-underline-offset: 3px;
 }
 
 .roundtable__seat--now .roundtable__name {
   background: var(--accent);
   color: var(--accent-text);
+  text-decoration: none;
 }
 
 .roundtable__bubble,
-.roundtable__ballot,
-.roundtable__turn {
+.roundtable__ballot {
   position: absolute;
   border: calc(var(--art-pixel) * 2) solid #000;
-  background: var(--text);
-  color: #000;
 }
 
 .roundtable__bubble {
+  background: var(--text);
   top: 0;
   left: calc(var(--art-pixel) * 27);
   display: flex;
@@ -166,11 +160,18 @@
   left: calc(var(--art-pixel) * -13);
   width: calc(var(--art-pixel) * 19);
   height: calc(var(--art-pixel) * 19);
-}
-
-.roundtable__ballot--no {
   background: var(--raised);
   color: var(--text);
+}
+
+.roundtable__seat--left .roundtable__ballot {
+  right: calc(var(--art-pixel) * -13);
+  left: auto;
+}
+
+.roundtable__seat--now .roundtable__ballot {
+  background: var(--accent);
+  color: var(--accent-text);
 }
 
 .roundtable__ballot svg {
@@ -181,17 +182,52 @@
 }
 
 .roundtable__turn {
+  position: absolute;
   top: calc(var(--art-pixel) * 19);
-  left: calc(var(--art-pixel) * 28);
-  padding-inline: 2px;
+  left: calc(var(--art-pixel) * 34);
+  color: var(--muted);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.1;
 }
 
-.roundtable__seat--nominee .roundtable__turn {
-  left: calc(var(--art-pixel) * 23);
-  background: var(--demon);
+.roundtable__seat--left .roundtable__turn {
+  right: calc(var(--art-pixel) * 32);
+  left: auto;
+}
+
+.roundtable__pointer {
+  position: absolute;
+  top: calc(var(--art-pixel) * -10);
+  left: calc(var(--art-pixel) * 11);
+  width: calc(var(--art-pixel) * 14);
+  height: calc(var(--art-pixel) * 8);
+  background: var(--accent);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 25%,
+    86% 25%,
+    86% 50%,
+    71% 50%,
+    71% 75%,
+    57% 75%,
+    57% 100%,
+    43% 100%,
+    43% 75%,
+    29% 75%,
+    29% 50%,
+    14% 50%,
+    14% 25%,
+    0 25%
+  );
+}
+
+.roundtable__seat--now .roundtable__villager > svg {
+  filter: drop-shadow(var(--art-pixel) 0 var(--accent))
+    drop-shadow(calc(var(--art-pixel) * -1) 0 var(--accent))
+    drop-shadow(0 var(--art-pixel) var(--accent))
+    drop-shadow(0 calc(var(--art-pixel) * -1) var(--accent));
 }
 
 .roundtable__caption {
@@ -207,7 +243,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .roundtable__seat--now .roundtable__villager > svg {
+  .roundtable__pointer {
     animation: roundtable-bob 1s steps(2) infinite;
   }
 }

@@ -14,8 +14,7 @@ const SIDE_EDGE = 14.6;
 const TABLE_GAP = 2;
 
 function getRowHeight(playerCount: number) {
-  if (playerCount > 12) return 55;
-  if (playerCount > 8) return 62;
+  if (playerCount > 8) return 64;
   if (playerCount === 8) return 84;
   if (playerCount === 5) return 100;
   if (playerCount < 4) return 148;
