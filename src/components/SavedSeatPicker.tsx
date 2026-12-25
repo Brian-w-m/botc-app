@@ -67,7 +67,7 @@ export default function SavedSeatPicker({
       );
       if (results.some((result) => result.status === "rejected"))
         setError(
-          "Some saved seats could not be checked, so they are hidden. Try again when connected.",
+          "Some of your tables could not be checked, so they are hidden. Try again when connected.",
         );
       setChecking(false);
     });
@@ -131,21 +131,12 @@ export default function SavedSeatPicker({
   return (
     <section
       className={embedded ? "" : "panel"}
-      aria-label="Saved seats on this device"
+      aria-label="Your tables on this device"
     >
-      {!embedded && <span className="ribbon">Return to your table</span>}
-      <h3
-        className="section-title"
-        style={{ fontSize: 20, marginTop: embedded ? 0 : 14 }}
-      >
-        Continue a saved seat
-      </h3>
-      <p className="field-help">
-        Choose your own seat on this device. Each player’s role is private.
-      </p>
+      <h3 className="ribbon">Return to your table</h3>
       {checking && saved.length === 0 && (
         <p className="muted" role="status" style={{ marginTop: 12 }}>
-          Checking saved seats…
+          Checking your tables…
         </p>
       )}
       <ul className="list" style={{ marginTop: 12 }}>
