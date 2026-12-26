@@ -9,6 +9,7 @@ export type RoundTablePlayer = {
   displayName: string;
   alive?: boolean;
   hasGhostVote?: boolean;
+  ready?: boolean;
 };
 
 export type RoundTableVote = {
@@ -30,6 +31,30 @@ type Props = {
   vote?: RoundTableVote;
   highlightedPlayerId?: string | null;
 };
+
+function getBoardStyle(playerCount: number) {
+  if (playerCount > 12) return styles["roundtable__board--large"];
+  if (playerCount > 8) return styles["roundtable__board--medium"];
+  return styles["roundtable__board--compact"];
+}
+
+function getSeatState(player: RoundTablePlayer, mode: Props["mode"]) {
+  if (mode === "lobby")
+    return player.ready
+      ? { label: "Ready", style: styles["roundtable__seat--ready"] }
+      : { label: "Waiting", style: styles["roundtable__seat--waiting"] };
+  if (player.alive)
+    return { label: "Alive", style: styles["roundtable__seat--alive"] };
+  return player.hasGhostVote
+    ? {
+        label: "Dead, ghost vote available",
+        style: styles["roundtable__seat--ghost"],
+      }
+    : {
+        label: "Dead, ghost vote used",
+        style: styles["roundtable__seat--spent"],
+      };
+}
 
 export default function RoundTable({
   players,
@@ -74,13 +99,7 @@ export default function RoundTable({
       >
         <div
           className={
-            styles.roundtable__board +
-            " " +
-            (players.length > 12
-              ? styles["roundtable__board--large"]
-              : players.length > 8
-                ? styles["roundtable__board--medium"]
-                : styles["roundtable__board--compact"])
+            styles.roundtable__board + " " + getBoardStyle(players.length)
           }
         >
           <div className={styles.roundtable__ring} aria-hidden="true" />
@@ -140,25 +159,11 @@ export default function RoundTable({
                 orderIndex >= 0 && orderIndex < (vote?.seatsPassed ?? 0);
               const raised = vote?.raisedPlayerIds.includes(player.id) ?? false;
               const now = vote?.currentVoterId === player.id;
-              const ballotStatus = !vote
-                ? ""
-                : passed
-                  ? raised
-                    ? "Locked"
-                    : ""
-                  : raised
-                    ? "Hand up"
-                    : "";
-              const lifeStatus =
-                mode === "lobby"
-                  ? ""
-                  : player.alive
-                    ? "Alive"
-                    : player.hasGhostVote
-                      ? "Dead, ghost vote available"
-                      : "Dead, ghost vote used";
+              const raisedLabel = passed ? "Locked" : "Hand up";
+              const ballotStatus = raised ? raisedLabel : "";
+              const seat = getSeatState(player, mode);
               const seatDescription = [
-                lifeStatus,
+                seat.label,
                 ballotStatus,
                 currentPlayerId === player.id ? "You" : "",
                 vote?.nomineeId === player.id ? "Nominee" : "",
@@ -171,13 +176,7 @@ export default function RoundTable({
                   key={player.id}
                   className={[
                     styles.roundtable__seat,
-                    mode === "lobby"
-                      ? ""
-                      : player.alive
-                        ? styles["roundtable__seat--alive"]
-                        : player.hasGhostVote
-                          ? styles["roundtable__seat--ghost"]
-                          : styles["roundtable__seat--spent"],
+                    seat.style,
                     now || highlightedPlayerId === player.id
                       ? styles["roundtable__seat--now"]
                       : "",
@@ -233,7 +232,22 @@ export default function RoundTable({
           </ol>
         </div>
       </div>
-      {mode !== "lobby" && (
+      {mode === "lobby" ? (
+        <div className={styles.roundtable__legend} aria-hidden="true">
+          <span>
+            <i
+              className={`${styles.roundtable__key} ${styles["roundtable__seat--ready"]}`}
+            />
+            Ready
+          </span>
+          <span>
+            <i
+              className={`${styles.roundtable__key} ${styles["roundtable__seat--waiting"]}`}
+            />
+            Waiting
+          </span>
+        </div>
+      ) : (
         <div className={styles.roundtable__legend} aria-label="Seat colours">
           <span>
             <i

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Info } from "lucide-react";
 import styles from "./TitleWithInfo.module.css";
 
-const MIN_SPACE_ABOVE = 130;
+const MIN_SPACE_ABOVE = 270;
 
 type Props = {
   title: ReactNode;

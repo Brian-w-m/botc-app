@@ -10,9 +10,11 @@ type Props = {
   selectedRulesetId: string;
   scriptBusy: boolean;
   startBusy: boolean;
+  readyBusy: boolean;
   seatingBusy: boolean;
   onCopyCode: () => void;
   onSelectRuleset: (rulesetId: string) => void;
+  onToggleReady: () => void;
   onStartGame: () => void;
 };
 
@@ -24,11 +26,14 @@ export default function RoomPanel({
   selectedRulesetId,
   scriptBusy,
   startBusy,
+  readyBusy,
   seatingBusy,
   onCopyCode,
   onSelectRuleset,
+  onToggleReady,
   onStartGame,
 }: Props) {
+  const canSetUp = !lobby.game || lobby.game.phase === "finished";
   const playerCount = lobby.players.length;
   const readyCount = lobby.players.filter(
     (player) => player.is_bot || player.is_ready,
@@ -50,9 +55,7 @@ export default function RoomPanel({
       <div className="row row--wrap">
         <div>
           <p className="eyebrow">Room code</p>
-          <p className="code-text" style={{ fontSize: 32, margin: "6px 0 0" }}>
-            {code}
-          </p>
+          <p className="code-text code-text--large">{code}</p>
         </div>
         <button
           className="btn btn--secondary btn--small"
@@ -65,33 +68,25 @@ export default function RoomPanel({
       </div>
       <div className="divider" />
       <div className="row">
-        <span>Players ready</span>
-        <strong>
-          {readyCount} / {playerCount}
-        </strong>
-      </div>
-      <p className="muted small" style={{ margin: "5px 0 0" }}>
-        {playersNeeded > 0
-          ? `${playersNeeded} more player${playersNeeded === 1 ? "" : "s"} needed (${minPlayers}–${maxPlayers})`
-          : playersOver > 0
-            ? `${playersOver} player${playersOver === 1 ? "" : "s"} too many (${minPlayers}–${maxPlayers})`
-            : `${minPlayers}–${maxPlayers} players`}
-      </p>
-      {!me?.is_host && (
-        <div className="row" style={{ marginTop: 12 }}>
-          <span>Script</span>
-          <strong>{lobby.scriptName}</strong>
+        <div>
+          <p style={{ margin: 0 }}>
+            Players ready{" "}
+            <strong className="whitespace-nowrap">
+              {readyCount} / {playerCount}
+            </strong>
+          </p>
+          <p className="muted small" style={{ margin: "4px 0 0" }}>
+            {playersNeeded > 0
+              ? `${playersNeeded} more player${playersNeeded === 1 ? "" : "s"} needed (${minPlayers}–${maxPlayers})`
+              : playersOver > 0
+                ? `${playersOver} player${playersOver === 1 ? "" : "s"} too many (${minPlayers}–${maxPlayers})`
+                : `${minPlayers}–${maxPlayers} players`}
+          </p>
         </div>
-      )}
-      {me?.is_host && (!lobby.game || lobby.game.phase === "finished") && (
-        <div style={{ marginTop: 20 }}>
-          <div className="field-group" style={{ marginBottom: 16 }}>
-            <label className="field-label" htmlFor="lobby-script">
-              Script
-            </label>
+        {me?.is_host && canSetUp && (
+          <label className="btn btn--secondary btn--small select-button">
+            Change script
             <select
-              id="lobby-script"
-              className="field"
               value={selectedRulesetId}
               onChange={(event) => onSelectRuleset(event.target.value)}
               disabled={startBusy || scriptBusy}
@@ -102,30 +97,44 @@ export default function RoomPanel({
                 </option>
               ))}
             </select>
-          </div>
+          </label>
+        )}
+      </div>
+      {me?.is_host && canSetUp && !selectedScriptAvailable && (
+        <p className="muted small">
+          The selected script is unavailable on the server.
+        </p>
+      )}
+      {canSetUp && (
+        <div className="button-row">
           <button
-            onClick={onStartGame}
-            className="btn btn--full"
-            disabled={
-              startBusy ||
-              scriptBusy ||
-              seatingBusy ||
-              !selectedScriptAvailable ||
-              !selectedRulesetRange ||
-              playerCount < selectedRulesetRange.min ||
-              playerCount > selectedRulesetRange.max ||
-              readyCount < playerCount
-            }
+            onClick={onToggleReady}
+            disabled={!me || readyBusy}
+            className={"btn" + (me?.is_ready ? " btn--secondary" : "")}
           >
-            {startBusy && <LoaderCircle className="animate-spin" size={18} />}
-            {lobby.game?.phase === "finished"
-              ? "Start a new game"
-              : "Start game"}
+            {readyBusy && <LoaderCircle className="animate-spin" size={18} />}
+            {me?.is_ready ? "I need a moment" : "I’m ready"}
           </button>
-          {!selectedScriptAvailable && (
-            <p className="muted small">
-              The selected script is unavailable on the server.
-            </p>
+          {me?.is_host && (
+            <button
+              onClick={onStartGame}
+              className="btn"
+              disabled={
+                startBusy ||
+                scriptBusy ||
+                seatingBusy ||
+                !selectedScriptAvailable ||
+                !selectedRulesetRange ||
+                playerCount < selectedRulesetRange.min ||
+                playerCount > selectedRulesetRange.max ||
+                readyCount < playerCount
+              }
+            >
+              {startBusy && <LoaderCircle className="animate-spin" size={18} />}
+              {lobby.game?.phase === "finished"
+                ? "Start a new game"
+                : "Start game"}
+            </button>
           )}
         </div>
       )}
@@ -133,7 +142,7 @@ export default function RoomPanel({
         <Link
           href={"/room/" + code + "/play"}
           className="btn btn--full"
-          style={{ marginTop: 20 }}
+          style={{ marginTop: 16 }}
         >
           Open game <ArrowRight size={18} />
         </Link>

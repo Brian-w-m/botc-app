@@ -133,7 +133,7 @@ export default function SavedSeatPicker({
       className={embedded ? "" : "panel"}
       aria-label="Your tables on this device"
     >
-      <h3 className="ribbon">Return to your table</h3>
+      <h3 className="section-title">Return to your table</h3>
       {checking && saved.length === 0 && (
         <p className="muted" role="status" style={{ marginTop: 12 }}>
           Checking your tables…
@@ -170,7 +170,7 @@ export default function SavedSeatPicker({
           <button
             type="button"
             className="btn btn--secondary btn--small"
-            style={{ marginTop: 10 }}
+            style={{ marginTop: 12 }}
             disabled={checking}
             onClick={() => setRetryCount((count) => count + 1)}
           >

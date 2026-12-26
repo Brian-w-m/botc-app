@@ -7,9 +7,9 @@ type Props = {
 
 export default function PreviousGames({ games }: Props) {
   return (
-    <section className="panel">
+    <section className="section">
       <h2 className="section-title">Previous games</h2>
-      <ul className="list" style={{ marginTop: 10 }}>
+      <ul className="list" style={{ marginTop: 12 }}>
         {games.map((game) => (
           <li key={game.id} style={{ padding: "12px 0" }}>
             <details>
@@ -29,7 +29,12 @@ export default function PreviousGames({ games }: Props) {
                         <RoleSprite roleName={player.roleName} size={44} />
                       </span>
                       <span>
-                        {player.displayName} · {player.roleName} · {player.team}
+                        {player.displayName} · {player.roleName} ·{" "}
+                        <span
+                          className={"team-tag--" + player.team.toLowerCase()}
+                        >
+                          {player.team}
+                        </span>
                       </span>
                     </li>
                   ))}

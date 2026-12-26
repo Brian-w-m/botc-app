@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import AbilityNote from "@/components/AbilityNote";
 import RoleSprite from "@/components/RoleSprite";
 import ScriptSetup from "@/components/script/ScriptSetup";
@@ -82,28 +83,61 @@ export default function ScriptGuide({
   return (
     <>
       <section
+        aria-labelledby="guide-help-heading"
+        className={styles["help-section"]}
+      >
+        <details>
+          <summary className={styles["help-summary"]} id="guide-help-heading">
+            New to the village? Key terms
+            <ChevronDown
+              size={20}
+              className={`${styles.chevron} ${styles["chevron--accent"]}`}
+              aria-hidden="true"
+            />
+          </summary>
+          <dl className={styles.glossary}>
+            {glossary.map(([term, meaning]) => (
+              <div key={term}>
+                <dt>{term}</dt>
+                <dd>{meaning}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      </section>
+
+      <section
         aria-labelledby="characters-heading"
         className={styles["guide-section"]}
       >
-        <h2 className="ribbon" id="characters-heading">
-          Characters
-        </h2>
+        <div className="row">
+          <h2
+            className="section-title section-title--pixel"
+            id="characters-heading"
+          >
+            Characters
+          </h2>
+          <button
+            type="button"
+            className={styles["expand-all"]}
+            onClick={() =>
+              setExpandedRoles(
+                allExpanded ? new Set() : new Set(roles.map((role) => role.id)),
+              )
+            }
+          >
+            {allExpanded ? (
+              <ChevronsDownUp size={16} aria-hidden="true" />
+            ) : (
+              <ChevronsUpDown size={16} aria-hidden="true" />
+            )}
+            {allExpanded ? "Collapse all" : "Expand all"}
+          </button>
+        </div>
         <p className="section-subtitle">
           All {roles.length} characters are shown here. Tap one to read its
           ability; this list does not reveal who is in play.
         </p>
-        <button
-          type="button"
-          className="btn btn--secondary btn--small"
-          style={{ marginTop: 16 }}
-          onClick={() =>
-            setExpandedRoles(
-              allExpanded ? new Set() : new Set(roles.map((role) => role.id)),
-            )
-          }
-        >
-          {allExpanded ? "Collapse all abilities" : "Expand all abilities"}
-        </button>
         <div className={styles["team-stack"]}>
           {teams.map((team) => {
             const teamRoles = roles.filter((role) => role.team === team.name);
@@ -112,34 +146,26 @@ export default function ScriptGuide({
             return (
               <section
                 key={team.name}
+                className="team-section"
                 aria-labelledby={"team-heading-" + team.style}
               >
                 <h3
                   id={"team-heading-" + team.style}
-                  className={
-                    "team-ribbon team-ribbon--" +
-                    team.style +
-                    " " +
-                    styles["team-heading"]
-                  }
+                  className={"team-ribbon team-ribbon--" + team.style}
                 >
-                  <span>
-                    {team.label} · {teamRoles.length}
-                  </span>
                   <button
                     type="button"
                     className={styles["team-toggle"]}
                     aria-controls={roleListId}
                     aria-expanded={!isCollapsed}
-                    aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${team.label} roles`}
                     onClick={() => toggleTeam(team.name)}
                   >
-                    <span
-                      className={styles["team-toggle-icon"]}
+                    {team.label} · {teamRoles.length}
+                    <ChevronDown
+                      size={20}
+                      className={styles.chevron}
                       aria-hidden="true"
-                    >
-                      ⌄
-                    </span>
+                    />
                   </button>
                 </h3>
                 <ul
@@ -161,17 +187,16 @@ export default function ScriptGuide({
                           }}
                         >
                           <span className="icon-frame">
-                            <RoleSprite roleName={role.name} size={44} />
+                            <RoleSprite roleName={role.name} size={36} />
                           </span>
                           <span className={styles["role-name"]}>
                             {role.name}
                           </span>
-                          <span
-                            className={styles["expand-label"]}
+                          <ChevronDown
+                            size={20}
+                            className={`${styles.chevron} ${styles["chevron--accent"]}`}
                             aria-hidden="true"
-                          >
-                            ⌄
-                          </span>
+                          />
                         </summary>
                         <div className={styles["role-details"]}>
                           <p>{role.ability}</p>
@@ -185,26 +210,6 @@ export default function ScriptGuide({
             );
           })}
         </div>
-      </section>
-
-      <section
-        aria-labelledby="guide-help-heading"
-        className={styles["help-section"]}
-      >
-        <details className="panel">
-          <summary className={styles["help-summary"]} id="guide-help-heading">
-            New to the village? Read these terms{" "}
-            <span aria-hidden="true">⌄</span>
-          </summary>
-          <dl className={styles.glossary}>
-            {glossary.map(([term, meaning]) => (
-              <div key={term}>
-                <dt>{term}</dt>
-                <dd>{meaning}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
       </section>
 
       <div id="setup" className={styles["anchor-target"]}>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { PlayerPrivateView } from "@/domain/game/types";
 import AbilityNote from "@/components/AbilityNote";
-import RoleSprite from "@/components/RoleSprite";
+import RoleHeading from "@/components/game/RoleHeading";
 
 type Props = {
   privateView: PlayerPrivateView;
@@ -17,9 +17,6 @@ export default function PrivateRolePanel({
 }: Props) {
   const [revealed, setRevealed] = useState(false);
   const dialogRef = useRef<HTMLElement>(null);
-  const longestRoleWord = privateView.role.name
-    .split(" ")
-    .reduce((longest, word) => Math.max(longest, word.length), 0);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -111,56 +108,36 @@ export default function PrivateRolePanel({
       tabIndex={-1}
     >
       <div className="role-introduction__content">
-        <span id="role-introduction-title" className="ribbon">
+        <h1
+          id="role-introduction-title"
+          className="page-title page-title--display"
+        >
           Your role
-        </span>
+        </h1>
         {!revealed ? (
-          <section className="panel panel--now">
+          <section className="section">
             <p className="section-subtitle">
               Turn your screen away or cover it with your hand before you look.
             </p>
             <button
               className="btn btn--full"
               type="button"
-              style={{ marginTop: 22 }}
+              style={{ marginTop: 16 }}
               onClick={() => setRevealed(true)}
             >
               Reveal my role
             </button>
           </section>
         ) : (
-          <section className="panel panel--now">
-            <div className="icon-frame icon-frame--large">
-              <RoleSprite roleName={privateView.role.name} size={88} />
-            </div>
-            <h2
-              className={
-                "private-role-name" +
-                (longestRoleWord >= 12
-                  ? " private-role-name--very-long"
-                  : longestRoleWord >= 10
-                    ? " private-role-name--long"
-                    : "")
-              }
-            >
-              {privateView.role.name}
-            </h2>
-            <p
-              className={
-                "team-tag team-tag--" + privateView.role.team.toLowerCase()
-              }
-            >
-              {privateView.role.team}
-            </p>
+          <section className="section">
+            <RoleHeading role={privateView.role} />
             <div className="divider" />
             <p className="ability-text">{privateView.role.ability}</p>
             <AbilityNote ability={privateView.role.ability} />
             {privateView.information.length > 0 && (
-              <div className="panel panel--now" style={{ marginTop: 22 }}>
-                <h3 className="section-title" style={{ fontSize: 21 }}>
-                  Information received
-                </h3>
-                <ul className="notice-list" style={{ marginTop: 12 }}>
+              <div className="role-section">
+                <h3 className="role-section__title">Information received</h3>
+                <ul className="notice-list">
                   {privateView.information.map((info, index) => (
                     <li key={index + "-" + info}>{info}</li>
                   ))}
@@ -168,12 +145,12 @@ export default function PrivateRolePanel({
               </div>
             )}
             {privateView.prompt && (
-              <p style={{ marginTop: 20 }}>{privateView.prompt}</p>
+              <p style={{ marginTop: 16 }}>{privateView.prompt}</p>
             )}
             <button
               className="btn btn--full"
               type="button"
-              style={{ marginTop: 22 }}
+              style={{ marginTop: 16 }}
               onClick={onAcknowledgeRole}
             >
               I’ve seen my role

@@ -59,6 +59,7 @@ export interface PublicGameView {
 
 export interface PlayerPrivateView {
   role: { id: string; name: string; team: string; ability: string };
+  mayActAtNight: boolean;
   information: string[];
   prompt: string | null;
   actions: Array<{

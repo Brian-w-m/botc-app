@@ -4,6 +4,7 @@ import { getActionAttention } from "./action-attention";
 
 const privateView = (commandType: string): PlayerPrivateView => ({
   role: { id: "role", name: "Role", team: "Townsfolk", ability: "" },
+  mayActAtNight: false,
   information: [],
   prompt: null,
   actions: [{ id: commandType, label: "Act", command: { type: commandType } }],

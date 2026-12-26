@@ -2,21 +2,38 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { BookOpen, Check, Clipboard } from "lucide-react";
 import PrivateRolePanel from "@/components/game/PrivateRolePanel";
 import FinishedGame from "@/components/game/FinishedGame";
+import GameStage from "@/components/game/GameStage";
+import HostControls from "@/components/game/HostControls";
 import PrivateRoleView from "@/components/game/PrivateRoleView";
 import TownView from "@/components/game/TownView";
 import { getScriptOption } from "@/lib/games/script-options";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { getActionAttention } from "@/lib/games/action-attention";
 import { useBotTurns } from "@/hooks/useBotTurns";
-import { useGame } from "@/hooks/useGame";
+import { useCopyInviteLink } from "@/hooks/useCopyInviteLink";
+import { useGame, type GameRead } from "@/hooks/useGame";
 import { useGameActions } from "@/hooks/useGameActions";
 import { useNominationTimers } from "@/hooks/useNominationTimers";
 import { usePrivateRole } from "@/hooks/usePrivateRole";
 import { useRoomSession } from "@/hooks/useRoomSession";
 import { useVoteSweep } from "@/hooks/useVoteSweep";
 import { getPlayerSession } from "@/lib/rooms/client-session";
+
+function getPageTitle(game?: GameRead["game"]) {
+  switch (game?.phase) {
+    case "finished":
+      return "Game over";
+    case "night":
+      return `Night ${game.dayNumber + 1}`;
+    case "day":
+      return `Day ${game.dayNumber}`;
+    default:
+      return "Your game";
+  }
+}
 
 export default function PlayPage({
   params,
@@ -55,6 +72,7 @@ export default function PlayPage({
     showNewInformation,
   });
 
+  const { copied, copyInviteLink } = useCopyInviteLink(code, setError);
   const botTurnError = useBotTurns({ code, token, gameRead, settleCommand });
 
   const nightGameId = gameRead?.game?.id;
@@ -141,58 +159,67 @@ export default function PlayPage({
       }
       inert={roleCheckPending || isRoleIntroductionVisible}
     >
-      <header className="page-header">
+      <header className="page-header page-header--sticky">
         <div className="header-inner">
           <div className="header-top">
             <Link href={"/room/" + code} className="text-link">
               ← Room
             </Link>
-            <Link href={"/room/" + code + "/script"} className="text-link">
-              Script ↗
+            <Link
+              href={"/room/" + code + "/script"}
+              className="btn btn--secondary btn--small"
+            >
+              <BookOpen size={18} aria-hidden="true" />
+              {isOpening
+                ? "Script"
+                : getScriptOption(game?.rulesetId ?? gameRead?.rulesetId).name}
+              {!isOpening && <span className="sr-only"> script</span>}
             </Link>
           </div>
-          <div
-            className="row row--wrap"
-            style={{
-              minHeight: 30,
-              marginTop: 20,
-              justifyContent: "flex-start",
-              gap: 8,
-            }}
-          >
-            {!isOpening && (
-              <p className="eyebrow" style={{ margin: 0 }}>
-                {getScriptOption(game?.rulesetId ?? gameRead?.rulesetId).name} ·
-                Room {code}
-              </p>
-            )}
-            {game && (
-              <span
-                className={
-                  "status" + (publicView?.aiEnabled ? " status--accent" : "")
-                }
-                role="status"
+          <div className="row page-header__status">
+            <div>
+              <h1 className="page-title page-title--display">
+                {isOpening ? "\u00a0" : getPageTitle(game)}
+              </h1>
+              {game?.phase === "day" && publicView && (
+                <p className="game-stage">
+                  <GameStage publicView={publicView} />
+                </p>
+              )}
+            </div>
+            {code && (
+              <button
+                type="button"
+                className="room-code"
+                onClick={() => void copyInviteLink()}
               >
-                AI {publicView?.aiEnabled ? "enabled" : "disabled"}
-              </span>
+                <span className="eyebrow" aria-live="polite">
+                  {copied ? "Copied" : "Room code"}
+                </span>
+                <span className="room-code__value code-text">
+                  {code}
+                  {copied ? (
+                    <Check size={18} aria-hidden="true" />
+                  ) : (
+                    <Clipboard size={18} aria-hidden="true" />
+                  )}
+                </span>
+                <span className="sr-only">Copy invite link</span>
+              </button>
             )}
           </div>
-          <h1 className="page-title page-title--display">
-            {isOpening
-              ? "\u00a0"
-              : game?.phase === "finished"
-                ? "Game over"
-                : game?.phase === "night"
-                  ? "Night " + (game.dayNumber + 1)
-                  : game?.phase === "day"
-                    ? "Day " + game.dayNumber
-                    : "Your game"}
-          </h1>
+          {game?.phase === "day" && (
+            <HostControls
+              actions={privateView?.actions ?? []}
+              busy={Boolean(actionId)}
+              onAction={(action) => void sendAction(action)}
+            />
+          )}
         </div>
       </header>
       <div className="app-container app-container--narrow">
         {!token ? (
-          <section className="panel">
+          <section className="section">
             <h2 className="section-title">Choose your seat</h2>
             {error && (
               <p role="alert" className="alert">
@@ -210,13 +237,13 @@ export default function PlayPage({
             <Link
               href={"/room/" + code}
               className="btn btn--secondary btn--full"
-              style={{ marginTop: 18 }}
+              style={{ marginTop: 16 }}
             >
               Return to room
             </Link>
           </section>
         ) : loading && !game ? (
-          <p className="panel" role="status">
+          <p className="section" role="status">
             Loading your game…
           </p>
         ) : game ? (
@@ -264,12 +291,14 @@ export default function PlayPage({
                   >
                     <TownView
                       phase={game.phase}
+                      dayNumber={game.dayNumber}
                       publicView={publicView}
                       privateView={privateView}
                       currentPlayerId={gameRead?.currentPlayerId}
                       isMyTurn={attention === "vote"}
                       pendingActionId={actionId}
                       nominationError={nominationError}
+                      onOpenRole={() => setActiveView("role")}
                       onAction={(action) => void sendAction(action)}
                     />
                   </div>
@@ -306,7 +335,7 @@ export default function PlayPage({
             )}
           </>
         ) : (
-          <section className="panel">
+          <section className="section">
             <h2 className="section-title">No game has started</h2>
             <p className="muted">
               {error || "Return to the lobby to wait for the room host."}
@@ -315,6 +344,11 @@ export default function PlayPage({
               Return to lobby
             </Link>
           </section>
+        )}
+        {game && (
+          <p className="site-footer" role="status">
+            AI {publicView?.aiEnabled ? "enabled" : "disabled"}
+          </p>
         )}
       </div>
       {isRoleIntroductionVisible && privateView && (

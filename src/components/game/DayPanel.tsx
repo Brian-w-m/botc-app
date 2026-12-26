@@ -1,7 +1,5 @@
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import ActionChoices from "@/components/game/ActionChoices";
-import Countdown from "@/components/game/Countdown";
-import TitleWithInfo from "@/components/TitleWithInfo";
 import VotePanel from "@/components/game/VotePanel";
 import VoteTimer from "@/components/game/VoteTimer";
 
@@ -32,37 +30,21 @@ export default function DayPanel({
   const voteActions = dayActions.filter(
     (action) => action.command.type === "VOTE",
   );
-  const hostDayActions = dayActions.filter(
-    (action) =>
-      action.command.type !== "NOMINATE" && action.command.type !== "VOTE",
-  );
   const voteSeats = publicView?.currentNomination?.eligibleSeats ?? 0;
   const votesPassed = publicView?.currentNomination?.seatsPassed ?? 0;
-  const dayTitle =
-    publicView?.dayStage === "discussion" ? (
-      <>
-        Discussion · <Countdown deadline={publicView.discussionEndsAt} />
-      </>
-    ) : publicView?.nominationStage === "accusation-defense" ? (
-      <>
-        Accusation and defence ·{" "}
-        <Countdown deadline={publicView.nominationEndsAt} />
-      </>
-    ) : publicView?.nominationStage === "vote-countdown" ? (
-      <>
-        Vote begins · <Countdown deadline={publicView.nominationEndsAt} />
-      </>
-    ) : publicView?.nominationStage === "voting" ? (
-      "Vote in progress"
-    ) : (
-      "Nominations open"
-    );
+  if (publicView?.dayStage === "discussion")
+    return <p className="muted">Nominations open when the timer ends.</p>;
+  if (!publicView?.currentNomination && nominationActions.length === 0)
+    return null;
 
   return (
     <section
       className={
-        "panel panel--now" +
-        (publicView?.nominationStage === "voting" ? " panel--voting" : "")
+        !publicView?.currentNomination
+          ? "section"
+          : publicView.nominationStage === "voting"
+            ? "panel panel--voting"
+            : "panel"
       }
     >
       {publicView?.nominationStage === "voting" &&
@@ -81,21 +63,7 @@ export default function DayPanel({
             <VoteTimer deadline={publicView.voteTurnEndsAt} />
           ) : null}
         </div>
-      ) : publicView?.dayStage === "discussion" ? (
-        <TitleWithInfo
-          title={dayTitle}
-          infoLabel="About discussion"
-          info="Nominations open when the timer ends."
-        />
-      ) : publicView?.nominationStage === "accusation-defense" ? (
-        <TitleWithInfo
-          title={dayTitle}
-          infoLabel="About accusation and defence"
-          info="The nominator can make an accusation and the nominee can respond."
-        />
-      ) : (
-        <h2 className="section-title">{dayTitle}</h2>
-      )}
+      ) : null}
       {publicView?.nominationStage === "voting" && (
         <VotePanel
           publicView={publicView}
@@ -112,23 +80,25 @@ export default function DayPanel({
             publicView.nominationStage === "voting" ? "vote-panel__body" : ""
           }
           style={{
-            marginTop: publicView.nominationStage === "voting" ? 8 : 16,
+            marginTop: publicView.nominationStage === "voting" ? 8 : 0,
           }}
         >
           {publicView.nominationStage !== "voting" && (
             <>
               <p className="eyebrow">Current nomination</p>
               <p
-                style={{
-                  fontSize: 22,
-                  margin: "6px 0",
-                  overflowWrap: "anywhere",
-                }}
+                className="lead"
+                style={{ margin: "4px 0", overflowWrap: "anywhere" }}
               >
                 {publicView.currentNomination.nominatorName ?? "A player"} →{" "}
                 {publicView.currentNomination.nomineeName}
               </p>
             </>
+          )}
+          {publicView.nominationStage === "accusation-defense" && (
+            <p className="muted">
+              The nominator can make an accusation and the nominee can respond.
+            </p>
           )}
           {publicView.nominationStage === "vote-countdown" && (
             <p className="muted">You can raise or lower your hand now.</p>
@@ -137,7 +107,7 @@ export default function DayPanel({
       )}
       {publicView?.nominationStage === "vote-countdown" &&
         voteActions.length > 0 && (
-          <div className="stack vote-actions" style={{ marginTop: 18 }}>
+          <div className="stack vote-actions" style={{ marginTop: 16 }}>
             {voteActions.map((action) => (
               <button
                 key={action.id}
@@ -154,7 +124,7 @@ export default function DayPanel({
           </div>
         )}
       {nominationActions.length > 0 && (
-        <div style={{ marginTop: 18 }}>
+        <div>
           <ActionChoices
             actions={nominationActions}
             players={publicView?.players ?? []}
@@ -167,23 +137,6 @@ export default function DayPanel({
               {nominationError}
             </p>
           )}
-        </div>
-      )}
-      {hostDayActions.length > 0 && (
-        <div style={{ marginTop: 18 }}>
-          <p className="eyebrow">Room host controls</p>
-          <div className="stack" style={{ marginTop: 10 }}>
-            {hostDayActions.map((action) => (
-              <button
-                key={action.id}
-                onClick={() => onAction(action)}
-                disabled={Boolean(pendingActionId)}
-                className="btn btn--secondary btn--full"
-              >
-                {action.label}
-              </button>
-            ))}
-          </div>
         </div>
       )}
     </section>

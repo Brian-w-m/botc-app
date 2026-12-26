@@ -13,7 +13,7 @@ export default function JoinPage() {
         </div>
       </header>
       <div className="app-container app-container--narrow">
-        <section className="panel">
+        <section className="section">
           <JoinRoomForm />
         </section>
       </div>

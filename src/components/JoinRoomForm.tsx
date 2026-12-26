@@ -256,7 +256,7 @@ export default function JoinRoomForm({
               id="roomCodeError"
               role="alert"
               className="field-help"
-              style={{ color: "#ffe2e0" }}
+              style={{ color: "var(--alert-text)" }}
             >
               {codeError || "No table has that code. Check it with your group."}
             </p>
@@ -268,14 +268,14 @@ export default function JoinRoomForm({
 
       {code.length === 6 && previewState !== "missing" && (
         <div
-          className="panel panel--quiet"
-          style={{ marginTop: 18, padding: 14 }}
+          className="panel"
+          style={{ marginTop: 16, padding: 12 }}
           role="status"
         >
           {preview ? (
             <>
               <p className="eyebrow">{preview.script}</p>
-              <p style={{ margin: "6px 0 0" }}>
+              <p style={{ margin: "4px 0 0" }}>
                 Hosted by {preview.hostName} · {preview.playerCount} at the
                 table
               </p>
@@ -292,12 +292,12 @@ export default function JoinRoomForm({
       )}
 
       {showSavedSeats && code.length === 6 && (
-        <div style={{ marginTop: 18 }}>
+        <div style={{ marginTop: 16 }}>
           <SavedSeatPicker code={code} embedded onSelected={onJoined} />
         </div>
       )}
 
-      <div className="field-group" style={{ marginTop: 18 }}>
+      <div className="field-group" style={{ marginTop: 16 }}>
         <label className="field-label" htmlFor="displayName">
           Your display name
         </label>
@@ -324,7 +324,7 @@ export default function JoinRoomForm({
             id="displayNameError"
             role="alert"
             className="field-help"
-            style={{ color: "#ffe2e0" }}
+            style={{ color: "var(--alert-text)" }}
           >
             {nameError}
           </p>

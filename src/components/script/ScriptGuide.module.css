@@ -2,47 +2,70 @@
   margin-bottom: 24px;
 }
 
+.expand-all {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 16px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font: 600 var(--text-small) / 1.3 var(--ui-font);
+}
+
+.expand-all:hover {
+  color: var(--accent-hover);
+}
+
+/* Leaves room for the heading beside it on the smallest phones. */
+@media (width < 360px) {
+  .expand-all svg {
+    display: none;
+  }
+}
+
 .team-stack {
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
 .team-stack > * + * {
-  margin-top: 22px;
+  margin-top: 16px;
 }
 
-.team-heading {
+.team-toggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 48px;
-}
-
-.team-toggle {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
+  width: 100%;
   min-height: 44px;
-  padding: 0;
+  padding: 0 8px;
   border: 0;
   background: transparent;
   color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
 }
 
 .team-toggle:hover {
   background: rgb(29 20 8 / 12%);
 }
 
-.team-toggle-icon {
-  display: inline-block;
-  font-size: 18px;
-  transform: rotate(180deg);
+.chevron {
+  flex: none;
 }
 
-.team-toggle[aria-expanded="false"] .team-toggle-icon {
-  transform: none;
+.chevron--accent {
+  color: var(--accent);
+}
+
+[aria-expanded="true"] > .chevron,
+details[open] > summary > .chevron {
+  transform: rotate(180deg);
 }
 
 .anchor-target {
@@ -52,8 +75,7 @@
 .role-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -63,20 +85,15 @@
 }
 
 .role-card {
-  border: 3px solid var(--frame);
-  background: var(--panel);
-}
-
-.role-card[open] {
-  border-color: var(--accent);
+  border-bottom: 1px solid var(--line);
 }
 
 .role-summary {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 68px;
-  padding: 8px 10px;
+  min-height: 44px;
+  padding: 4px 16px;
   cursor: pointer;
   list-style: none;
 }
@@ -89,77 +106,62 @@
   min-width: 0;
   flex: 1;
   overflow-wrap: anywhere;
-  font-size: 20px;
-  line-height: 1.35;
-}
-
-.expand-label {
-  flex: none;
-  color: var(--accent);
-  font-size: 14px;
-}
-
-.role-card[open] .expand-label {
-  transform: rotate(180deg);
+  font: 400 var(--text-caption) / 1.4 var(--title-font);
 }
 
 .role-details {
-  margin: 0 10px 12px 74px;
-  padding-top: 8px;
-  border-top: 2px solid var(--frame);
+  margin: 0 16px 12px 68px;
 }
 
 .role-details p {
   margin: 0;
-  font-size: 18px;
-  line-height: 1.5;
+  font-size: var(--text-body);
+  line-height: 1.4;
 }
 
 .role-details p + p {
-  margin-top: 5px;
-  font-size: 16px;
+  margin-top: 4px;
+  font-size: var(--text-small);
 }
 
 .help-section {
-  margin: 0 0 24px;
+  margin: 0 0 12px;
+  border-bottom: 1px solid var(--line);
 }
 
 .help-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   min-height: 44px;
+  padding-right: 16px;
   cursor: pointer;
   list-style: none;
-  font-size: 20px;
+  font-size: var(--text-body);
+  font-weight: 600;
 }
 
 .help-summary::-webkit-details-marker {
   display: none;
 }
 
-.help-summary span {
-  color: var(--accent);
-}
-
-.help-section details[open] .help-summary span {
-  display: inline-block;
-  transform: rotate(180deg);
-}
-
 .glossary {
-  margin: 16px 0 0;
+  margin: 4px 0 16px;
 }
 
 .glossary > div + div {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 2px solid var(--frame);
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
 .glossary dt {
-  color: var(--accent);
+  font-weight: 600;
 }
 
 .glossary dd {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
 }
 
 .anchor-target + a {
