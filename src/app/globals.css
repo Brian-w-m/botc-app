@@ -747,11 +747,15 @@ select.field {
 .list-row--dragging {
   position: relative;
   z-index: 1;
-  transform: scale(1.01);
-  background: var(--panel);
-  outline: 2px solid var(--frame);
-  opacity: 0.9;
-  box-shadow: 0 8px 20px rgb(0 0 0 / 32%);
+  background: var(--raised);
+  opacity: 0.75;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .list--reordering > li:not(.list-row--dragging) {
+    transition: transform 150ms;
+  }
 }
 
 .seat-drag-handle {
@@ -766,7 +770,7 @@ select.field {
   touch-action: none;
 }
 
-.seat-drag-handle[draggable="true"]:active {
+.seat-drag-handle:active {
   cursor: grabbing;
 }
 
@@ -789,6 +793,32 @@ select.field {
   flex: none;
   color: var(--muted);
   font-size: var(--text-small);
+}
+
+.player-row__actions {
+  display: flex;
+  flex: none;
+  margin-right: -6px;
+}
+
+.player-row__actions button,
+.player-row__remove-spacer {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+
+.player-row__actions button:disabled {
+  opacity: 0.3;
+}
+
+.player-row__actions button:hover:not(:disabled) {
+  background: var(--raised);
 }
 
 .sr-only {

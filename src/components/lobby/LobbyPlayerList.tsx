@@ -1,8 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { GripVertical } from "lucide-react";
-import SeatMenu from "@/components/lobby/SeatMenu";
+import { ChevronDown, ChevronUp, GripVertical, X } from "lucide-react";
 
 export type LobbyPlayerListPlayer = {
   id: string;
@@ -22,6 +21,14 @@ type Props = {
   onRemoveBot: (playerId: string) => void;
 };
 
+type Drag = {
+  playerId: string;
+  startY: number;
+  rowHeight: number;
+  offset: number;
+  targetIndex: number;
+};
+
 export default function LobbyPlayerList({
   players,
   currentPlayerId,
@@ -31,77 +38,84 @@ export default function LobbyPlayerList({
   onMove,
   onRemoveBot,
 }: Props) {
-  const [draggedPlayerId, setDraggedPlayerId] = useState<string | null>(null);
-  const touchDraggedPlayerId = useRef<string | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const draggedIndex = canReorder
+    ? players.findIndex(({ id }) => id === drag?.playerId)
+    : -1;
+
+  function getRowIndexAt(clientY: number) {
+    const list = listRef.current;
+    if (!list) return -1;
+    const rows = [...list.children] as HTMLElement[];
+    const y =
+      clientY - list.getBoundingClientRect().top + (rows[0]?.offsetTop ?? 0);
+    return Math.max(
+      0,
+      rows.findLastIndex((row) => row.offsetTop <= y),
+    );
+  }
+
+  function getDragOffset(index: number) {
+    if (!drag || draggedIndex < 0) return 0;
+    if (index === draggedIndex) return drag.offset;
+    if (index > draggedIndex && index <= drag.targetIndex)
+      return -drag.rowHeight;
+    if (index < draggedIndex && index >= drag.targetIndex)
+      return drag.rowHeight;
+    return 0;
+  }
 
   return (
-    <ul className="list">
+    <ul
+      className={"list" + (draggedIndex >= 0 ? " list--reordering" : "")}
+      ref={listRef}
+    >
       {players.map((player, index) => (
         <li
-          data-player-id={player.id}
           className={
             "list-row player-row" +
-            (draggedPlayerId === player.id ? " list-row--dragging" : "")
+            (index === draggedIndex ? " list-row--dragging" : "")
+          }
+          style={
+            draggedIndex >= 0
+              ? { transform: `translateY(${getDragOffset(index)}px)` }
+              : undefined
           }
           key={player.id}
-          onDragOver={(event) => {
-            if (!canReorder || busy) return;
-            event.preventDefault();
-            event.dataTransfer.dropEffect = "move";
-          }}
-          onDrop={(event) => {
-            event.preventDefault();
-            const draggedId =
-              event.dataTransfer.getData("text/plain") || draggedPlayerId;
-            if (canReorder && !busy && draggedId) onMove(draggedId, index);
-            setDraggedPlayerId(null);
-          }}
-          onDragEnd={() => setDraggedPlayerId(null)}
         >
           <div className="player-row__identity">
             {canReorder && (
               <span
                 className="seat-drag-handle"
                 aria-hidden="true"
-                draggable={!busy}
                 onPointerDown={(event) => {
-                  if (busy || event.pointerType === "mouse") return;
+                  if (busy || drag || event.button !== 0) return;
                   event.preventDefault();
-                  touchDraggedPlayerId.current = player.id;
-                  setDraggedPlayerId(player.id);
                   event.currentTarget.setPointerCapture(event.pointerId);
+                  setDrag({
+                    playerId: player.id,
+                    startY: event.pageY,
+                    rowHeight:
+                      event.currentTarget.closest("li")?.offsetHeight ?? 0,
+                    offset: 0,
+                    targetIndex: index,
+                  });
+                }}
+                onPointerMove={(event) => {
+                  if (drag?.playerId !== player.id) return;
+                  setDrag({
+                    ...drag,
+                    offset: event.pageY - drag.startY,
+                    targetIndex: getRowIndexAt(event.clientY),
+                  });
                 }}
                 onPointerUp={(event) => {
-                  if (touchDraggedPlayerId.current !== player.id) return;
-                  const target = document
-                    .elementFromPoint(event.clientX, event.clientY)
-                    ?.closest<HTMLLIElement>("li[data-player-id]");
-                  const targetPlayerId = target?.dataset.playerId;
-                  const targetIndex = players.findIndex(
-                    ({ id }) => id === targetPlayerId,
-                  );
-                  if (targetIndex >= 0) onMove(player.id, targetIndex);
-                  touchDraggedPlayerId.current = null;
-                  setDraggedPlayerId(null);
+                  if (drag?.playerId !== player.id) return;
+                  if (!busy) onMove(player.id, getRowIndexAt(event.clientY));
+                  setDrag(null);
                 }}
-                onPointerCancel={() => {
-                  touchDraggedPlayerId.current = null;
-                  setDraggedPlayerId(null);
-                }}
-                onDragStart={(event) => {
-                  setDraggedPlayerId(player.id);
-                  event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData("text/plain", player.id);
-                  const row = event.currentTarget.closest("li");
-                  if (row) {
-                    const bounds = row.getBoundingClientRect();
-                    event.dataTransfer.setDragImage(
-                      row,
-                      event.clientX - bounds.left,
-                      event.clientY - bounds.top,
-                    );
-                  }
-                }}
+                onLostPointerCapture={() => setDrag(null)}
               >
                 <GripVertical size={18} />
               </span>
@@ -119,21 +133,49 @@ export default function LobbyPlayerList({
             </span>
           </div>
           {(canReorder || canRemovePlayers) && (
-            <SeatMenu
-              playerName={player.display_name}
-              busy={busy}
-              canMoveUp={canReorder && index > 0}
-              canMoveDown={canReorder && index < players.length - 1}
-              canRemove={
-                player.is_bot ||
-                (canRemovePlayers &&
-                  player.id !== currentPlayerId &&
-                  !player.is_host)
-              }
-              onMoveUp={() => onMove(player.id, index - 1)}
-              onMoveDown={() => onMove(player.id, index + 1)}
-              onRemove={() => onRemoveBot(player.id)}
-            />
+            <div className="player-row__actions">
+              {canReorder && (
+                <>
+                  <button
+                    type="button"
+                    aria-label={`Move ${player.display_name} up`}
+                    disabled={index === 0}
+                    onClick={() => onMove(player.id, index - 1)}
+                  >
+                    <ChevronUp size={18} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Move ${player.display_name} down`}
+                    disabled={index === players.length - 1}
+                    onClick={() => onMove(player.id, index + 1)}
+                  >
+                    <ChevronDown size={18} />
+                  </button>
+                </>
+              )}
+              {player.is_bot ||
+              (canRemovePlayers &&
+                player.id !== currentPlayerId &&
+                !player.is_host) ? (
+                <button
+                  type="button"
+                  aria-label={`Remove ${player.display_name}`}
+                  onClick={() => {
+                    if (busy) return;
+                    if (
+                      player.is_bot ||
+                      window.confirm(`Remove ${player.display_name}?`)
+                    )
+                      onRemoveBot(player.id);
+                  }}
+                >
+                  <X size={18} />
+                </button>
+              ) : (
+                <span className="player-row__remove-spacer" />
+              )}
+            </div>
           )}
         </li>
       ))}
