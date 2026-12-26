@@ -1,6 +1,7 @@
 import "server-only";
 import { getScriptOption } from "@/lib/games/script-options";
 import type { JsonValue } from "@/domain/game/types";
+import type { Avatar } from "@/domain/game/avatar";
 import {
   getInstalledRulesets,
   getRuleset,
@@ -23,6 +24,7 @@ export type LobbyViewRow = {
     is_host: boolean;
     is_ready: boolean;
     is_bot: boolean;
+    avatar: Avatar | null;
     joined_at: string;
   }>;
   game: {

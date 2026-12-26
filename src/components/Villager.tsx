@@ -1,14 +1,13 @@
 import { memo } from "react";
+import {
+  OUTFIT_COLORS,
+  getAvatar,
+  HAIR_COLORS,
+  SKIN_COLORS,
+  type Avatar,
+} from "@/domain/game/avatar";
 
 export type VillagerState = "alive" | "ghost" | "gravestone" | "waiting";
-
-type Look = {
-  skin: number;
-  hair: number;
-  cut: number;
-  hat: number;
-  clothes: number;
-};
 
 type Fill = (
   color: string,
@@ -21,50 +20,6 @@ type Fill = (
 const GRID = 18;
 const OUTLINE = "#000";
 
-// Colours come from the role icons so both sets of art match.
-const CLOTHES = [
-  ["#4489b9", "#26628e"],
-  ["#a40234", "#6e0425"],
-  ["#9e60be", "#764d8a"],
-  ["#4f8c29", "#1e292f"],
-  ["#75949c", "#4e6c78"],
-  ["#d0587e", "#9d2e51"],
-  ["#b7b7b7", "#67686a"],
-];
-const SKIN = [
-  ["#fff9d6", "#f5c779"],
-  ["#f5c779", "#d29b45"],
-  ["#e89a51", "#ae582e"],
-  ["#8c6239", "#603913"],
-];
-const HAIR = [
-  ["#603913", "#8c6239"],
-  ["#464646", "#67686a"],
-  ["#ae582e", "#e89a51"],
-  ["#d29b45", "#f5c779"],
-  ["#b7b7b7", "#ebebeb"],
-];
-const CUTS = ["short", "long", "bun", "beard"];
-const HATS = ["none", "none", "wide", "hood", "cap"];
-
-export function getLook(playerId: string): Look {
-  let hash = 2166136261;
-  for (const character of playerId)
-    hash = Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0;
-  const take = (count: number) => {
-    const index = hash % count;
-    hash = Math.floor(hash / count);
-    return index;
-  };
-  return {
-    skin: take(SKIN.length),
-    hair: take(HAIR.length),
-    cut: take(CUTS.length),
-    hat: take(HATS.length),
-    clothes: take(CLOTHES.length),
-  };
-}
-
 function drawBody(fill: Fill, [main, shadow]: string[]) {
   fill(main, 5, 11, 8, 1);
   fill(main, 4, 12, 10, 1);
@@ -75,6 +30,78 @@ function drawBody(fill: Fill, [main, shadow]: string[]) {
   fill("#ebebeb", 4, 13, 1, 2);
 }
 
+const WHITE = ["#ebebeb", "#b7b7b7"];
+const WHITE_SLEEVES = ["Waistcoat", "Blouse and skirt", "Dungarees"];
+
+function drawDress(
+  fill: Fill,
+  [main, shadow]: string[],
+  skin: string,
+  [top, topShadow]: string[] = [main, shadow],
+) {
+  fill(top, 6, 11, 6, 3);
+  fill(top, 4, 12, 2, 2);
+  fill(topShadow, 12, 12, 2, 2);
+  fill(skin, 4, 14, 1, 2);
+  fill(skin, 13, 14, 1, 2);
+  fill(shadow, 6, 14, 6, 1);
+  fill(main, 5, 15, 8, 1);
+  fill(main, 4, 16, 10, 1);
+  fill(main, 3, 17, 12, 1);
+  fill(shadow, 12, 15, 1, 3);
+  fill(shadow, 13, 16, 1, 2);
+  fill(shadow, 14, 17);
+}
+
+function drawOutfit(fill: Fill, avatar: Avatar, skin: string) {
+  const { outfit } = avatar;
+  const clothes = OUTFIT_COLORS[avatar.outfitColor];
+  if (outfit === "Cloak") drawBody(fill, clothes);
+  if (outfit === "Dress" || outfit === "Apron dress")
+    drawDress(fill, clothes, skin);
+  if (outfit === "Apron dress") {
+    fill("#ebebeb", 7, 12, 4, 6);
+    fill("#ebebeb", 6, 15, 6, 3);
+    fill("#b7b7b7", 6, 14, 6, 1);
+    fill("#b7b7b7", 11, 15, 1, 3);
+  }
+  if (outfit === "Waistcoat") {
+    drawBody(fill, WHITE);
+    fill(clothes[0], 5, 12, 3, 6);
+    fill(clothes[1], 10, 12, 3, 6);
+    fill("#ebebeb", 8, 12, 2, 6);
+    fill("#82817f", 8, 14);
+    fill("#82817f", 8, 16);
+  }
+  if (outfit === "Blouse and skirt") drawDress(fill, clothes, skin, WHITE);
+  if (outfit === "Shawl") {
+    drawDress(fill, clothes, skin);
+    fill("#fff9d6", 5, 11, 8, 1);
+    fill("#fff9d6", 4, 12, 9, 1);
+    fill("#fff9d6", 4, 13, 3, 1);
+    fill("#f5c779", 11, 13, 3, 1);
+    fill("#f5c779", 13, 12);
+    fill("#f5c779", 8, 13, 2, 1);
+  }
+  if (outfit === "Dungarees") {
+    drawBody(fill, WHITE);
+    fill(clothes[0], 6, 11, 1, 3);
+    fill(clothes[0], 11, 11, 1, 3);
+    fill(clothes[0], 5, 14, 8, 4);
+    fill(clothes[1], 11, 14, 2, 4);
+    fill(clothes[1], 7, 15, 3, 1);
+    fill("#e8b93f", 6, 14);
+    fill("#e8b93f", 11, 14);
+  }
+  if (outfit === "Striped top") {
+    drawBody(fill, clothes);
+    for (const y of [13, 15, 17]) {
+      fill(WHITE[0], 3, y, 8, 1);
+      fill(WHITE[1], 11, y, 4, 1);
+    }
+  }
+}
+
 function drawArm(fill: Fill, [main, shadow]: string[], hand: string) {
   fill(main, 14, 7, 2, 6);
   fill(shadow, 15, 7, 1, 6);
@@ -83,33 +110,120 @@ function drawArm(fill: Fill, [main, shadow]: string[], hand: string) {
   fill(hand, 16, 2);
 }
 
-function drawHat(fill: Fill, hat: string, [main, shadow]: string[]) {
-  if (hat === "wide") {
+function drawHat(fill: Fill, hat: Avatar["hat"], [main, shadow]: string[]) {
+  if (hat === "Wide brim") {
     fill("#603913", 3, 4, 12, 1);
     fill("#8c6239", 6, 1, 6, 3);
     fill("#603913", 6, 3, 6, 1);
     fill("#ae582e", 7, 1, 2, 1);
   }
-  if (hat === "hood") {
+  if (hat === "Hood") {
     fill(main, 6, 2, 6, 2);
     fill(main, 5, 3, 1, 8);
     fill(shadow, 12, 3, 1, 8);
     fill(main, 7, 1, 4, 1);
   }
-  if (hat === "cap") {
+  if (hat === "Cap") {
     fill(main, 6, 2, 6, 2);
     fill(shadow, 5, 4, 8, 1);
     fill(main, 8, 1, 2, 1);
   }
+  if (hat === "Straw hat") {
+    fill("#d29b45", 3, 4, 12, 1);
+    fill("#f5c779", 6, 1, 6, 2);
+    fill(main, 6, 3, 6, 1);
+  }
+  if (hat === "Headscarf") {
+    fill(main, 6, 1, 6, 1);
+    fill(main, 5, 2, 8, 2);
+    fill(shadow, 5, 4, 8, 1);
+    fill(main, 5, 5, 1, 2);
+    fill(main, 12, 5, 1, 2);
+    fill("#ebebeb", 7, 2);
+    fill("#ebebeb", 10, 2);
+    fill("#ebebeb", 8, 3);
+  }
+  if (hat === "Flowers") {
+    fill("#4f8c29", 5, 3, 8, 1);
+    for (const x of [5, 11]) {
+      fill("#f29bb5", x, 2, 2, 2);
+      fill("#e8b93f", x, 3);
+    }
+    fill("#ebebeb", 8, 3, 2, 1);
+  }
+  if (hat === "Bow") {
+    fill(main, 9, 0, 2, 3);
+    fill(main, 13, 0, 2, 3);
+    fill(shadow, 11, 1, 2, 1);
+  }
 }
 
-function drawVillager(fill: Fill, look: Look, handUp: boolean) {
-  const clothes = CLOTHES[look.clothes];
-  const [skin, skinShadow] = SKIN[look.skin];
-  const [hair, hairLight] = HAIR[look.hair];
-  const cut = CUTS[look.cut];
-  drawBody(fill, clothes);
-  if (handUp) drawArm(fill, clothes, skin);
+function drawHairStyle(fill: Fill, avatar: Avatar, skinShadow: string) {
+  const { hairStyle } = avatar;
+  const [hair, light] = HAIR_COLORS[avatar.hairColor];
+  if (hairStyle === "Long") {
+    fill(hair, 5, 3, 1, 9);
+    fill(hair, 12, 3, 1, 9);
+  }
+  if (hairStyle === "Bun") {
+    fill(hair, 8, 0, 2, 2);
+    fill(light, 8, 0);
+  }
+  if (hairStyle === "Beard") {
+    fill(hair, 6, 9, 6, 2);
+    fill(hair, 7, 11, 4, 1);
+    fill(skinShadow, 8, 9, 2, 1);
+  }
+  if (hairStyle === "Bob") {
+    fill(hair, 6, 4, 6, 1);
+    fill(hair, 4, 4, 2, 6);
+    fill(hair, 12, 4, 2, 6);
+    fill(light, 4, 5, 1, 3);
+  }
+  if (hairStyle === "Braids") {
+    fill(hair, 6, 4, 2, 1);
+    fill(hair, 10, 4, 2, 1);
+    for (const x of [4, 12]) {
+      fill(hair, x, 6, 2, 8);
+      fill(light, x, 7);
+      fill(light, x + 1, 9);
+      fill(light, x, 11);
+      fill("#ebebeb", x, 12, 2, 1);
+    }
+  }
+  if (hairStyle === "Waves") {
+    fill(hair, 6, 4, 3, 1);
+    fill(hair, 4, 4, 2, 9);
+    fill(hair, 12, 4, 2, 9);
+    fill(hair, 3, 7, 1, 2);
+    fill(hair, 14, 7, 1, 2);
+    fill(hair, 3, 11, 1, 2);
+    fill(hair, 14, 11, 1, 2);
+    fill(light, 4, 5, 1, 3);
+    fill(light, 4, 10, 1, 2);
+  }
+  if (hairStyle === "Curls") {
+    fill(hair, 5, 1, 8, 2);
+    fill(hair, 7, 0, 4, 1);
+    fill(hair, 3, 3, 3, 5);
+    fill(hair, 12, 3, 3, 5);
+    fill(hair, 4, 2, 1, 7);
+    fill(hair, 13, 2, 1, 7);
+    fill(light, 6, 1);
+    fill(light, 9, 1);
+    fill(light, 4, 4);
+    fill(light, 13, 5);
+    fill(light, 4, 7);
+  }
+}
+
+function drawVillager(fill: Fill, avatar: Avatar, handUp: boolean) {
+  const clothes = OUTFIT_COLORS[avatar.outfitColor];
+  const [skin, skinShadow] = SKIN_COLORS[avatar.skinColor];
+  const [hair, hairLight] = HAIR_COLORS[avatar.hairColor];
+  drawOutfit(fill, avatar, skin);
+  const whiteSleeves = WHITE_SLEEVES.includes(avatar.outfit);
+  if (handUp) drawArm(fill, whiteSleeves ? WHITE : clothes, skin);
   fill(skin, 8, 11, 2, 1);
   fill(skin, 6, 4, 6, 7);
   fill(skinShadow, 11, 5, 1, 6);
@@ -117,18 +231,11 @@ function drawVillager(fill: Fill, look: Look, handUp: boolean) {
   fill(OUTLINE, 10, 7);
   fill(hair, 6, 2, 6, 2);
   fill(hairLight, 7, 2, 2, 1);
-  fill(hair, 5, 3, 1, cut === "long" ? 9 : 3);
-  fill(hair, 12, 3, 1, cut === "long" ? 9 : 3);
-  if (cut === "bun") {
-    fill(hair, 8, 0, 2, 2);
-    fill(hairLight, 8, 0);
-  }
-  if (cut === "beard") {
-    fill(hair, 6, 9, 6, 2);
-    fill(hair, 7, 11, 4, 1);
-    fill(skinShadow, 8, 9, 2, 1);
-  }
-  drawHat(fill, HATS[look.hat], clothes);
+  fill(hair, 5, 3, 1, 3);
+  fill(hair, 12, 3, 1, 3);
+  if (avatar.hat !== "Hood" || avatar.hairStyle === "Beard")
+    drawHairStyle(fill, avatar, skinShadow);
+  drawHat(fill, avatar.hat, clothes);
 }
 
 function drawAntenna(fill: Fill) {
@@ -137,8 +244,8 @@ function drawAntenna(fill: Fill) {
   fill("#c8474a", 8, 0);
 }
 
-function drawRobot(fill: Fill, look: Look, handUp: boolean) {
-  const clothes = CLOTHES[look.clothes];
+function drawRobot(fill: Fill, avatar: Avatar, handUp: boolean) {
+  const clothes = OUTFIT_COLORS[avatar.outfitColor];
   const metal = ["#b7b7b7", "#82817f"];
   drawBody(fill, metal);
   if (handUp) drawArm(fill, metal, "#ebebeb");
@@ -157,8 +264,13 @@ function drawRobot(fill: Fill, look: Look, handUp: boolean) {
   drawAntenna(fill);
 }
 
-function drawGhost(fill: Fill, look: Look, handUp: boolean, isBot: boolean) {
-  const sheet = ["#ebebeb", "#b7b7b7"];
+function drawGhost(
+  fill: Fill,
+  avatar: Avatar,
+  handUp: boolean,
+  isBot: boolean,
+) {
+  const sheet = WHITE;
   fill(sheet[0], 6, 2, 6, 1);
   fill(sheet[0], 5, 3, 8, 2);
   fill(sheet[0], 4, 5, 10, 10);
@@ -171,8 +283,8 @@ function drawGhost(fill: Fill, look: Look, handUp: boolean, isBot: boolean) {
   fill(OUTLINE, 8, 11, 2, 1);
   if (handUp) drawArm(fill, sheet, sheet[0]);
   if (isBot) drawAntenna(fill);
-  else if (HATS[look.hat] !== "hood")
-    drawHat(fill, HATS[look.hat], CLOTHES[look.clothes]);
+  else if (avatar.hat !== "Hood")
+    drawHat(fill, avatar.hat, OUTFIT_COLORS[avatar.outfitColor]);
 }
 
 function drawGravestone(fill: Fill) {
@@ -219,19 +331,26 @@ export function buildPaths(draw: (fill: Fill) => void, single?: string) {
 
 type Props = {
   playerId: string;
+  avatar?: Avatar | null;
   state: VillagerState;
   isBot?: boolean;
   handUp?: boolean;
 };
 
-function Villager({ playerId, state, isBot = false, handUp = false }: Props) {
-  const look = getLook(playerId);
+function Villager({
+  playerId,
+  avatar: saved,
+  state,
+  isBot = false,
+  handUp = false,
+}: Props) {
+  const avatar = getAvatar(playerId, saved);
   const paths = buildPaths(
     (fill) => {
       if (state === "gravestone") drawGravestone(fill);
-      else if (state === "ghost") drawGhost(fill, look, handUp, isBot);
-      else if (isBot) drawRobot(fill, look, handUp);
-      else drawVillager(fill, look, handUp);
+      else if (state === "ghost") drawGhost(fill, avatar, handUp, isBot);
+      else if (isBot) drawRobot(fill, avatar, handUp);
+      else drawVillager(fill, avatar, handUp);
     },
     state === "waiting" ? "var(--raised)" : undefined,
   );

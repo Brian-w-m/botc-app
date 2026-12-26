@@ -47,6 +47,7 @@ export default function PlayersPanel({
           id: player.id,
           displayName: player.display_name,
           isBot: player.is_bot,
+          avatar: player.avatar,
           ready: player.is_bot || player.is_ready,
         }))}
         currentPlayerId={lobby.currentPlayerId}

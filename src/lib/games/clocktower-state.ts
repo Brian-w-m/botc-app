@@ -1,3 +1,4 @@
+import type { Avatar } from "@/domain/game/avatar";
 import type { Team } from "./role-definition";
 
 export type ClocktowerPlayer = {
@@ -5,6 +6,7 @@ export type ClocktowerPlayer = {
   name: string;
   isHost: boolean;
   isBot: boolean;
+  avatar?: Avatar | null;
   alive: boolean;
   registersDead?: boolean;
   role: string;
