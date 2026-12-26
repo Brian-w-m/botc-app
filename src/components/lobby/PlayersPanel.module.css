@@ -1,0 +1,14 @@
+.players {
+  position: relative;
+}
+
+.players__add {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.players summary {
+  grid-template-columns: auto 24px;
+  width: fit-content;
+}

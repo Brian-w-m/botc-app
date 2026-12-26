@@ -1,276 +1,274 @@
-"use client";
-
-import { useEffect, useRef } from "react";
-import { Ghost, Hand, Skull } from "lucide-react";
+import type { ReactNode } from "react";
+import { Check, Ellipsis, X } from "lucide-react";
+import Villager, { type VillagerState } from "@/components/Villager";
+import { getTableLayout } from "@/lib/games/table-layout";
+import type { getRoundTableVote } from "@/lib/games/vote-state";
 import styles from "./RoundTable.module.css";
 
 export type RoundTablePlayer = {
   id: string;
   displayName: string;
+  isBot?: boolean;
   alive?: boolean;
   hasGhostVote?: boolean;
   ready?: boolean;
 };
 
-export type RoundTableVote = {
-  orderPlayerIds: string[];
-  raisedPlayerIds: string[];
-  seatsPassed: number;
-  eligibleSeats: number;
-  votesFor: number;
-  votesLocked: number;
-  votesNeeded: number;
-  currentVoterId?: string | null;
-  nomineeId: string;
-};
+type RoundTableVote = NonNullable<ReturnType<typeof getRoundTableVote>>;
 
 type Props = {
   players: RoundTablePlayer[];
   currentPlayerId?: string;
   mode?: "game" | "lobby";
   vote?: RoundTableVote;
-  highlightedPlayerId?: string | null;
 };
 
-function getBoardStyle(playerCount: number) {
-  if (playerCount > 12) return styles["roundtable__board--large"];
-  if (playerCount > 8) return styles["roundtable__board--medium"];
-  return styles["roundtable__board--compact"];
-}
+const MAX_WAITING_NAMES = 3;
 
-function getSeatState(player: RoundTablePlayer, mode: Props["mode"]) {
+function getSeatState(
+  player: RoundTablePlayer,
+  mode: Props["mode"],
+): { label: string; villager: VillagerState } {
   if (mode === "lobby")
     return player.ready
-      ? { label: "Ready", style: styles["roundtable__seat--ready"] }
-      : { label: "Waiting", style: styles["roundtable__seat--waiting"] };
-  if (player.alive)
-    return { label: "Alive", style: styles["roundtable__seat--alive"] };
+      ? { label: "Ready", villager: "alive" }
+      : { label: "Waiting", villager: "waiting" };
+  if (player.alive) return { label: "Alive", villager: "alive" };
   return player.hasGhostVote
-    ? {
-        label: "Dead, ghost vote available",
-        style: styles["roundtable__seat--ghost"],
-      }
-    : {
-        label: "Dead, ghost vote used",
-        style: styles["roundtable__seat--spent"],
-      };
+    ? { label: "Dead, can still vote once", villager: "ghost" }
+    : { label: "Dead, no vote left", villager: "gravestone" };
 }
 
-export default function RoundTable({
+function getVoteLabel(raised: boolean, counted: boolean) {
+  if (counted) return raised ? "Voted yes" : "Voted no";
+  return raised ? "Hand up" : "";
+}
+
+function getCenter({ players, mode, vote }: Props) {
+  if (vote)
+    return (
+      <>
+        <strong className={styles.roundtable__question}>
+          Execute {vote.nomineeName}?
+        </strong>
+        {vote.counting && (
+          <span className={styles.roundtable__number}>
+            {vote.raisedPlayerIds.length}
+          </span>
+        )}
+        {vote.counting && (
+          <span>{vote.raisedPlayerIds.length === 1 ? "hand" : "hands"} up</span>
+        )}
+        <span>
+          {vote.counting
+            ? `${vote.votesNeeded} needed`
+            : `${vote.votesNeeded} ${vote.votesNeeded === 1 ? "vote" : "votes"} needed`}
+        </span>
+      </>
+    );
+  if (mode === "lobby")
+    return (
+      <>
+        <span className={styles.roundtable__number}>
+          {players.filter((player) => player.ready).length}
+        </span>
+        <span>of {players.length} ready</span>
+      </>
+    );
+  const aliveCount = players.filter((player) => player.alive).length;
+  return (
+    <>
+      <span className={styles.roundtable__number}>{aliveCount}</span>
+      <span>alive</span>
+      <span>{players.length - aliveCount} dead</span>
+    </>
+  );
+}
+
+function getCaption({
   players,
   currentPlayerId,
-  mode = "game",
+  mode,
   vote,
-  highlightedPlayerId,
-}: Props) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const aliveCount = players.filter((player) => player.alive).length;
-  const radius = players.length > 8 ? 39 : 37.5;
-  const seatingKey = players.map((player) => player.id).join("|");
-  const currentVoteIndex = players.findIndex(
-    (player) => player.id === vote?.currentVoterId,
-  );
+}: Props): ReactNode {
+  const nameOf = (id?: string | null) =>
+    players.find((player) => player.id === id)?.displayName ??
+    "the next player";
 
-  useEffect(() => {
-    const scrollArea = scrollRef.current;
-    if (!scrollArea) return;
-    if (currentVoteIndex >= 0) {
-      const angle = (currentVoteIndex / players.length) * Math.PI * 2;
-      const seatX =
-        (0.5 + (radius / 100) * Math.sin(angle)) * scrollArea.scrollWidth;
-      scrollArea.scrollLeft = seatX - scrollArea.clientWidth / 2;
-    } else {
-      scrollArea.scrollLeft =
-        (scrollArea.scrollWidth - scrollArea.clientWidth) / 2;
-    }
-  }, [seatingKey, radius, currentVoteIndex, players.length]);
+  if (vote?.counting) {
+    if (!vote.currentVoterId) return "Counting votes";
+    return (
+      <>
+        Counting{" "}
+        <b>
+          {vote.currentVoterId === currentPlayerId
+            ? "your"
+            : `${nameOf(vote.currentVoterId)}’s`}
+        </b>{" "}
+        vote
+      </>
+    );
+  }
+  if (vote) {
+    const [firstId] = vote.voterIds;
+    return (
+      <>
+        Voting starts with{" "}
+        <b>{firstId === currentPlayerId ? "you" : nameOf(firstId)}</b>, then
+        goes clockwise
+      </>
+    );
+  }
+  if (mode === "lobby") {
+    const waiting = players
+      .filter((player) => !player.ready)
+      .map((player) =>
+        player.id === currentPlayerId ? "you" : player.displayName,
+      );
+    if (waiting.length === 0) return "Everyone is ready";
+    return (
+      <>
+        Waiting for{" "}
+        <b>
+          {waiting.length > MAX_WAITING_NAMES
+            ? `${waiting.length} players`
+            : new Intl.ListFormat("en-GB").format(waiting)}
+        </b>
+      </>
+    );
+  }
+  const dead = players.filter((player) => !player.alive);
+  return [
+    dead.some((player) => player.hasGhostVote) && "Ghosts can still vote once.",
+    dead.some((player) => !player.hasGhostVote) && "Gravestones can’t vote.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export default function RoundTable(props: Props) {
+  const { players, currentPlayerId, mode = "game", vote } = props;
+  const layout = getTableLayout(players.length);
+  const caption = getCaption(props);
+  const unit = (value: number) => `calc(var(--art-pixel) * ${value})`;
 
   return (
-    <div className={vote ? styles["roundtable--voting"] : undefined}>
+    <div>
       <div
-        className={styles.roundtable__scroll}
-        ref={scrollRef}
-        tabIndex={players.length > 8 ? 0 : undefined}
-        aria-label={
-          players.length > 8
-            ? "Seating circle; scroll horizontally to see every player"
-            : undefined
-        }
+        className={styles.roundtable__board}
+        style={{ height: unit(layout.height) }}
       >
         <div
-          className={
-            styles.roundtable__board + " " + getBoardStyle(players.length)
-          }
+          className={styles.roundtable__table}
+          style={{
+            insetInline: `${layout.table.left}%`,
+            top: unit(layout.table.top),
+            height: unit(layout.table.height),
+          }}
         >
-          <div className={styles.roundtable__ring} aria-hidden="true" />
-          <div className={styles.roundtable__center}>
-            {vote ? (
-              <>
-                <span className={styles["roundtable__center-label"]}>
-                  Counting now
-                </span>
-                <strong className={styles["roundtable__center-name"]}>
-                  {players.find((player) => player.id === vote.currentVoterId)
-                    ?.displayName ?? "Next seat"}
-                </strong>
-                <span className={styles["roundtable__center-line"]}>
-                  <b>{vote.votesFor}</b> hands raised
-                </span>
-                <span className={styles["roundtable__center-line"]}>
-                  <b>{vote.votesNeeded}</b> to lead
-                </span>
-              </>
-            ) : mode === "lobby" ? (
-              <>
-                <span className={styles["roundtable__center-label"]}>
-                  At the table
-                </span>
-                <strong className={styles["roundtable__center-big"]}>
-                  {players.length}
-                </strong>
-                <span className={styles["roundtable__center-line"]}>
-                  {players.length === 1 ? "player" : "players"}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className={styles["roundtable__center-label"]}>
-                  Players
-                </span>
-                <span
-                  className={`${styles["roundtable__center-line"]} ${styles["roundtable__center-line--alive"]}`}
-                >
-                  <b>{aliveCount}</b> alive
-                </span>
-                <span className={styles["roundtable__center-line"]}>
-                  <b>{players.length - aliveCount}</b> dead
-                </span>
-              </>
-            )}
-          </div>
-          <ol
-            className={styles.roundtable__seats}
-            aria-label="Players in clockwise seating order"
-          >
-            {players.map((player, index) => {
-              const angle = (index / players.length) * Math.PI * 2;
-              const orderIndex = vote?.orderPlayerIds.indexOf(player.id) ?? -1;
-              const passed =
-                orderIndex >= 0 && orderIndex < (vote?.seatsPassed ?? 0);
-              const raised = vote?.raisedPlayerIds.includes(player.id) ?? false;
-              const now = vote?.currentVoterId === player.id;
-              const raisedLabel = passed ? "Locked" : "Hand up";
-              const ballotStatus = raised ? raisedLabel : "";
-              const seat = getSeatState(player, mode);
-              const seatDescription = [
-                seat.label,
-                ballotStatus,
-                currentPlayerId === player.id ? "You" : "",
-                vote?.nomineeId === player.id ? "Nominee" : "",
-              ]
-                .filter(Boolean)
-                .join(". ");
+          <div className={styles.roundtable__center}>{getCenter(props)}</div>
+        </div>
+        <ol
+          className={styles.roundtable__seats}
+          aria-label="Players in clockwise seating order"
+        >
+          {players.map((player, index) => {
+            const seat = layout.seats[index];
+            const { label, villager } = getSeatState(player, mode);
+            const isYou = player.id === currentPlayerId;
+            const isNominee = player.id === vote?.nomineeId;
+            const isNow = player.id === vote?.currentVoterId;
+            const raised = vote?.raisedPlayerIds.includes(player.id) ?? false;
+            const canVote = vote?.voterIds.includes(player.id) ?? false;
+            const counted =
+              canVote &&
+              vote!.orderPlayerIds.indexOf(player.id) < vote!.seatsPassed;
+            const isFirst = vote?.voterIds[0] === player.id;
+            const isLast = vote?.voterIds.at(-1) === player.id && !isFirst;
+            const description = [
+              label,
+              isYou && "You",
+              isNominee && "Nominee",
+              isFirst && "Votes first",
+              isLast && "Votes last",
+              isNow && "Being counted now",
+              getVoteLabel(raised, counted),
+            ].filter(Boolean);
 
-              return (
-                <li
-                  key={player.id}
-                  className={[
-                    styles.roundtable__seat,
-                    seat.style,
-                    now || highlightedPlayerId === player.id
-                      ? styles["roundtable__seat--now"]
-                      : "",
-                    vote?.nomineeId === player.id
-                      ? styles["roundtable__seat--nominee"]
-                      : "",
-                    raised ? styles["roundtable__seat--raised"] : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  style={{
-                    left: `${50 + radius * Math.sin(angle)}%`,
-                    top: `${50 - radius * Math.cos(angle)}%`,
-                  }}
-                  aria-label={`${player.displayName}${seatDescription ? `. ${seatDescription}` : ""}`}
-                >
-                  {!player.alive && mode !== "lobby" && (
+            return (
+              <li
+                key={player.id}
+                className={[
+                  styles.roundtable__seat,
+                  villager === "waiting" || villager === "gravestone"
+                    ? styles["roundtable__seat--muted"]
+                    : "",
+                  isYou ? styles["roundtable__seat--you"] : "",
+                  seat.x < 50 ? styles["roundtable__seat--left"] : "",
+                  isNow ? styles["roundtable__seat--now"] : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                style={{
+                  left: `${seat.x}%`,
+                  top: unit(seat.y),
+                  width: `${seat.width}%`,
+                }}
+              >
+                <span className={styles.roundtable__villager}>
+                  <Villager
+                    playerId={player.id}
+                    state={villager}
+                    isBot={player.isBot}
+                    handUp={raised}
+                  />
+                  {villager === "waiting" && (
                     <span
-                      className={styles["roundtable__life-icon"]}
+                      className={styles.roundtable__bubble}
                       aria-hidden="true"
                     >
-                      {player.hasGhostVote ? (
-                        <Ghost size={14} />
-                      ) : (
-                        <Skull size={14} />
-                      )}
+                      <i />
+                      <i />
+                      <i />
                     </span>
                   )}
-                  <span className={styles.roundtable__name}>
-                    {player.displayName}
-                  </span>
-                  {vote && (
+                  {isNow && (
+                    <span aria-hidden="true">
+                      <span className={styles.roundtable__pointer} />
+                      <span className={styles.roundtable__ballot}>
+                        <Ellipsis fill="currentColor" />
+                      </span>
+                    </span>
+                  )}
+                  {counted && (
                     <span
-                      className={
-                        styles.roundtable__ballot +
-                        (passed && raised
-                          ? " " + styles["roundtable__ballot--locked"]
-                          : "")
-                      }
+                      className={styles.roundtable__ballot}
+                      aria-hidden="true"
                     >
-                      {raised && !passed && (
-                        <Hand size={12} aria-hidden="true" />
-                      )}
-                      {ballotStatus}
+                      {raised ? <Check /> : <X />}
                     </span>
                   )}
-                  {!vote && currentPlayerId === player.id && (
-                    <span className={styles.roundtable__you}>You</span>
+                  {(isFirst || isLast) && (
+                    <span
+                      className={styles.roundtable__turn}
+                      aria-hidden="true"
+                    >
+                      {isFirst ? "1st" : "Last"}
+                    </span>
                   )}
-                </li>
-              );
-            })}
-          </ol>
-        </div>
+                </span>
+                <span className={styles.roundtable__name} aria-hidden="true">
+                  {isYou ? "You" : player.displayName}
+                </span>
+                <span className="sr-only">
+                  {player.displayName}. {description.join(". ")}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
       </div>
-      {mode === "lobby" ? (
-        <div className={styles.roundtable__legend} aria-hidden="true">
-          <span>
-            <i
-              className={`${styles.roundtable__key} ${styles["roundtable__seat--ready"]}`}
-            />
-            Ready
-          </span>
-          <span>
-            <i
-              className={`${styles.roundtable__key} ${styles["roundtable__seat--waiting"]}`}
-            />
-            Waiting
-          </span>
-        </div>
-      ) : (
-        <div className={styles.roundtable__legend} aria-label="Seat colours">
-          <span>
-            <i
-              className={`${styles.roundtable__key} ${styles["roundtable__key--alive"]}`}
-            />
-            Alive
-          </span>
-          <span>
-            <i
-              className={`${styles.roundtable__key} ${styles["roundtable__key--ghost"]}`}
-            />
-            <Ghost size={13} aria-hidden="true" />
-            Dead · ghost vote
-          </span>
-          <span>
-            <i
-              className={`${styles.roundtable__key} ${styles["roundtable__key--spent"]}`}
-            />
-            <Skull size={13} aria-hidden="true" />
-            Dead · vote used
-          </span>
-        </div>
-      )}
+      {caption && <p className={styles.roundtable__caption}>{caption}</p>}
     </div>
   );
 }

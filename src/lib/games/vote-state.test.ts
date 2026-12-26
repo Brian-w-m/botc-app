@@ -16,7 +16,11 @@ const nomination: NonNullable<PublicGameView["currentNomination"]> = {
 const view = (overrides: Partial<PublicGameView> = {}): PublicGameView => ({
   headline: "Vote",
   aiEnabled: false,
-  players: [],
+  players: [
+    { id: "alex", displayName: "Alex", alive: true, hasGhostVote: true },
+    { id: "bea", displayName: "Bea", alive: true, hasGhostVote: true },
+    { id: "cal", displayName: "Cal", alive: true, hasGhostVote: true },
+  ],
   notices: [],
   nominationStage: "voting",
   currentNomination: nomination,
@@ -28,15 +32,15 @@ const view = (overrides: Partial<PublicGameView> = {}): PublicGameView => ({
 describe("round table vote", () => {
   it("describes the vote in progress", () => {
     expect(getRoundTableVote(view())).toEqual({
+      counting: true,
       orderPlayerIds: ["cal", "alex", "bea"],
+      voterIds: ["cal", "alex", "bea"],
       raisedPlayerIds: ["cal"],
       seatsPassed: 1,
-      eligibleSeats: 3,
-      votesFor: 1,
-      votesLocked: 1,
       votesNeeded: 2,
       currentVoterId: "alex",
       nomineeId: "bea",
+      nomineeName: "Bea",
     });
   });
 
@@ -47,7 +51,29 @@ describe("round table vote", () => {
   it("is absent unless a nomination is being voted on", () => {
     expect(getRoundTableVote(undefined)).toBeUndefined();
     expect(getRoundTableVote(view({ currentNomination: null }))).toBeUndefined();
-    expect(getRoundTableVote(view({ nominationStage: "vote-countdown" }))).toBeUndefined();
+    expect(getRoundTableVote(view({ nominationStage: "accusation-defense" }))).toBeUndefined();
+  });
+
+  it("shows raised hands during the countdown", () => {
+    expect(getRoundTableVote(view({ nominationStage: "vote-countdown" }))).toMatchObject({
+      counting: false,
+      raisedPlayerIds: ["cal"],
+    });
+  });
+
+  it("starts with the first player who can still vote", () => {
+    const players = view().players.map((player) =>
+      player.id === "cal" ? { ...player, alive: false, hasGhostVote: false } : player,
+    );
+    const withoutHand = { ...nomination, ballots: [] };
+    expect(getRoundTableVote(view({ players, currentNomination: withoutHand }))?.voterIds).toEqual(["alex", "bea"]);
+    // Cal's ghost vote was just counted, so they still voted first.
+    expect(getRoundTableVote(view({ players }))?.voterIds[0]).toBe("cal");
+  });
+
+  it("moves your hand before the server replies", () => {
+    expect(getRoundTableVote(view(), { playerId: "alex", handUp: true })?.raisedPlayerIds).toEqual(["cal", "alex"]);
+    expect(getRoundTableVote(view(), { playerId: "cal", handUp: false })?.raisedPlayerIds).toEqual([]);
   });
 });
 

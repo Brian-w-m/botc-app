@@ -1,97 +1,83 @@
-.roundtable__scroll {
-  max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-color: var(--frame) transparent;
-}
-
 .roundtable__board {
+  --art-pixel: 1px;
+  --name-size: var(--text-small);
+
   position: relative;
-  width: min(100%, 520px);
-  aspect-ratio: 1;
-  margin: 12px auto 0;
+  width: 100%;
+  max-width: 347px;
+  margin-inline: auto;
 }
 
-.roundtable__board--compact {
-  min-width: 254px;
-}
+.roundtable__table {
+  --step: calc(var(--art-pixel) * 4);
 
-.roundtable__board--medium {
-  min-width: 460px;
-}
-
-.roundtable__board--large {
-  min-width: 520px;
-}
-
-.roundtable__ring {
   position: absolute;
-  inset: 11%;
-  border: 2px dashed #796b8d;
-  border-radius: 50%;
-}
-
-.roundtable__board--compact .roundtable__ring {
-  inset: 12.5%;
+  background: #3d2824;
+  clip-path: polygon(
+    calc(var(--step) * 4) 0,
+    calc(100% - var(--step) * 4) 0,
+    calc(100% - var(--step) * 4) var(--step),
+    calc(100% - var(--step) * 2) var(--step),
+    calc(100% - var(--step) * 2) calc(var(--step) * 2),
+    calc(100% - var(--step)) calc(var(--step) * 2),
+    calc(100% - var(--step)) calc(var(--step) * 4),
+    100% calc(var(--step) * 4),
+    100% calc(100% - var(--step) * 4),
+    calc(100% - var(--step)) calc(100% - var(--step) * 4),
+    calc(100% - var(--step)) calc(100% - var(--step) * 2),
+    calc(100% - var(--step) * 2) calc(100% - var(--step) * 2),
+    calc(100% - var(--step) * 2) calc(100% - var(--step)),
+    calc(100% - var(--step) * 4) calc(100% - var(--step)),
+    calc(100% - var(--step) * 4) 100%,
+    calc(var(--step) * 4) 100%,
+    calc(var(--step) * 4) calc(100% - var(--step)),
+    calc(var(--step) * 2) calc(100% - var(--step)),
+    calc(var(--step) * 2) calc(100% - var(--step) * 2),
+    var(--step) calc(100% - var(--step) * 2),
+    var(--step) calc(100% - var(--step) * 4),
+    0 calc(100% - var(--step) * 4),
+    0 calc(var(--step) * 4),
+    var(--step) calc(var(--step) * 4),
+    var(--step) calc(var(--step) * 2),
+    calc(var(--step) * 2) calc(var(--step) * 2),
+    calc(var(--step) * 2) var(--step),
+    calc(var(--step) * 4) var(--step)
+  );
 }
 
 .roundtable__center {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  inset: var(--step) var(--step) calc(var(--step) * 2.5);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 36%;
-  aspect-ratio: 1;
-  padding: 5px;
-  transform: translate(-50%, -50%);
-  border: 3px solid var(--frame);
-  border-radius: 50%;
-  background: #262130;
+  background: repeating-linear-gradient(
+    90deg,
+    #6a4638 0 calc(var(--art-pixel) * 26),
+    #5b3b31 calc(var(--art-pixel) * 26) calc(var(--art-pixel) * 28)
+  );
+  clip-path: inherit;
+  font-size: var(--name-size);
+  line-height: 1.25;
   text-align: center;
 }
 
-.roundtable--voting .roundtable__center {
-  width: 40%;
-  max-width: 156px;
-}
-
-.roundtable__center-label {
-  color: var(--muted);
-  font-size: var(--text-caption);
-}
-
-.roundtable__center-name {
+.roundtable__question {
   display: -webkit-box;
   max-width: 100%;
+  padding-inline: 2px;
   overflow: hidden;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  color: var(--accent);
-  font: 600 var(--text-body) / 1.2 var(--ui-font);
-}
-
-.roundtable__center-line {
-  color: #d4d5dc;
-  font: 600 var(--text-small) / 1.3 var(--ui-font);
-  white-space: nowrap;
-}
-
-.roundtable__center-line b {
+  -webkit-line-clamp: 3;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
 }
 
-.roundtable__center-line--alive {
-  color: #a9ecc5;
-}
-
-.roundtable__center-big {
-  color: var(--accent);
-  font: 600 var(--text-headline) / 1.1 var(--ui-font);
+.roundtable__number {
+  margin-block: 4px;
+  font: 400 var(--text-headline) / 1.2 var(--title-font);
 }
 
 .roundtable__seats {
@@ -105,182 +91,180 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 76px;
-  min-height: 72px;
-  padding: 4px;
-  transform: translate(-50%, -50%);
-  border: 2px solid var(--frame);
-  background: #393345;
-  color: var(--text);
-  text-align: center;
+  transform: translateX(-50%);
 }
 
-.roundtable__seat--ready {
-  border-color: var(--frame);
-  background: var(--raised);
+.roundtable__villager {
+  position: relative;
+  width: calc(var(--art-pixel) * 36);
+  height: calc(var(--art-pixel) * 36);
 }
 
-.roundtable__seat--waiting {
-  border-color: var(--frame);
-  border-style: dashed;
-  background: var(--well);
-  color: var(--muted);
-}
-
-.roundtable__seat--alive {
-  border-color: #79d7a3;
-  background: #254637;
-  color: #e7fff0;
-}
-
-.roundtable__seat--ghost {
-  border-color: #83bfff;
-  background: #29435b;
-  color: #e2f1ff;
-}
-
-.roundtable__seat--spent {
-  border-color: #a8a9b4;
-  background: #393a43;
-  color: #ececf0;
-}
-
-.roundtable__seat--now {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.roundtable__seat--nominee {
-  box-shadow: inset 0 0 0 2px #ff8a96;
-}
-
-.roundtable__board--medium .roundtable__seat,
-.roundtable__board--large .roundtable__seat {
-  width: 68px;
-  min-height: 62px;
-  padding: 2px;
-}
-
-.roundtable__life-icon {
-  display: grid;
-  place-items: center;
-  height: 14px;
+.roundtable__villager > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .roundtable__name {
-  display: -webkit-box;
   max-width: 100%;
+  padding-inline: 4px;
   overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font: 600 var(--text-caption) / 1.2 var(--ui-font);
-}
-
-.roundtable__ballot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  max-width: 100%;
-  color: inherit;
-  font: 600 var(--text-caption) / 1.1 var(--ui-font);
-}
-
-.roundtable__ballot--locked {
-  color: #ffd47d;
-}
-
-.roundtable__seat--raised .roundtable__ballot {
-  color: #ffd47d;
-}
-
-.roundtable__you {
-  color: var(--accent);
-  font: 600 var(--text-caption) / 1.1 var(--ui-font);
-}
-
-.roundtable__legend {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 12px;
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: var(--text-caption);
-}
-
-.roundtable__legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
+  font-size: var(--name-size);
+  font-weight: 600;
+  line-height: 1.28;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.roundtable__key {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border: 1px solid;
+.roundtable__seat--muted .roundtable__name {
+  color: var(--muted);
 }
 
-.roundtable__key--alive {
-  border-color: #79d7a3;
-  background: #254637;
+.roundtable__seat--you .roundtable__name {
+  text-decoration: underline 2px;
+  text-underline-offset: 3px;
 }
 
-.roundtable__key--ghost {
-  border-color: #83bfff;
-  background: #29435b;
+.roundtable__seat--now .roundtable__name {
+  background: var(--accent);
+  color: var(--accent-text);
+  text-decoration: none;
 }
 
-.roundtable__key--spent {
-  border-color: #a8a9b4;
-  background: #393a43;
+.roundtable__bubble,
+.roundtable__ballot {
+  position: absolute;
+  border: calc(var(--art-pixel) * 2) solid #000;
+}
+
+.roundtable__bubble {
+  background: var(--text);
+  top: 0;
+  left: calc(var(--art-pixel) * 27);
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  width: calc(var(--art-pixel) * 26);
+  height: calc(var(--art-pixel) * 15);
+}
+
+.roundtable__bubble i {
+  width: calc(var(--art-pixel) * 2);
+  height: calc(var(--art-pixel) * 4);
+  background: #000;
+}
+
+.roundtable__ballot {
+  top: calc(var(--art-pixel) * 16);
+  left: calc(var(--art-pixel) * -13);
+  width: calc(var(--art-pixel) * 19);
+  height: calc(var(--art-pixel) * 19);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.roundtable__seat--left .roundtable__ballot {
+  right: calc(var(--art-pixel) * -13);
+  left: auto;
+}
+
+.roundtable__seat--now .roundtable__ballot {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.roundtable__ballot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  stroke-width: 4;
+}
+
+.roundtable__turn {
+  position: absolute;
+  top: calc(var(--art-pixel) * 19);
+  left: calc(var(--art-pixel) * 34);
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.roundtable__seat--left .roundtable__turn {
+  right: calc(var(--art-pixel) * 32);
+  left: auto;
+}
+
+.roundtable__pointer {
+  position: absolute;
+  top: calc(var(--art-pixel) * -10);
+  left: calc(var(--art-pixel) * 11);
+  width: calc(var(--art-pixel) * 14);
+  height: calc(var(--art-pixel) * 8);
+  background: var(--accent);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 25%,
+    86% 25%,
+    86% 50%,
+    71% 50%,
+    71% 75%,
+    57% 75%,
+    57% 100%,
+    43% 100%,
+    43% 75%,
+    29% 75%,
+    29% 50%,
+    14% 50%,
+    14% 25%,
+    0 25%
+  );
+}
+
+.roundtable__seat--now .roundtable__villager > svg {
+  filter: drop-shadow(var(--art-pixel) 0 var(--accent))
+    drop-shadow(calc(var(--art-pixel) * -1) 0 var(--accent))
+    drop-shadow(0 var(--art-pixel) var(--accent))
+    drop-shadow(0 calc(var(--art-pixel) * -1) var(--accent));
+}
+
+.roundtable__caption {
+  margin: 12px 0 0;
+  font-size: var(--text-small);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.roundtable__caption b {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .roundtable__pointer {
+    animation: roundtable-bob 1s steps(2) infinite;
+  }
+}
+
+@keyframes roundtable-bob {
+  50% {
+    transform: translateY(-2px);
+  }
 }
 
 /* Tailwind only converts range syntax for older browsers in globals.css. */
 /* stylelint-disable-next-line media-feature-range-notation */
-@media (max-width: 540px) {
-  .roundtable__board--medium,
-  .roundtable__board--large {
-    min-width: 0;
+@media (min-width: 600px) {
+  .roundtable__board {
+    --art-pixel: 1.5px;
+    --name-size: var(--text-body);
+
+    max-width: 520px;
   }
 
-  .roundtable__board--medium .roundtable__seat,
-  .roundtable__board--large .roundtable__seat {
-    width: clamp(42px, 13vw, 50px);
-    min-height: 48px;
-  }
-
-  .roundtable__board--compact .roundtable__seat {
-    width: 62px;
-    min-height: 58px;
-    padding: 2px;
-  }
-
-  .roundtable--voting .roundtable__board--medium .roundtable__seat,
-  .roundtable--voting .roundtable__board--large .roundtable__seat {
-    width: clamp(42px, 13vw, 50px);
-    min-height: 48px;
-  }
-
-  /* Seats are about 45px wide with 9 or more players, too narrow for 12px. */
-  .roundtable__board--medium .roundtable__name,
-  .roundtable__board--large .roundtable__name {
-    font-size: 11px;
-  }
-
-  .roundtable__board--medium .roundtable__ballot,
-  .roundtable__board--large .roundtable__ballot {
-    font-size: 10px;
-  }
-
-  .roundtable--voting .roundtable__board--medium .roundtable__life-icon svg,
-  .roundtable--voting .roundtable__board--large .roundtable__life-icon svg {
-    width: 12px;
-    height: 12px;
+  .roundtable__caption {
+    font-size: var(--text-body);
   }
 }

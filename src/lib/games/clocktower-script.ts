@@ -291,6 +291,7 @@ export function createClocktowerScript({
         displayName: p.name,
         alive: isPubliclyAlive(p),
         hasGhostVote: p.ghostVote,
+        isBot: p.isBot,
       })),
       livingPlayerCount: publicLivingCount,
       votesRequiredForBlock: Math.ceil(publicLivingCount / 2),
@@ -1629,7 +1630,7 @@ export function createClocktowerScript({
             ? "Your seat is being counted. Keep your hand down for no; raise it only if your Master has their hand raised or has already voted yes."
             : "Your seat is being counted. Raise your hand to vote yes; if it stays down when the Storyteller passes, it counts as no.";
       else
-        prompt = `You may raise your hand early or wait. You can lower it until your seat is passed. No button is needed for a no vote. Voting proceeds clockwise, starting with the nominee; ${currentVoter?.name ?? "the next player"} is being counted now.`;
+        prompt = `You may raise your hand early or wait. You can lower it until your seat is passed. No button is needed for a no vote. Voting proceeds clockwise, ending with the nominee; ${currentVoter?.name ?? "the next player"} is being counted now.`;
     } else if (s.phase === "day" && registersAlive(p)) {
       prompt =
         s.dayStage === "discussion"

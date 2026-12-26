@@ -1,20 +1,46 @@
 import type { PublicGameView } from "@/domain/game/types";
 
-export function getRoundTableVote(publicView?: PublicGameView) {
-  if (publicView?.nominationStage !== "voting" || !publicView.currentNomination)
+type PendingVote = { playerId?: string; handUp: boolean };
+
+export function getRoundTableVote(
+  publicView?: PublicGameView,
+  pendingVote?: PendingVote,
+) {
+  const nomination = publicView?.currentNomination;
+  const counting = publicView?.nominationStage === "voting";
+  if (
+    !nomination ||
+    (!counting && publicView.nominationStage !== "vote-countdown")
+  )
     return undefined;
-  const nomination = publicView.currentNomination;
+  const orderPlayerIds = nomination.voteOrderPlayerIds ?? [];
+  const raisedPlayerIds = nomination.ballots
+    .map((ballot) => ballot.playerId)
+    .filter((id) => id !== pendingVote?.playerId || pendingVote.handUp);
+  if (
+    pendingVote?.playerId &&
+    pendingVote.handUp &&
+    !raisedPlayerIds.includes(pendingVote.playerId)
+  )
+    raisedPlayerIds.push(pendingVote.playerId);
+  // A ghost's vote is spent once counted, but their hand stays up.
+  const voterIds = orderPlayerIds.filter((id) => {
+    const player = publicView.players.find((candidate) => candidate.id === id);
+    return (
+      player?.alive || player?.hasGhostVote || raisedPlayerIds.includes(id)
+    );
+  });
   return {
-    orderPlayerIds: nomination.voteOrderPlayerIds ?? [],
-    raisedPlayerIds: nomination.ballots.map((ballot) => ballot.playerId),
+    counting,
+    orderPlayerIds,
+    voterIds,
+    raisedPlayerIds,
     seatsPassed: nomination.seatsPassed ?? 0,
-    eligibleSeats: nomination.eligibleSeats ?? 0,
-    votesFor: nomination.votesFor ?? 0,
-    votesLocked: nomination.votesLocked ?? 0,
     votesNeeded:
       publicView.votesRequiredToLead ?? publicView.votesRequiredForBlock ?? 0,
     currentVoterId: publicView.currentVoter?.playerId,
     nomineeId: nomination.nomineeId,
+    nomineeName: nomination.nomineeName,
   };
 }
 
