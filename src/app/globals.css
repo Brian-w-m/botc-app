@@ -173,7 +173,7 @@ a {
 
 .app-shell {
   min-height: 100dvh;
-  padding: 0 16px 32px;
+  padding: 0 24px 32px;
 }
 
 .app-container {
@@ -188,8 +188,8 @@ a {
 .page-header {
   position: relative;
   z-index: 1;
-  margin: 0 -16px 16px;
-  padding: max(12px, env(safe-area-inset-top)) 16px 24px;
+  margin: 0 -24px 16px;
+  padding: max(12px, env(safe-area-inset-top)) 24px 24px;
   color: var(--header-text);
 }
 
@@ -795,32 +795,6 @@ select.field {
   font-size: var(--text-small);
 }
 
-.player-row__actions {
-  display: flex;
-  flex: none;
-  margin-right: -6px;
-}
-
-.player-row__actions button,
-.player-row__remove-spacer {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-}
-
-.player-row__actions button:disabled {
-  opacity: 0.3;
-}
-
-.player-row__actions button:hover:not(:disabled) {
-  background: var(--raised);
-}
-
 .sr-only {
   position: absolute;
   width: 1px;
@@ -1124,7 +1098,7 @@ details[open] > .event-summary::after {
   inset: 0;
   z-index: 50;
   overflow-y: auto;
-  padding: max(20px, env(safe-area-inset-top)) 16px
+  padding: max(20px, env(safe-area-inset-top)) 24px
     max(20px, env(safe-area-inset-bottom));
   background: var(--bg);
 }
@@ -1151,10 +1125,6 @@ details[open] > .event-summary::after {
 }
 
 @media (width >= 600px) {
-  .app-shell {
-    padding-inline: 24px;
-  }
-
   .page-header {
     margin: 0 -24px 28px;
     padding: max(20px, env(safe-area-inset-top)) 24px 30px;

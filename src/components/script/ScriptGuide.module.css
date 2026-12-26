@@ -20,6 +20,13 @@
   color: var(--accent-hover);
 }
 
+/* Leaves room for the heading beside it on the smallest phones. */
+@media (width < 360px) {
+  .expand-all svg {
+    display: none;
+  }
+}
+
 .team-stack {
   margin-top: 16px;
 }

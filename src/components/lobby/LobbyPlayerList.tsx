@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChevronDown, ChevronUp, GripVertical, X } from "lucide-react";
+import { GripVertical } from "lucide-react";
+import SeatMenu from "@/components/lobby/SeatMenu";
 
 export type LobbyPlayerListPlayer = {
   id: string;
@@ -133,49 +134,21 @@ export default function LobbyPlayerList({
             </span>
           </div>
           {(canReorder || canRemovePlayers) && (
-            <div className="player-row__actions">
-              {canReorder && (
-                <>
-                  <button
-                    type="button"
-                    aria-label={`Move ${player.display_name} up`}
-                    disabled={index === 0}
-                    onClick={() => onMove(player.id, index - 1)}
-                  >
-                    <ChevronUp size={18} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Move ${player.display_name} down`}
-                    disabled={index === players.length - 1}
-                    onClick={() => onMove(player.id, index + 1)}
-                  >
-                    <ChevronDown size={18} />
-                  </button>
-                </>
-              )}
-              {player.is_bot ||
-              (canRemovePlayers &&
-                player.id !== currentPlayerId &&
-                !player.is_host) ? (
-                <button
-                  type="button"
-                  aria-label={`Remove ${player.display_name}`}
-                  onClick={() => {
-                    if (busy) return;
-                    if (
-                      player.is_bot ||
-                      window.confirm(`Remove ${player.display_name}?`)
-                    )
-                      onRemoveBot(player.id);
-                  }}
-                >
-                  <X size={18} />
-                </button>
-              ) : (
-                <span className="player-row__remove-spacer" />
-              )}
-            </div>
+            <SeatMenu
+              playerName={player.display_name}
+              busy={busy}
+              canMoveUp={canReorder && index > 0}
+              canMoveDown={canReorder && index < players.length - 1}
+              canRemove={
+                player.is_bot ||
+                (canRemovePlayers &&
+                  player.id !== currentPlayerId &&
+                  !player.is_host)
+              }
+              onMoveUp={() => onMove(player.id, index - 1)}
+              onMoveDown={() => onMove(player.id, index + 1)}
+              onRemove={() => onRemoveBot(player.id)}
+            />
           )}
         </li>
       ))}
