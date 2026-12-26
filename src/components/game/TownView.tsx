@@ -44,7 +44,6 @@ export default function TownView({
   const roundTableVote = getRoundTableVote(publicView);
   const notices = publicView?.notices ?? [];
   const headlines = getHeadlines(notices, phase);
-  const isNews = phase === "day" && publicView?.dayStage === "discussion";
   const isVoting = publicView?.nominationStage === "voting";
   const block = publicView?.executionBlock ? (
     <section className="panel">
@@ -63,7 +62,7 @@ export default function TownView({
   return (
     <>
       {!isVoting && notices.length > 0 && (
-        <div className={"town-notice" + (isNews ? " town-notice--new" : "")}>
+        <div className="town-notice">
           <div role="status">
             <ul className="log">
               {headlines.map((notice) => (

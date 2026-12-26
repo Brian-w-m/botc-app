@@ -386,10 +386,6 @@ a {
   overflow-wrap: anywhere;
 }
 
-.town-notice--new {
-  font-size: var(--text-heading);
-}
-
 .town-notice details {
   font: 400 var(--text-body) / 1.4 var(--ui-font);
 }
