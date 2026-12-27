@@ -1,3 +1,5 @@
+import type { Avatar } from "./avatar";
+
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 export type GamePhase = "setup" | "night" | "day" | "finished";
@@ -7,6 +9,7 @@ export interface GameParticipant {
   displayName: string;
   isHost: boolean;
   isBot?: boolean;
+  avatar?: Avatar | null;
 }
 
 export interface PublicGameView {
@@ -23,6 +26,7 @@ export interface PublicGameView {
     alive: boolean;
     hasGhostVote: boolean;
     isBot?: boolean;
+    avatar?: Avatar | null;
   }>;
   currentNomination: {
     nomineeId: string;

@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import type { Avatar } from "@/domain/game/avatar";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadRoomContext } from "@/lib/rooms/context";
 import { selectTroubleBrewingLineup } from "@/lib/games/storyteller-setup";
@@ -19,6 +20,15 @@ vi.mock("@/lib/games/storyteller-setup", () => ({
 }));
 vi.mock("@/lib/games/storyteller-decisions", () => ({ chooseStorytellerSetupDecisions: vi.fn() }));
 
+const chosenAvatar: Avatar = {
+  skinColor: "Light",
+  hairColor: "Red",
+  hairStyle: "Beard",
+  hat: "Cap",
+  outfit: "Dress",
+  outfitColor: "Slate",
+};
+
 const rpc = vi.fn();
 function mockRoom(count: number) {
   const players = Array.from({ length: count }, (_, index) => ({
@@ -26,6 +36,10 @@ function mockRoom(count: number) {
     display_name: `Player ${index}`,
     is_host: index === 0,
     is_bot: index !== 0,
+  }));
+  const latestPlayers = players.map((player) => ({
+    ...player,
+    avatar: player.is_host ? chosenAvatar : null,
   }));
   vi.mocked(loadRoomContext).mockResolvedValue({
     ok: true,
@@ -46,7 +60,7 @@ function mockRoom(count: number) {
     limit: vi.fn().mockResolvedValue({ data: players, error: null }),
   };
   query.order.mockImplementation((column: string) =>
-    column === "game_number" ? query : Promise.resolve({ data: players, error: null }),
+    column === "game_number" ? query : Promise.resolve({ data: latestPlayers, error: null }),
   );
   vi.mocked(createAdminClient).mockReturnValue({
     from: vi.fn().mockReturnValue(query),
@@ -86,6 +100,9 @@ it("uses the stored script when the lobby has no new selection", async () => {
   const stored = rpc.mock.calls[0][1].p_secret_state;
   const roster = new Set(badMoonRisingRoles.map(({ id }) => id));
   expect(stored.players).toHaveLength(7);
+  const [me, bot] = rpc.mock.calls[0][1].p_public_state.players;
+  expect(me.avatar).toEqual(chosenAvatar);
+  expect(bot.avatar).toBeNull();
   expect(stored.players.every(({ realRole }: { realRole: string }) => roster.has(realRole))).toBe(true);
 });
 

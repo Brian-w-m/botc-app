@@ -6,6 +6,7 @@ import JoinPanel from "@/components/lobby/JoinPanel";
 import PlayersPanel from "@/components/lobby/PlayersPanel";
 import PreviousGames from "@/components/lobby/PreviousGames";
 import RoomPanel from "@/components/lobby/RoomPanel";
+import AvatarPicker from "@/components/lobby/AvatarPicker";
 import { useLobby } from "@/hooks/useLobby";
 import { useRoomSession } from "@/hooks/useRoomSession";
 
@@ -24,6 +25,8 @@ export default function RoomPage({
     copyCode,
     readyBusy,
     toggleReady,
+    isSavingAvatar,
+    saveAvatar,
     selectedRulesetId,
     scriptBusy,
     selectRuleset,
@@ -90,7 +93,16 @@ export default function RoomPage({
               onSelectRuleset={selectRuleset}
               onToggleReady={toggleReady}
               onStartGame={startGame}
-            />
+            >
+              {me && (
+                <AvatarPicker
+                  me={me}
+                  isSavingAvatar={isSavingAvatar}
+                  error={error}
+                  onSave={saveAvatar}
+                />
+              )}
+            </RoomPanel>
 
             <PlayersPanel
               lobby={lobby}

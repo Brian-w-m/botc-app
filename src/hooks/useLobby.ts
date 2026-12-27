@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { Avatar } from "@/domain/game/avatar";
 import { useCopyInviteLink } from "@/hooks/useCopyInviteLink";
 import { useRoomRealtime } from "@/hooks/useRoomRealtime";
 import { forgetPlayerSession } from "@/lib/rooms/client-session";
@@ -12,6 +13,7 @@ export type LobbyPlayer = {
   is_host: boolean;
   is_ready: boolean;
   is_bot: boolean;
+  avatar?: Avatar | null;
 };
 
 export type Lobby = {
@@ -72,6 +74,7 @@ export function useLobby({ code, token, setToken, setLoading }: Options) {
   );
   const [selectedRulesetId, setSelectedRulesetId] = useState("");
   const [readyBusy, setReadyBusy] = useState(false);
+  const [isSavingAvatar, setIsSavingAvatar] = useState(false);
   const [leaveBusy, setLeaveBusy] = useState(false);
   const [startBusy, setStartBusy] = useState(false);
   const [scriptBusy, setScriptBusy] = useState(false);
@@ -161,6 +164,31 @@ export function useLobby({ code, token, setToken, setLoading }: Options) {
       );
     } finally {
       setReadyBusy(false);
+    }
+  }
+
+  async function saveAvatar(avatar: Avatar) {
+    setIsSavingAvatar(true);
+    setError("");
+    try {
+      const response = await roomRequest(code, token, "/avatar", {
+        method: "PATCH",
+        body: avatar,
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error ?? "Unable to save your villager.");
+      setLobby(result.lobby);
+      return true;
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to save your villager.",
+      );
+      return false;
+    } finally {
+      setIsSavingAvatar(false);
     }
   }
 
@@ -355,6 +383,8 @@ export function useLobby({ code, token, setToken, setLoading }: Options) {
     copyCode,
     readyBusy,
     toggleReady,
+    isSavingAvatar,
+    saveAvatar,
     selectedRulesetId,
     scriptBusy,
     selectRuleset,

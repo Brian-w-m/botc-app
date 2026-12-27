@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Clipboard, LoaderCircle } from "lucide-react";
 import type { Lobby, LobbyPlayer } from "@/hooks/useLobby";
@@ -16,6 +17,7 @@ type Props = {
   onSelectRuleset: (rulesetId: string) => void;
   onToggleReady: () => void;
   onStartGame: () => void;
+  children?: ReactNode;
 };
 
 export default function RoomPanel({
@@ -32,6 +34,7 @@ export default function RoomPanel({
   onSelectRuleset,
   onToggleReady,
   onStartGame,
+  children,
 }: Props) {
   const canSetUp = !lobby.game || lobby.game.phase === "finished";
   const playerCount = lobby.players.length;
@@ -107,14 +110,17 @@ export default function RoomPanel({
       )}
       {canSetUp && (
         <div className="button-row">
-          <button
-            onClick={onToggleReady}
-            disabled={!me || readyBusy}
-            className={"btn" + (me?.is_ready ? " btn--secondary" : "")}
-          >
-            {readyBusy && <LoaderCircle className="animate-spin" size={18} />}
-            {me?.is_ready ? "I need a moment" : "I’m ready"}
-          </button>
+          <div className="flex w-full gap-2">
+            {children}
+            <button
+              onClick={onToggleReady}
+              disabled={!me || readyBusy}
+              className={"btn" + (me?.is_ready ? " btn--secondary" : "")}
+            >
+              {readyBusy && <LoaderCircle className="animate-spin" size={18} />}
+              {me?.is_ready ? "I need a moment" : "I’m ready"}
+            </button>
+          </div>
           {me?.is_host && (
             <button
               onClick={onStartGame}

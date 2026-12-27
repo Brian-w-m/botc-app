@@ -324,7 +324,7 @@ export async function POST(
   }
   const { data: latestPlayers, error: latestPlayersError } = await supabase
     .from("players")
-    .select("id, seat_order")
+    .select("id, seat_order, avatar")
     .eq("room_id", room.id)
     .is("session_revoked_at", null)
     .gt("session_expires_at", new Date().toISOString())
@@ -353,10 +353,16 @@ export async function POST(
       { status: 409 },
     );
   }
+  const participantsWithAvatars = gameParticipants.map(
+    (participant, index) => ({
+      ...participant,
+      avatar: latestPlayers?.[index]?.avatar,
+    }),
+  );
   let initialState;
   try {
     initialState = ruleset.createInitialState(
-      gameParticipants,
+      participantsWithAvatars,
       createSeededRandom(seed),
       setupOptions,
     );

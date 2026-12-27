@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Check, Ellipsis, X } from "lucide-react";
 import Villager, { type VillagerState } from "@/components/Villager";
+import type { Avatar } from "@/domain/game/avatar";
 import { getTableLayout } from "@/lib/games/table-layout";
 import type { getRoundTableVote } from "@/lib/games/vote-state";
 import styles from "./RoundTable.module.css";
@@ -9,6 +10,7 @@ export type RoundTablePlayer = {
   id: string;
   displayName: string;
   isBot?: boolean;
+  avatar?: Avatar | null;
   alive?: boolean;
   hasGhostVote?: boolean;
   ready?: boolean;
@@ -218,6 +220,7 @@ export default function RoundTable(props: Props) {
                 <span className={styles.roundtable__villager}>
                   <Villager
                     playerId={player.id}
+                    avatar={player.avatar}
                     state={villager}
                     isBot={player.isBot}
                     handUp={raised}
