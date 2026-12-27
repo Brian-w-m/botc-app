@@ -110,7 +110,7 @@ export default function RoomPanel({
       )}
       {canSetUp && (
         <div className="button-row">
-          <div className="flex flex-auto gap-2">
+          <div className="flex w-full gap-2">
             {children}
             <button
               onClick={onToggleReady}
