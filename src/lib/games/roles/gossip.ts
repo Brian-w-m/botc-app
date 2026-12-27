@@ -27,7 +27,18 @@ export const gossipHooks: RoleHooks = {
     const wasTrue = p.gossipWasTrue;
     delete p.gossipWasTrue;
     if (!wasTrue || !services.abilityWorks(p)) return;
-    const candidates = services.alive(s);
+    const candidates = services
+      .alive(s)
+      .filter(
+        (target) =>
+          !services.isProtectedFromDeath(
+            s,
+            target,
+            "gossip",
+            random,
+            storytellerDecisions,
+          ),
+      );
     const victim =
       candidates.find(
         ({ id }) => id === storytellerDecisions?.gossipVictimId,

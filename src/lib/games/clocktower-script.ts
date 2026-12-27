@@ -771,6 +771,10 @@ export function createClocktowerScript({
     s.nightRevivalIds = [];
     s.nightPublicAliveIds = alive(s).map(({ id }) => id);
     s.wokeTonight = [];
+    if (s.firstNight && s.players.length >= 7) {
+      const lunatic = s.players.find(({ realRole }) => realRole === "lunatic");
+      if (lunatic && lunatic.role !== "pukka") s.wokeTonight.push(lunatic.id);
+    }
     s.blockedNightWakeIds = [];
     const push = (id: string, k: string) => {
       const p = s.players.find((x) => x.id === id);
@@ -878,6 +882,29 @@ export function createClocktowerScript({
         roleHooks.get(player.realRole)?.protectsFromDemon?.(s, player, target),
     );
   }
+  function isProtectedFromDeath(
+    s: S,
+    target: P,
+    cause: DeathCause,
+    r: () => number,
+    storytellerDecisions?: StorytellerDecisionOverrides,
+  ) {
+    return (
+      cause !== "assassin" &&
+      ((cause === "demon" && protectedFromDemon(s, target)) ||
+        s.players.some((player) =>
+          roleHooks.get(player.realRole)?.protectsFromDeath?.({
+            s,
+            p: player,
+            target,
+            cause,
+            random: r,
+            storytellerDecisions,
+            services: roleServices,
+          }),
+        ))
+    );
+  }
   function kill(
     s: S,
     p: P,
@@ -887,21 +914,7 @@ export function createClocktowerScript({
   ) {
     if (!p.alive) return;
     const aliveBefore = alive(s).length;
-    const protectedFromDeath = (target: P) =>
-      by !== "assassin" &&
-      ((by === "demon" && protectedFromDemon(s, target)) ||
-        s.players.some((player) =>
-          roleHooks.get(player.realRole)?.protectsFromDeath?.({
-            s,
-            p: player,
-            target,
-            cause: by,
-            random: r,
-            storytellerDecisions,
-            services: roleServices,
-          }),
-        ));
-    if (protectedFromDeath(p)) return;
+    if (isProtectedFromDeath(s, p, by, r, storytellerDecisions)) return;
     if (by === "demon" && hasMayorAbility(s, p) && abilityWorks(p)) {
       const others = s.players.filter((x) => x.id !== p.id);
       p =
@@ -909,7 +922,7 @@ export function createClocktowerScript({
           (candidate) =>
             candidate.id === storytellerDecisions?.mayorRedirectTargetId,
         ) ?? pick(others, r);
-      if (protectedFromDeath(p)) return;
+      if (isProtectedFromDeath(s, p, by, r, storytellerDecisions)) return;
     }
     const wasRegisteredAlive = registersAlive(p);
     if (
@@ -1070,6 +1083,7 @@ export function createClocktowerScript({
     makeInfo,
     chooseNightTarget,
     protectedFromDemon,
+    isProtectedFromDeath,
     revive,
     kill,
   };

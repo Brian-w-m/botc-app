@@ -21,6 +21,14 @@ function informDemon(demon: { info: string[] } | undefined, names: string[]) {
   );
 }
 
+function canInformDemon(p: {
+  poisoned: boolean;
+  pukkaPoisoned?: boolean;
+  drunkThroughDay?: number;
+}) {
+  return !p.poisoned && !p.pukkaPoisoned && p.drunkThroughDay === undefined;
+}
+
 export const lunaticHooks: RoleHooks = {
   onGameStart({ s, p, random, services }) {
     const demon = s.players.find(({ team }) => team === "Demon");
@@ -57,10 +65,11 @@ export const lunaticHooks: RoleHooks = {
       canTarget: ({ p, target }) => !p.poPendingTargets?.includes(target.id),
       onPass({ s, p }) {
         p.poCharged = true;
-        informDemon(
-          s.players.find(({ team, alive }) => team === "Demon" && alive),
-          [],
-        );
+        if (canInformDemon(p))
+          informDemon(
+            s.players.find(({ team, alive }) => team === "Demon" && alive),
+            [],
+          );
       },
       resolve({ s, p, targets }) {
         const demon = s.players.find(
@@ -75,18 +84,20 @@ export const lunaticHooks: RoleHooks = {
           }
           p.poCharged = false;
           delete p.poPendingTargets;
-          informDemon(
-            demon,
-            pending.map(
-              (id) => s.players.find((player) => player.id === id)!.name,
-            ),
-          );
+          if (canInformDemon(p))
+            informDemon(
+              demon,
+              pending.map(
+                (id) => s.players.find((player) => player.id === id)!.name,
+              ),
+            );
           return;
         }
-        informDemon(
-          demon,
-          targets.map(({ name }) => name),
-        );
+        if (canInformDemon(p))
+          informDemon(
+            demon,
+            targets.map(({ name }) => name),
+          );
       },
     };
   },

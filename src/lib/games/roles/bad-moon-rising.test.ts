@@ -22,10 +22,10 @@ import { tinker } from "./tinker";
 import { mastermind } from "./mastermind";
 import { godfather } from "./godfather";
 import { goon } from "./goon";
-import { pukka } from "./pukka";
+import { pukka, pukkaHooks } from "./pukka";
 import { zombuul } from "./zombuul";
 import { moonchild } from "./moonchild";
-import { gossip } from "./gossip";
+import { gossip, gossipHooks } from "./gossip";
 import { badMoonRising, badMoonRisingRoles, generateBadMoonRisingLineupCandidates } from "../bad-moon-rising";
 import { chambermaid } from "./chambermaid";
 import { devilsAdvocate } from "./devils-advocate";
@@ -819,6 +819,16 @@ it("resolves the Pukka's previous attack under Exorcist suppression while the vi
   expect(secret(dawn).wokeTonight).not.toContain(get(dawn, "pukka").id);
 });
 
+it("clears the Pukka's poison immediately when it dies", () => {
+  const pukkaPlayer = { id: "pukka", realRole: "pukka", alive: false, poisoned: false };
+  const victim = { id: "victim", realRole: "fool", alive: true, poisoned: false, pukkaPoisoned: true };
+  pukkaHooks.onDeath?.({
+    s: { players: [pukkaPlayer, victim] },
+    p: pukkaPlayer,
+  } as unknown as Parameters<NonNullable<typeof pukkaHooks.onDeath>>[0]);
+  expect(victim.pukkaPoisoned).toBeUndefined();
+});
+
 it("keeps the Pukka's pending victim when drunk and resumes poisoning when sober", () => {
   const { initial, get, close, choose } = delayedDemonGame(pukka);
   const day = choose(initial, "pukka", "fool");
@@ -908,6 +918,44 @@ it("shows the Lunatic their believed Demon and shares their fake attack only wit
   expect(get(result, "fool").info).not.toContain(`The Lunatic chose ${victim.name}.`);
 });
 
+it.each(["drunk", "poisoned"] as const)("does not share Lunatic picks while %s", (state) => {
+  const lineup = ["chambermaid", "courtier", "fool", "gambler", "sailor", "lunatic", "assassin", "pukka"];
+  const participants = lineup.map((_, index) => ({
+    id: `lp${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const game = badMoonRising.createInitialState(participants, random, { roleLineup: lineup });
+  const fake = secret(game).players.find(({ realRole }) => realRole === "lunatic")!;
+  const demon = secret(game).players.find(({ realRole }) => realRole === "pukka")!;
+  const victim = secret(game).players.find(({ realRole }) => realRole === "fool")!;
+  if (state === "drunk") fake.drunkThroughDay = 1;
+  else fake.poisoned = true;
+  const result = badMoonRising.applyCommand(
+    game,
+    participants.find(({ id }) => id === fake.id)!,
+    { type: "NIGHT_CHOOSE", targetPlayerId: victim.id },
+    random,
+  ).state;
+  expect(secret(result).players.find(({ id }) => id === demon.id)?.info).not.toContain(
+    `The Lunatic chose ${victim.name}.`,
+  );
+  expect(secret(result).players.find(({ id }) => id === victim.id)?.pukkaPoisoned).toBeUndefined();
+});
+
+it("counts a Lunatic's first-night fake-info wake for the Chambermaid", () => {
+  const lineup = ["chambermaid", "courtier", "fool", "gambler", "sailor", "lunatic", "assassin", "po"];
+  const participants = lineup.map((_, index) => ({
+    id: `lw${index}`,
+    displayName: `Player ${index}`,
+    isHost: index === 0,
+  }));
+  const game = badMoonRising.createInitialState(participants, random, { roleLineup: lineup });
+  const fake = secret(game).players.find(({ realRole }) => realRole === "lunatic")!;
+  expect(fake.role).toBe("po");
+  expect(secret(game).wokeTonight).toContain(fake.id);
+});
+
 it("waits for an executed Moonchild to choose publicly and resolves their choice that night", () => {
   const roster = [fool, chambermaid, gambler, moonchild, assassin, po];
   const { ruleset } = createClocktowerScript({
@@ -988,6 +1036,31 @@ it.each([true, false])("resolves a Gossip statement only if true (truth: %s)", (
   }).state;
   expect(get(dawn, "gambler").alive).toBe(!truth);
   expect(secret(dawn).wokeTonight).not.toContain(gossipPlayer.id);
+});
+
+it("chooses an unprotected player for a true Gossip statement", () => {
+  const protectedPlayer = { id: "protected", alive: true };
+  const eligiblePlayer = { id: "eligible", alive: true };
+  const gossipPlayer = { gossipWasTrue: true };
+  const state = { players: [protectedPlayer, eligiblePlayer] };
+  const context = {
+    s: state,
+    p: gossipPlayer,
+    random,
+    storytellerDecisions: { gossipVictimId: protectedPlayer.id },
+    services: {
+      abilityWorks: () => true,
+      alive: ({ players }: typeof state) => players,
+      isProtectedFromDeath: (_state: typeof state, target: typeof protectedPlayer) => target.id === protectedPlayer.id,
+      pick: <T>(values: readonly T[]) => values[0],
+      kill: (_state: typeof state, target: typeof protectedPlayer) => {
+        target.alive = false;
+      },
+    },
+  } as unknown as Parameters<NonNullable<typeof gossipHooks.beforeNightChoice>>[0];
+  gossipHooks.beforeNightChoice?.(context);
+  expect(protectedPlayer.alive).toBe(true);
+  expect(eligiblePlayer.alive).toBe(false);
 });
 
 it.each(["po", "pukka", "shabaloth", "zombuul"])("advances two nights using the full BMR ruleset with %s", (demon) => {
