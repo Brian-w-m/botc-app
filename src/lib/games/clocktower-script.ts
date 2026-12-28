@@ -1518,6 +1518,14 @@ export function createClocktowerScript({
           s.duskChoiceDeadline !== undefined
         )
           continue;
+        if (role.id === "gossip") {
+          add("Claim Gossip", {
+            type: "DAY_ROLE_CLAIM",
+            roleId: "gossip",
+            statementText: "",
+          });
+          continue;
+        }
         for (const target of s.players) {
           for (const statement of claim.options(roles)) {
             add(
@@ -1931,24 +1939,32 @@ export function createClocktowerScript({
           s.duskChoiceDeadline !== undefined
         )
           fail("NOT_ALLOWED", "This public claim is unavailable.");
+        const gossipText =
+          role.id === "gossip" && typeof command.statementText === "string"
+            ? command.statementText.trim()
+            : "";
         const target = s.players.find(
           ({ id }) => id === command.targetPlayerId,
         );
         const statement = claim
           .options(roles)
           .find(({ id }) => id === command.characterId);
-        if (!target || !statement)
+        if (role.id === "gossip" && (!gossipText || gossipText.length > 500))
+          fail("BAD_TARGET", "Enter a Gossip statement up to 500 characters.");
+        if (role.id !== "gossip" && (!target || !statement))
           fail("BAD_TARGET", "Choose a player and a statement.");
         (p.publicClaimDays ??= {})[role.id] = s.day;
         s.notices.push(
-          `${p.name} claimed ${role.name}: ${target.name} is ${statement.label}.`,
+          role.id === "gossip"
+            ? `${p.name} gossiped: “${gossipText}”`
+            : `${p.name} claimed ${role.name}: ${target!.name} is ${statement!.label}.`,
         );
         if (p.realRole === role.id)
           claim.resolve({
             s,
             p,
-            target,
-            statement: statement.id,
+            target: target ?? p,
+            statement: gossipText || statement!.id,
             random,
             storytellerDecisions,
             services: roleServices,

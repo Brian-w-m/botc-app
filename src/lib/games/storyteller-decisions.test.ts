@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import {
+  chooseGossipStatementTruth,
   chooseStorytellerInformationDecisions,
   chooseStorytellerNightDecision,
   chooseStorytellerSetupDecisions,
@@ -15,6 +16,37 @@ afterEach(() => {
 });
 
 describe("Gemini Storyteller decisions", () => {
+  it("sends a Gossip statement, authoritative state, and game history for adjudication", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: '{"isTrue":true}' }] } }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await chooseGossipStatementTruth({
+      statement: "Alice is the Imp.",
+      secretState: {
+        day: 2,
+        phase: "day",
+        order: ["p1"],
+        notices: ["Alice was executed."],
+        players: [
+          { id: "p1", name: "Alice", role: "imp", realRole: "imp", team: "Demon", alive: true, poisoned: false },
+        ],
+      },
+    });
+    const prompt = JSON.parse(fetchMock.mock.calls[0][1].body as string).contents[0].parts[0].text as string;
+    expect(result).toEqual({ gossipStatementTruth: true });
+    expect(prompt).toContain("seat-0 is the Imp.");
+    expect(prompt).toContain("seat-0 was executed.");
+    expect(prompt).not.toContain("Alice");
+    expect(prompt).toContain('"actualRole":"imp"');
+  });
+
   it("selects a legal Mayor redirection using anonymized game state", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
     vi.stubEnv("GEMINI_MODEL", "test-model");

@@ -15,6 +15,7 @@ import { buildGameSnapshot } from "@/lib/games/snapshot";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 import { scheduleBotAction } from "@/lib/games/bots";
 import {
+  chooseGossipStatementTruth,
   chooseStorytellerInformationDecisions,
   chooseStorytellerNightDecision,
 } from "@/lib/games/storyteller-decisions";
@@ -181,7 +182,7 @@ export async function POST(
 
     let transition;
     try {
-      const [nightChoice, playerInformation] =
+      const [nightChoice, playerInformation, gossipDecision] =
         ruleset.id === TROUBLE_BREWING_RULESET_ID ||
         ruleset.id === MADNESS_BREWING_RULESET_ID
           ? await Promise.all([
@@ -197,11 +198,42 @@ export async function POST(
                 command,
                 rulesetId: ruleset.id,
               }),
+              Promise.resolve(undefined),
             ])
-          : [undefined, undefined];
+          : command.type === "DAY_ROLE_CLAIM" &&
+              command.roleId === "gossip" &&
+              game.phase === "day" &&
+              typeof command.statementText === "string" &&
+              command.statementText.trim().length > 0 &&
+              command.statementText.trim().length <= 500 &&
+              (
+                game.secret_state as {
+                  players?: Array<{
+                    id: string;
+                    realRole: string;
+                    publicClaimDays?: Record<string, number>;
+                  }>;
+                }
+              ).players?.some(
+                (candidate) =>
+                  candidate.id === player.id &&
+                  candidate.realRole === "gossip" &&
+                  candidate.publicClaimDays?.gossip !==
+                    (game.secret_state as { day?: number }).day,
+              )
+            ? [
+                undefined,
+                undefined,
+                await chooseGossipStatementTruth({
+                  secretState: game.secret_state,
+                  statement: command.statementText,
+                }),
+              ]
+            : [undefined, undefined, undefined];
       const storytellerDecisions = {
         ...nightChoice,
         ...playerInformation,
+        ...gossipDecision,
         ...(nightChoice?.playerInformation ||
         playerInformation?.playerInformation
           ? {

@@ -1,3 +1,6 @@
+"use client";
+
+import { useId, useState } from "react";
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import ActionChoices from "@/components/game/ActionChoices";
 import AbilityNote from "@/components/AbilityNote";
@@ -45,6 +48,8 @@ export default function PrivateRoleView({
   onHide,
   onAction,
 }: Props) {
+  const gossipFieldId = useId();
+  const [gossipStatement, setGossipStatement] = useState("");
   const roleActions =
     privateView?.actions.filter(
       (action) =>
@@ -73,7 +78,17 @@ export default function PrivateRoleView({
   const gossipClaimActions =
     phase === "day"
       ? (privateView?.actions.filter(
-          (action) => action.command.type === "DAY_ROLE_CLAIM",
+          (action) =>
+            action.command.type === "DAY_ROLE_CLAIM" &&
+            action.command.roleId === "gossip",
+        ) ?? [])
+      : [];
+  const otherClaimActions =
+    phase === "day"
+      ? (privateView?.actions.filter(
+          (action) =>
+            action.command.type === "DAY_ROLE_CLAIM" &&
+            action.command.roleId !== "gossip",
         ) ?? [])
       : [];
 
@@ -142,12 +157,52 @@ export default function PrivateRoleView({
             <details className="role-section">
               <summary className="event-summary">Claim Gossip</summary>
               <div style={{ marginTop: 16 }}>
+                <label className="field-label" htmlFor={gossipFieldId}>
+                  Public statement
+                </label>
+                <textarea
+                  className="field"
+                  id={gossipFieldId}
+                  value={gossipStatement}
+                  maxLength={500}
+                  rows={3}
+                  onChange={(event) => setGossipStatement(event.target.value)}
+                  placeholder="Enter your statement"
+                />
+                <button
+                  className="btn btn--full"
+                  style={{ marginTop: 12 }}
+                  disabled={busy || !gossipStatement.trim()}
+                  onClick={() => {
+                    const action = gossipClaimActions[0];
+                    if (!action) return;
+                    onAction({
+                      ...action,
+                      command: {
+                        ...action.command,
+                        statementText: gossipStatement.trim(),
+                      },
+                    });
+                    setGossipStatement("");
+                  }}
+                >
+                  Announce statement
+                </button>
+              </div>
+            </details>
+          )}
+          {otherClaimActions.length > 0 && (
+            <details className="role-section">
+              <summary className="event-summary">
+                Make another role claim
+              </summary>
+              <div style={{ marginTop: 16 }}>
                 <ActionChoices
-                  actions={gossipClaimActions}
+                  actions={otherClaimActions}
                   players={players}
                   onAction={onAction}
                   busy={busy}
-                  label="Who is your statement about?"
+                  label="Player"
                 />
               </div>
             </details>

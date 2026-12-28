@@ -1023,12 +1023,13 @@ it.each([true, false])("resolves a Gossip statement only if true (truth: %s)", (
   const command = {
     type: "DAY_ROLE_CLAIM",
     roleId: "gossip",
-    targetPlayerId: victim.id,
-    characterId: truth ? "gambler" : "chambermaid",
+    statementText: truth ? `${victim.name} is the Gambler.` : `${victim.name} is the Chambermaid.`,
   };
   const actor = participants.find(({ id }) => id === gossipPlayer.id)!;
-  const claim = ruleset.applyCommand(initial, actor, command, random).state;
-  expect(secret(claim).notices.at(-1)).toContain("claimed Gossip");
+  const claim = ruleset.applyCommand(initial, actor, command, random, {
+    gossipStatementTruth: truth,
+  }).state;
+  expect(secret(claim).notices.at(-1)).toContain(`gossiped: “${command.statementText}”`);
   expect(() => ruleset.applyCommand(claim, actor, command, random)).toThrow("This public claim is unavailable.");
   secret(claim).dayStage = "nominations";
   const dawn = ruleset.applyCommand(claim, participants[0], { type: "CLOSE_NOMINATIONS" }, random, {
