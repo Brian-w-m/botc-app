@@ -1,0 +1,139 @@
+.shell {
+  min-height: 100dvh;
+  padding: 0 var(--space-6) 32px;
+}
+
+.content {
+  width: min(100%, 1080px);
+  margin-inline: auto;
+}
+
+.narrow {
+  width: min(100%, 620px);
+}
+
+.header {
+  position: relative;
+  z-index: 1;
+  margin: 0 -24px var(--space-4);
+  padding: max(var(--space-3), env(safe-area-inset-top)) var(--space-6)
+    var(--space-6);
+  color: var(--header-text);
+}
+
+.header::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--header);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 12px),
+    96% calc(100% - 12px),
+    96% calc(100% - 8px),
+    90% calc(100% - 8px),
+    90% calc(100% - 4px),
+    82% calc(100% - 4px),
+    82% 100%,
+    73% 100%,
+    73% calc(100% - 4px),
+    64% calc(100% - 4px),
+    64% calc(100% - 8px),
+    55% calc(100% - 8px),
+    55% calc(100% - 4px),
+    45% calc(100% - 4px),
+    45% 100%,
+    36% 100%,
+    36% calc(100% - 4px),
+    27% calc(100% - 4px),
+    27% calc(100% - 8px),
+    18% calc(100% - 8px),
+    18% calc(100% - 4px),
+    9% calc(100% - 4px),
+    9% calc(100% - 8px),
+    0 calc(100% - 8px)
+  );
+  content: "";
+}
+
+.inner {
+  width: min(100%, 1080px);
+  margin-inline: auto;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: var(--space-1) 0 var(--title-margin-bottom, var(--space-1));
+  overflow-wrap: anywhere;
+  font: 400 var(--text-title) / 1.4 var(--title-font);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  gap: var(--space-2);
+  color: var(--header-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.back:hover {
+  color: var(--accent);
+}
+
+@media (min-height: 500px) {
+  .sticky {
+    position: sticky;
+    z-index: 10;
+
+    /* Lets the first row (44px and the padding above it) scroll away. */
+    top: -56px;
+  }
+
+  :root:has(.sticky) {
+    scroll-padding-top: 160px;
+  }
+}
+
+@media (min-width: 600px) {
+  .header {
+    margin: 0 -24px 28px;
+    padding: max(var(--space-5), env(safe-area-inset-top)) var(--space-6) 30px;
+  }
+
+  .sticky {
+    top: -64px;
+  }
+
+  .title {
+    margin: var(--space-3) 0 var(--title-margin-bottom, var(--space-2));
+  }
+}
+
+@media (min-width: 1600px) {
+  .content,
+  .inner {
+    width: min(100%, 1280px);
+  }
+
+  .narrow {
+    width: min(100%, 760px);
+  }
+}
+
+.header.compact {
+  --title-margin-bottom: var(--space-2);
+
+  margin-bottom: var(--space-3);
+  padding-top: max(10px, env(safe-area-inset-top));
+  padding-bottom: 20px;
+}

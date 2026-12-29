@@ -1,5 +1,12 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import {
+  PageShell,
+  PageHeader,
+  PageContent,
+  PageTitle,
+  BackLink,
+  HeaderRow,
+} from "@/components/layout/PageLayout";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logSupabaseError } from "@/lib/rooms/session";
 import ScriptGuide from "@/components/script/ScriptGuide";
@@ -34,24 +41,20 @@ export default async function RoomScriptPage({
   const { name, ...guide } = getScriptGuideData(result?.data?.ruleset_id);
 
   return (
-    <main className="app-shell">
-      <header className="page-header">
-        <div className="header-inner">
-          <div className="header-top">
-            <Link href={backHref} className="text-link">
-              ← {fromLobby ? "Room" : "Game"}
-            </Link>
-          </div>
-          <h1 className="page-title page-title--display">{name}</h1>
-        </div>
-      </header>
-      <div className="app-container">
+    <PageShell>
+      <PageHeader>
+        <HeaderRow>
+          <BackLink href={backHref}>← {fromLobby ? "Room" : "Game"}</BackLink>
+        </HeaderRow>
+        <PageTitle>{name}</PageTitle>
+      </PageHeader>
+      <PageContent>
         <ScriptGuide
           {...guide}
           gameHref={fromLobby ? undefined : backHref}
           roomCode={code}
         />
-      </div>
-    </main>
+      </PageContent>
+    </PageShell>
   );
 }

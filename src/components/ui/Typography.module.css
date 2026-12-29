@@ -1,0 +1,47 @@
+.eyebrow {
+  margin: 0;
+  color: var(--muted);
+  font: 600 var(--text-small) / 1.4 var(--ui-font);
+}
+
+.heading {
+  margin: 0;
+  font: 600 var(--text-heading) / 1.35 var(--ui-font);
+  overflow-wrap: anywhere;
+}
+
+.pixel {
+  font: 400 var(--text-body) / 1.4 var(--title-font);
+}
+
+.subtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.lead {
+  font-size: var(--text-lead);
+}
+
+.footer {
+  margin-top: 40px;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.caption {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.hint {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}

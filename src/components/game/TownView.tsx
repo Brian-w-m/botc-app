@@ -1,4 +1,6 @@
 import { ChevronRight } from "lucide-react";
+import { classNames } from "@/components/ui/classNames";
+import { Button } from "@/components/ui/Button";
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import RoundTable from "@/components/RoundTable";
 import DayPanel from "@/components/game/DayPanel";
@@ -6,6 +8,12 @@ import GameLog from "@/components/game/GameLog";
 import PublicNoticeItem from "@/components/game/PublicNoticeItem";
 import { getHeadlines } from "@/lib/games/public-notice";
 import { getRoundTableVote } from "@/lib/games/vote-state";
+import surface from "@/components/ui/Surface.module.css";
+import text from "@/components/ui/Typography.module.css";
+import disclosure from "@/components/ui/Disclosure.module.css";
+import flow from "@/components/layout/Flow.module.css";
+import a11y from "@/components/ui/Accessibility.module.css";
+import styles from "./TownView.module.css";
 
 type Props = {
   phase: string;
@@ -54,15 +62,15 @@ export default function TownView({
   const headlines = getHeadlines(notices, phase);
   const isVoting = publicView?.nominationStage === "voting";
   const block = publicView?.executionBlock ? (
-    <section className="panel">
-      <p className="eyebrow">On the block</p>
-      <h2 className="section-title">{publicView.executionBlock.nomineeName}</h2>
-      <p className="muted small" style={{ margin: 0 }}>
+    <section className={surface.panel}>
+      <p className={text.eyebrow}>On the block</p>
+      <h2 className={text.heading}>{publicView.executionBlock.nomineeName}</h2>
+      <p className={text.caption}>
         {publicView.executionBlock.votes} votes · a later nominee needs more.
       </p>
     </section>
   ) : publicView?.executionBlockTied ? (
-    <p role="status" className="panel">
+    <p role="status" className={surface.panel}>
       Vote tied. No one on the block.
     </p>
   ) : null;
@@ -70,16 +78,18 @@ export default function TownView({
   return (
     <>
       {!isVoting && notices.length > 0 && (
-        <div className="town-notice">
+        <div className={styles.notices}>
           <div role="status">
-            <ul className="log">
+            <ul>
               {headlines.map((notice) => (
                 <PublicNoticeItem key={notice} notice={notice} />
               ))}
             </ul>
           </div>
           <details key={phase + dayNumber}>
-            <summary className="event-summary town-notice__toggle">
+            <summary
+              className={classNames(disclosure.summary, disclosure.compact)}
+            >
               Game log
             </summary>
             <GameLog notices={notices} dayNumber={dayNumber} />
@@ -88,10 +98,10 @@ export default function TownView({
       )}
       {!isVoting && block}
       {phase === "night" ? (
-        <button type="button" className="btn btn--full" onClick={onOpenRole}>
+        <Button type="button" fullWidth onClick={onOpenRole}>
           Check My role to see if you have a night action.
-          <ChevronRight size={20} className="flex-none" aria-hidden="true" />
-        </button>
+          <ChevronRight size={20} className={styles.arrow} aria-hidden="true" />
+        </Button>
       ) : (
         <DayPanel
           publicView={publicView}
@@ -106,8 +116,8 @@ export default function TownView({
 
       {isVoting && block}
 
-      <section className="section">
-        <h2 className="sr-only">Around the table</h2>
+      <section className={flow.section}>
+        <h2 className={a11y["visually-hidden"]}>Around the table</h2>
         <RoundTable
           players={publicView?.players ?? []}
           currentPlayerId={currentPlayerId}

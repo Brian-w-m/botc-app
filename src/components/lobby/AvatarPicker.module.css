@@ -37,10 +37,6 @@ button.picker__open {
   color: inherit;
 }
 
-.picker button.picker__save {
-  flex: none;
-}
-
 .picker__villager {
   width: 80px;
   height: 80px;
@@ -115,7 +111,7 @@ button.picker__open {
   outline-offset: 2px;
 }
 
-@media (height >= 500px) {
+@media (min-height: 500px) {
   .picker__header {
     position: sticky;
     z-index: 2;
@@ -126,4 +122,9 @@ button.picker__open {
   .picker__shape input {
     scroll-margin-top: 160px;
   }
+}
+
+.launcher {
+  display: grid;
+  flex: none;
 }

@@ -1,0 +1,11 @@
+.error {
+  background: var(--alert-bg);
+  padding: var(--space-3);
+  color: var(--alert-text);
+}
+
+.success {
+  background: var(--success-bg);
+  padding: var(--space-3);
+  color: var(--success-text);
+}

@@ -1,0 +1,14 @@
+.summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.history {
+  margin-top: var(--space-3);
+}
+
+.game {
+  padding: var(--space-3) 0;
+}

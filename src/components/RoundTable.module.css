@@ -254,8 +254,6 @@
   }
 }
 
-/* Tailwind only converts range syntax for older browsers in globals.css. */
-/* stylelint-disable-next-line media-feature-range-notation */
 @media (min-width: 600px) {
   .roundtable__board {
     --art-pixel: 1.5px;

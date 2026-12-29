@@ -1,0 +1,84 @@
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --control-height: 44px;
+  --alert-bg: #4d303c;
+  --success-bg: #263e42;
+  --success-text: #d6fff7;
+  --bg: #1d1a24;
+  --header: #3a3348;
+  --header-text: #f7ecd2;
+  --text: #f1e6cf;
+  --muted: #c8bdd0;
+  --frame: #8a7ba6;
+  --line: #655972;
+  --panel: #332d41;
+  --well: #262130;
+  --raised: #5a4e72;
+  --raised-edge: #433955;
+  --raised-hover: #6a5d85;
+  --accent: #f0b64a;
+  --accent-edge: #a5741c;
+  --accent-hover: #ffd078;
+  --accent-text: #1d1408;
+  --placeholder: #a194b3;
+  --alert-text: #ffe2e0;
+  --disabled-bg: #463f55;
+  --disabled-text: #b8aec4;
+  --townsfolk: #8ecbff;
+  --outsider: #c3cbd8;
+  --minion: #ffaba3;
+  --demon: #f76471;
+  --ui-font:
+    "Atkinson Hyperlegible Next", system-ui, -apple-system, blinkmacsystemfont,
+    "Segoe UI", sans-serif;
+  --title-font: "Press Start 2P", monospace;
+
+  /* Text sizes grow at Material's 600, 840, 1200 and 1600px window classes. */
+  --text-caption: 12px;
+  --text-small: 14px;
+  --text-body: 16px;
+  --text-lead: 18px;
+  --text-heading: 20px;
+  --text-title: 20px;
+  --text-headline: 24px;
+}
+
+@media (min-width: 600px) {
+  :root {
+    --text-heading: 22px;
+    --text-title: 24px;
+    --text-headline: 28px;
+  }
+}
+
+@media (min-width: 840px) {
+  :root {
+    --text-lead: 20px;
+    --text-heading: 24px;
+    --text-title: 28px;
+    --text-headline: 32px;
+  }
+}
+
+@media (min-width: 1200px) {
+  :root {
+    --text-title: 32px;
+  }
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --text-caption: 14px;
+    --text-small: 16px;
+    --text-body: 18px;
+    --text-lead: 22px;
+    --text-heading: 28px;
+    --text-title: 40px;
+    --text-headline: 40px;
+  }
+}

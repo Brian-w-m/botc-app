@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { BookOpen, ChevronDown } from "lucide-react";
+import { buttonClassName } from "@/components/ui/Button";
 import { scriptOptions } from "@/lib/games/script-options";
 import styles from "./ScriptMenu.module.css";
 
@@ -12,7 +13,11 @@ export default function ScriptMenu() {
   return (
     <details className={styles.menu}>
       <summary
-        className={`btn btn--secondary btn--small ${styles.trigger}`}
+        className={buttonClassName({
+          variant: "secondary",
+          size: "small",
+          className: styles.trigger,
+        })}
         aria-label="Browse scripts"
         onClick={(event) => {
           const { left, right } = event.currentTarget.getBoundingClientRect();

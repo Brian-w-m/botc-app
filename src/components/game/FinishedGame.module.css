@@ -1,0 +1,24 @@
+.dead {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.recap {
+  margin-top: var(--space-4);
+}
+
+.roles {
+  margin-top: var(--space-5);
+}
+
+.belief {
+  display: block;
+}
+
+.return-link {
+  margin-top: var(--space-6);
+}

@@ -21,7 +21,7 @@
 }
 
 /* Leaves room for the heading beside it on the smallest phones. */
-@media (width < 360px) {
+@media (max-width: 359.98px) {
   .expand-all svg {
     display: none;
   }
@@ -166,4 +166,64 @@ details[open] > summary > .chevron {
 
 .anchor-target + a {
   margin-top: 24px;
+}
+
+.team-section {
+  isolation: isolate;
+}
+
+.team-ribbon {
+  --ribbon-edge: color-mix(in srgb, var(--ribbon) 60%, var(--bg));
+
+  position: relative;
+  margin: 0 8px 12px;
+  background: var(--ribbon);
+  color: var(--accent-text);
+  font: 400 var(--text-small) / 1.4 var(--title-font);
+  box-shadow: inset 0 0 0 2px var(--ribbon-edge);
+}
+
+.team-ribbon::before,
+.team-ribbon::after {
+  position: absolute;
+  z-index: -1;
+  inset: 6px auto -6px -8px;
+  width: 24px;
+  background: var(--ribbon-edge);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    0 100%,
+    0 75%,
+    2px 75%,
+    2px 62%,
+    4px 62%,
+    4px 38%,
+    2px 38%,
+    2px 25%,
+    0 25%
+  );
+  content: "";
+}
+
+.team-ribbon::after {
+  inset: 6px -8px -6px auto;
+  transform: scaleX(-1);
+}
+
+.team-ribbon--townsfolk {
+  --ribbon: var(--townsfolk);
+}
+
+.team-ribbon--outsider {
+  --ribbon: var(--outsider);
+}
+
+.team-ribbon--minion {
+  --ribbon: var(--minion);
+}
+
+.team-ribbon--demon {
+  --ribbon: var(--demon);
 }

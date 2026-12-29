@@ -4,6 +4,7 @@ import Villager, { type VillagerState } from "@/components/Villager";
 import type { Avatar } from "@/domain/game/avatar";
 import { getTableLayout } from "@/lib/games/table-layout";
 import type { getRoundTableVote } from "@/lib/games/vote-state";
+import a11y from "@/components/ui/Accessibility.module.css";
 import styles from "./RoundTable.module.css";
 
 export type RoundTablePlayer = {
@@ -263,7 +264,7 @@ export default function RoundTable(props: Props) {
                 <span className={styles.roundtable__name} aria-hidden="true">
                   {isYou ? "You" : player.displayName}
                 </span>
-                <span className="sr-only">
+                <span className={a11y["visually-hidden"]}>
                   {player.displayName}. {description.join(". ")}
                 </span>
               </li>

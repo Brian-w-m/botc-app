@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { classNames } from "@/components/ui/classNames";
+import { Button } from "@/components/ui/Button";
+import { Feedback } from "@/components/ui/Feedback";
 import {
   forgetSavedPlayerSession,
   getNamedPlayerSession,
@@ -9,6 +12,11 @@ import {
   type SavedPlayerSession,
 } from "@/lib/rooms/client-session";
 import { inspectSavedPlayerSession } from "@/lib/rooms/validate-saved-session";
+import surface from "@/components/ui/Surface.module.css";
+import text from "@/components/ui/Typography.module.css";
+import list from "@/components/ui/List.module.css";
+import flow from "@/components/layout/Flow.module.css";
+import styles from "./SavedSeatPicker.module.css";
 
 type SavedSeatPickerProps = {
   code?: string;
@@ -130,52 +138,55 @@ export default function SavedSeatPicker({
 
   return (
     <section
-      className={embedded ? "" : "panel"}
+      className={embedded ? undefined : surface.panel}
       aria-label="Your tables on this device"
     >
-      <h3 className="section-title">Return to your table</h3>
+      <h3 className={text.heading}>Return to your table</h3>
       {checking && saved.length === 0 && (
-        <p className="muted" role="status" style={{ marginTop: 12 }}>
+        <p
+          className={classNames(text.muted, styles["section-gap"])}
+          role="status"
+        >
           Checking your tables…
         </p>
       )}
-      <ul className="list" style={{ marginTop: 12 }}>
+      <ul className={classNames(list.list, styles["section-gap"])}>
         {saved.map((seat) => (
           <li
             key={`${seat.code}:${seat.displayName}`}
-            className="list-row row--wrap"
+            className={classNames(list.row, flow.wrap)}
           >
-            <div className="list-row__main">
-              <span className="list-row__name">{seat.displayName}</span>
-              <span className="muted">Room {seat.code}</span>
+            <div className={list.main}>
+              <span className={list.name}>{seat.displayName}</span>
+              <span className={text.muted}>Room {seat.code}</span>
             </div>
-            <button
+            <Button
               type="button"
-              className="btn btn--secondary btn--small"
+              variant="secondary"
+              size="small"
               disabled={Boolean(busy)}
               onClick={() => void chooseSeat(seat)}
             >
               {busy === `${seat.code}:${seat.displayName}`
                 ? "Checking…"
                 : "Continue"}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
       {error && (
-        <div style={{ marginTop: 12 }}>
-          <p role="alert" className="alert">
-            {error}
-          </p>
-          <button
+        <div className={styles["section-gap"]}>
+          <Feedback role="alert">{error}</Feedback>
+          <Button
             type="button"
-            className="btn btn--secondary btn--small"
-            style={{ marginTop: 12 }}
+            variant="secondary"
+            size="small"
+            className={styles["section-gap"]}
             disabled={checking}
             onClick={() => setRetryCount((count) => count + 1)}
           >
             {checking ? "Checking…" : "Retry check"}
-          </button>
+          </Button>
         </div>
       )}
     </section>

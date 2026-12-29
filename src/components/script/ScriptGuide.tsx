@@ -1,12 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import { classNames } from "@/components/ui/classNames";
+import { ButtonLink } from "@/components/ui/Button";
 import AbilityNote from "@/components/AbilityNote";
-import RoleSprite from "@/components/RoleSprite";
+import { FramedRoleSprite } from "@/components/RoleSprite";
 import ScriptSetup from "@/components/script/ScriptSetup";
 import type { RoleDefinition } from "@/lib/games/role-definition";
+import flow from "@/components/layout/Flow.module.css";
+import text from "@/components/ui/Typography.module.css";
 import styles from "./ScriptGuide.module.css";
 
 const teams = [
@@ -110,9 +113,9 @@ export default function ScriptGuide({
         aria-labelledby="characters-heading"
         className={styles["guide-section"]}
       >
-        <div className="row">
+        <div className={flow.row}>
           <h2
-            className="section-title section-title--pixel"
+            className={classNames(text.heading, text.pixel)}
             id="characters-heading"
           >
             Characters
@@ -134,7 +137,7 @@ export default function ScriptGuide({
             {allExpanded ? "Collapse all" : "Expand all"}
           </button>
         </div>
-        <p className="section-subtitle">
+        <p className={text.subtitle}>
           All {roles.length} characters are shown here. Tap one to read its
           ability; this list does not reveal who is in play.
         </p>
@@ -146,12 +149,15 @@ export default function ScriptGuide({
             return (
               <section
                 key={team.name}
-                className="team-section"
+                className={styles["team-section"]}
                 aria-labelledby={"team-heading-" + team.style}
               >
                 <h3
                   id={"team-heading-" + team.style}
-                  className={"team-ribbon team-ribbon--" + team.style}
+                  className={classNames(
+                    styles["team-ribbon"],
+                    styles["team-ribbon--" + team.style],
+                  )}
                 >
                   <button
                     type="button"
@@ -186,9 +192,7 @@ export default function ScriptGuide({
                             toggleRole(role.id);
                           }}
                         >
-                          <span className="icon-frame">
-                            <RoleSprite roleName={role.name} size={36} />
-                          </span>
+                          <FramedRoleSprite roleName={role.name} size={36} />
                           <span className={styles["role-name"]}>
                             {role.name}
                           </span>
@@ -220,9 +224,9 @@ export default function ScriptGuide({
         />
       </div>
       {gameHref && (
-        <Link href={gameHref} className="btn btn--secondary btn--full">
+        <ButtonLink href={gameHref} variant="secondary" fullWidth>
           Return to game
-        </Link>
+        </ButtonLink>
       )}
     </>
   );

@@ -1,0 +1,28 @@
+.timer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  min-height: 72px;
+  background: var(--well);
+  line-height: 1;
+}
+
+.timer strong {
+  font: 600 var(--text-headline) / 1.2 var(--ui-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.timer span {
+  margin-top: 4px;
+  font-size: var(--text-caption);
+}
+
+@media (max-width: 599.98px) {
+  .timer {
+    width: 58px;
+    min-height: 58px;
+  }
+}

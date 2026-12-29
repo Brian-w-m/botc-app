@@ -1,6 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { classNames } from "@/components/ui/classNames";
+import { FormField } from "@/components/ui/FormField";
+import flow from "@/components/layout/Flow.module.css";
+import text from "@/components/ui/Typography.module.css";
+import surface from "@/components/ui/Surface.module.css";
+import field from "@/components/ui/FormField.module.css";
+import teamColors from "@/components/Team.module.css";
 import styles from "./ScriptSetup.module.css";
 
 const pluralize = (name: string, count: number) =>
@@ -40,7 +47,7 @@ export default function ScriptSetup({
   const teams = [
     {
       name: "Good team",
-      color: "goals__good",
+      color: styles.good,
       types: [
         { name: "Townsfolk", style: "townsfolk", count: townsfolk },
         {
@@ -52,7 +59,7 @@ export default function ScriptSetup({
     },
     {
       name: "Evil team",
-      color: "goals__evil",
+      color: styles.evil,
       types: [
         { name: pluralize("Minion", minions), style: "minion", count: minions },
         { name: pluralize("Demon", demons), style: "demon", count: demons },
@@ -61,22 +68,19 @@ export default function ScriptSetup({
   ];
 
   return (
-    <section className="section" aria-labelledby="setup-heading">
-      <h2 id="setup-heading" className="section-title section-title--pixel">
+    <section className={flow.section} aria-labelledby="setup-heading">
+      <h2 id="setup-heading" className={classNames(text.heading, text.pixel)}>
         Player setup
       </h2>
-      <p className="section-subtitle">
+      <p className={text.subtitle}>
         The number of players decides how many of each character type are in the
         game.
       </p>
-      <div className={`panel ${styles.setup}`}>
-        <div className="field-group">
-          <label className="field-label" htmlFor="setup-count">
-            Number of players
-          </label>
+      <div className={classNames(surface.panel, styles.setup)}>
+        <FormField id="setup-count" label="Number of players">
           <select
             id="setup-count"
-            className="field"
+            className={field.control}
             value={playerCount}
             onChange={(event) => {
               manuallyChosen.current = true;
@@ -89,7 +93,7 @@ export default function ScriptSetup({
               </option>
             ))}
           </select>
-        </div>
+        </FormField>
         <div className={styles.teams} aria-live="polite">
           {teams.map((team) => (
             <div key={team.name}>
@@ -99,7 +103,12 @@ export default function ScriptSetup({
               <ul className={styles.counts}>
                 {team.types.map((type) => (
                   <li key={type.style}>
-                    <span className={`${styles.count} team-tag--${type.style}`}>
+                    <span
+                      className={classNames(
+                        styles.count,
+                        teamColors[type.style],
+                      )}
+                    >
                       {type.count}
                     </span>{" "}
                     {type.name}
@@ -110,7 +119,7 @@ export default function ScriptSetup({
           ))}
         </div>
       </div>
-      <p className="muted small" style={{ margin: "12px 0 0" }}>
+      <p className={classNames(text.caption, styles.note)}>
         Some characters change these numbers. {setupNote}
       </p>
     </section>

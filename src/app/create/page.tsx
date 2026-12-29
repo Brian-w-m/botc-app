@@ -1,9 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { LoaderCircle } from "lucide-react";
+import {
+  PageShell,
+  PageHeader,
+  PageContent,
+  PageTitle,
+  BackLink,
+} from "@/components/layout/PageLayout";
+import { TextField } from "@/components/ui/FormField";
+import { Feedback } from "@/components/ui/Feedback";
+import { Button } from "@/components/ui/Button";
+import { Spinner } from "@/components/ui/Spinner";
 import { rememberPlayerSession } from "@/lib/rooms/client-session";
+import flow from "@/components/layout/Flow.module.css";
+import styles from "./Create.module.css";
 
 export default function CreateRoomPage() {
   const [name, setName] = useState("");
@@ -42,51 +53,41 @@ export default function CreateRoomPage() {
   }
 
   return (
-    <main className="app-shell">
-      <header className="page-header">
-        <div className="header-inner">
-          <Link href="/" className="text-link">
-            ← Home
-          </Link>
-          <h1 className="page-title page-title--display">Start a table</h1>
-        </div>
-      </header>
-      <div className="app-container app-container--narrow">
-        <section className="section">
+    <PageShell>
+      <PageHeader>
+        <BackLink href="/">← Home</BackLink>
+        <PageTitle>Start a table</PageTitle>
+      </PageHeader>
+      <PageContent narrow>
+        <section className={flow.section}>
           <form onSubmit={createRoom}>
-            <div className="field-group">
-              <label htmlFor="hostName" className="field-label">
-                Your display name
-              </label>
-              <input
-                id="hostName"
-                className="field"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={24}
-                minLength={2}
-                required
-                placeholder="e.g. Alex"
-                autoComplete="nickname"
-                enterKeyHint="done"
-              />
-            </div>
+            <TextField
+              label="Your display name"
+              id="hostName"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={24}
+              minLength={2}
+              required
+              placeholder="e.g. Alex"
+              autoComplete="nickname"
+              enterKeyHint="done"
+            />
             {error && (
-              <p role="alert" className="alert" style={{ marginTop: 16 }}>
+              <Feedback role="alert" className={styles.error}>
                 {error}
-              </p>
+              </Feedback>
             )}
-            <button
+            <Button
               disabled={busy || name.trim().length < 2}
-              className="btn btn--full"
-              style={{ marginTop: 24 }}
+              fullWidth
+              className={styles.submit}
             >
-              {busy && <LoaderCircle className="animate-spin" size={18} />}{" "}
-              Create room
-            </button>
+              {busy && <Spinner />} Create room
+            </Button>
           </form>
         </section>
-      </div>
-    </main>
+      </PageContent>
+    </PageShell>
   );
 }

@@ -1,6 +1,17 @@
-import Link from "next/link";
+import {
+  PageShell,
+  PageHeader,
+  PageContent,
+  PageTitle,
+  HeaderRow,
+} from "@/components/layout/PageLayout";
+import { classNames } from "@/components/ui/classNames";
+import { ButtonLink } from "@/components/ui/Button";
 import ScriptMenu from "@/components/script/ScriptMenu";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
+import flow from "@/components/layout/Flow.module.css";
+import text from "@/components/ui/Typography.module.css";
+import styles from "./Home.module.css";
 
 const steps = [
   "The host starts a table and shares the invite link or code.",
@@ -12,57 +23,53 @@ const steps = [
 
 export default function Home() {
   return (
-    <main className="app-shell">
-      <header className="page-header">
-        <div className="header-inner">
-          <div className="header-top">
-            <h1 className="page-title page-title--display">
-              Blood on the Clocktower
-            </h1>
-            <ScriptMenu />
-          </div>
-        </div>
-      </header>
+    <PageShell>
+      <PageHeader>
+        <HeaderRow>
+          <PageTitle>Blood on the Clocktower</PageTitle>
+          <ScriptMenu />
+        </HeaderRow>
+      </PageHeader>
 
-      <div className="app-container app-container--narrow">
-        <div className="stack">
+      <PageContent narrow>
+        <div className={flow.stack}>
           <SavedSeatPicker />
-          <Link href="/join" className="btn btn--full">
+          <ButtonLink href="/join" fullWidth>
             Join a game
-          </Link>
-          <Link href="/create" className="btn btn--secondary btn--full">
+          </ButtonLink>
+          <ButtonLink href="/create" variant="secondary" fullWidth>
             Start a new table
-          </Link>
+          </ButtonLink>
         </div>
-        <section className="section">
-          <h2 className="section-title">How to play</h2>
-          <div className="goals">
+        <section className={flow.section}>
+          <h2 className={text.heading}>How to play</h2>
+          <div className={styles.goals}>
             <p>
-              <strong className="goals__good">Good players</strong> use their
+              <strong className={styles.good}>Good players</strong> use their
               abilities, information, and discussion to find the Demon. Good
               wins when the Demon dies.
             </p>
             <p>
-              <strong className="goals__evil">Evil players</strong> work to keep
+              <strong className={styles.evil}>Evil players</strong> work to keep
               the Demon safe. Evil usually wins when only two players are alive,
               including the Demon.
             </p>
           </div>
-          <ol className="how-to-play">
+          <ol className={styles.steps}>
             {steps.map((step) => (
               <li key={step}>
-                <span className="how-to-play__text">{step}</span>
+                <span className={styles["step-text"]}>{step}</span>
               </li>
             ))}
           </ol>
-          <p style={{ margin: 0 }}>
+          <p>
             Dead players can keep talking and get one final vote, but can’t
             nominate.
           </p>
-          <p className="field-help" style={{ marginTop: 16 }}>
+          <p className={classNames(text.caption, styles["rules-note"])}>
             For the full rules, see the{" "}
             <a
-              className="underline"
+              className={styles["rules-link"]}
               href="https://wiki.bloodontheclocktower.com/Rules_Explanation"
               target="_blank"
               rel="noreferrer"
@@ -72,11 +79,11 @@ export default function Home() {
             .
           </p>
         </section>
-        <footer className="site-footer">
+        <footer className={text.footer}>
           This is an unofficial hobby project. It is not affiliated with or
           endorsed by The Pandemonium Institute.
         </footer>
-      </div>
-    </main>
+      </PageContent>
+    </PageShell>
   );
 }

@@ -1,0 +1,52 @@
+.voting {
+  padding: var(--space-3);
+  background: #302a3d;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.heading > div:first-child {
+  min-width: 0;
+}
+
+.heading .title {
+  margin-top: 4px;
+}
+
+.details {
+  margin-top: var(--space-2);
+  display: grid;
+  gap: 16px;
+}
+
+.countdown-actions {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 599.98px) {
+  .heading {
+    gap: 8px;
+  }
+}
+
+.nomination {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin-top: var(--space-3);
+}
+
+@media (min-width: 600px) {
+  .voting {
+    padding: var(--space-6);
+  }
+}

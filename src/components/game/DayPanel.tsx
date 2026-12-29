@@ -1,7 +1,14 @@
+import { classNames } from "@/components/ui/classNames";
+import { Button } from "@/components/ui/Button";
+import { Feedback } from "@/components/ui/Feedback";
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import ActionChoices from "@/components/game/ActionChoices";
 import VotePanel from "@/components/game/VotePanel";
 import VoteTimer from "@/components/game/VoteTimer";
+import text from "@/components/ui/Typography.module.css";
+import flow from "@/components/layout/Flow.module.css";
+import surface from "@/components/ui/Surface.module.css";
+import styles from "./DayPanel.module.css";
 
 type Action = PlayerPrivateView["actions"][number];
 
@@ -33,7 +40,7 @@ export default function DayPanel({
   const voteSeats = publicView?.currentNomination?.eligibleSeats ?? 0;
   const votesPassed = publicView?.currentNomination?.seatsPassed ?? 0;
   if (publicView?.dayStage === "discussion")
-    return <p className="muted">Nominations open when the timer ends.</p>;
+    return <p className={text.muted}>Nominations open when the timer ends.</p>;
   if (!publicView?.currentNomination && nominationActions.length === 0)
     return null;
 
@@ -41,20 +48,20 @@ export default function DayPanel({
     <section
       className={
         !publicView?.currentNomination
-          ? "section"
+          ? flow.section
           : publicView.nominationStage === "voting"
-            ? "panel panel--voting"
-            : "panel"
+            ? styles.voting
+            : surface.panel
       }
     >
       {publicView?.nominationStage === "voting" &&
       publicView.currentNomination ? (
-        <div className="vote-panel__heading">
+        <div className={styles.heading}>
           <div>
-            <h2 className="section-title">
+            <h2 className={classNames(text.heading, styles.title)}>
               Voting on {publicView.currentNomination.nomineeName}
             </h2>
-            <p className="section-subtitle">
+            <p className={text.subtitle}>
               {votesPassed}/{voteSeats} seats counted ·{" "}
               {publicView.currentVoter?.displayName ?? "Next seat"} now
             </p>
@@ -77,49 +84,43 @@ export default function DayPanel({
       {publicView?.currentNomination && (
         <div
           className={
-            publicView.nominationStage === "voting" ? "vote-panel__body" : ""
+            publicView.nominationStage === "voting" ? styles.details : undefined
           }
-          style={{
-            marginTop: publicView.nominationStage === "voting" ? 8 : 0,
-          }}
         >
           {publicView.nominationStage !== "voting" && (
             <>
-              <p className="eyebrow">Current nomination</p>
-              <p
-                className="lead"
-                style={{ margin: "4px 0", overflowWrap: "anywhere" }}
-              >
+              <p className={text.eyebrow}>Current nomination</p>
+              <p className={classNames(text.lead, styles.nomination)}>
                 {publicView.currentNomination.nominatorName ?? "A player"} →{" "}
                 {publicView.currentNomination.nomineeName}
               </p>
             </>
           )}
           {publicView.nominationStage === "accusation-defense" && (
-            <p className="muted">
+            <p className={text.muted}>
               The nominator can make an accusation and the nominee can respond.
             </p>
           )}
           {publicView.nominationStage === "vote-countdown" && (
-            <p className="muted">You can raise or lower your hand now.</p>
+            <p className={text.muted}>You can raise or lower your hand now.</p>
           )}
         </div>
       )}
       {publicView?.nominationStage === "vote-countdown" &&
         voteActions.length > 0 && (
-          <div className="stack vote-actions" style={{ marginTop: 16 }}>
+          <div className={classNames(flow.stack, styles["countdown-actions"])}>
             {voteActions.map((action) => (
-              <button
+              <Button
                 key={action.id}
                 onClick={() => onAction(action)}
                 disabled={Boolean(pendingActionId)}
-                className={
-                  "btn btn--full" +
-                  (action.command.vote === false ? " btn--secondary" : "")
+                variant={
+                  action.command.vote === false ? "secondary" : "primary"
                 }
+                fullWidth
               >
                 {action.label}
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -133,9 +134,9 @@ export default function DayPanel({
             label="Nominate a player"
           />
           {nominationError && (
-            <p role="alert" className="alert" style={{ marginTop: 12 }}>
+            <Feedback role="alert" className={styles.error}>
               {nominationError}
-            </p>
+            </Feedback>
           )}
         </div>
       )}

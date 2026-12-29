@@ -1,0 +1,39 @@
+.summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px;
+  align-items: center;
+  column-gap: var(--space-3);
+  min-height: var(--control-height);
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--text-heading);
+  font-weight: 600;
+}
+
+.pixel {
+  font: 400 var(--text-caption) / 1.4 var(--title-font);
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::after {
+  width: 8px;
+  height: 8px;
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  border-right: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+  content: "";
+  transform: rotate(45deg);
+}
+
+details[open] > .summary::after {
+  transform: rotate(225deg);
+}
+
+.compact {
+  font-size: var(--text-small);
+}
