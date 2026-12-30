@@ -3,19 +3,21 @@
 }
 
 .preview {
-  margin-top: var(--space-4);
-  padding: var(--space-3);
+  margin-top: var(--space-16px);
+  padding: var(--space-12px);
   background: var(--panel);
 }
 
 .detail {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-4px) 0 0;
 }
 
-.block {
-  margin-top: var(--space-4);
+.saved-seats,
+.display-name,
+.feedback {
+  margin-top: var(--space-16px);
 }
 
 .submit {
-  margin-top: var(--space-6);
+  margin-top: var(--space-24px);
 }

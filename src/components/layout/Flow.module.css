@@ -1,12 +1,12 @@
 .stack > * + * {
-  margin-top: var(--space-4);
+  margin-top: var(--space-16px);
 }
 
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-12px);
 }
 
 .start {

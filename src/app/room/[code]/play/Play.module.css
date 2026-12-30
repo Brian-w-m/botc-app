@@ -60,6 +60,7 @@
   margin-bottom: 8px;
 }
 
-.block {
-  margin-top: var(--space-4);
+.return-to-room,
+.feedback {
+  margin-top: var(--space-16px);
 }

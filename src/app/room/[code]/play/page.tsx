@@ -240,7 +240,7 @@ export default function PlayPage({
               href={"/room/" + code}
               variant="secondary"
               fullWidth
-              className={styles.block}
+              className={styles["return-to-room"]}
             >
               Return to room
             </ButtonLink>
@@ -330,12 +330,12 @@ export default function PlayPage({
               </>
             )}
             {gameRead.isHost && gameRead.botActionPending && botTurnError && (
-              <Feedback role="alert" className={styles.block}>
+              <Feedback role="alert" className={styles.feedback}>
                 {botTurnError} Retrying…
               </Feedback>
             )}
             {error && (
-              <Feedback role="alert" className={styles.block}>
+              <Feedback role="alert" className={styles.feedback}>
                 {error}
               </Feedback>
             )}

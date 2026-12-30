@@ -279,14 +279,14 @@ export default function JoinRoomForm({
       )}
 
       {showSavedSeats && code.length === 6 && (
-        <div className={styles.block}>
+        <div className={styles["saved-seats"]}>
           <SavedSeatPicker code={code} embedded onSelected={onJoined} />
         </div>
       )}
 
       <TextField
         label="Your display name"
-        groupClassName={styles.block}
+        groupClassName={styles["display-name"]}
         error={nameError}
         id="displayName"
         value={name}
@@ -303,7 +303,7 @@ export default function JoinRoomForm({
         enterKeyHint="done"
       />
       {savedSeatState === "ready" && (
-        <Feedback tone="success" className={styles.block}>
+        <Feedback tone="success" className={styles.feedback}>
           You’ve already joined as {name.trim()}.
         </Feedback>
       )}
@@ -313,7 +313,7 @@ export default function JoinRoomForm({
         </p>
       )}
       {savedSeatState === "invalid" && !nameError && (
-        <Feedback className={styles.block}>
+        <Feedback className={styles.feedback}>
           Your old seat no longer works. Ask your group before joining again.
         </Feedback>
       )}
@@ -323,7 +323,7 @@ export default function JoinRoomForm({
         </p>
       )}
       {formError && (
-        <Feedback role="alert" className={styles.block}>
+        <Feedback role="alert" className={styles.feedback}>
           {formError}
         </Feedback>
       )}

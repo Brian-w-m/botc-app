@@ -6,9 +6,9 @@
 }
 
 .history {
-  margin-top: var(--space-3);
+  margin-top: var(--space-12px);
 }
 
 .game {
-  padding: var(--space-3) 0;
+  padding: var(--space-12px) 0;
 }

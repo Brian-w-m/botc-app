@@ -1,5 +1,5 @@
 .voting {
-  padding: var(--space-3);
+  padding: var(--space-12px);
   background: #302a3d;
 }
 
@@ -19,7 +19,7 @@
 }
 
 .details {
-  margin-top: var(--space-2);
+  margin-top: var(--space-8px);
   display: grid;
   gap: 16px;
 }
@@ -42,11 +42,11 @@
 }
 
 .error {
-  margin-top: var(--space-3);
+  margin-top: var(--space-12px);
 }
 
 @media (min-width: 600px) {
   .voting {
-    padding: var(--space-6);
+    padding: var(--space-24px);
   }
 }

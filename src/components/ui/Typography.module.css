@@ -15,7 +15,7 @@
 }
 
 .subtitle {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-4px) 0 0;
   color: var(--muted);
 }
 
@@ -41,7 +41,7 @@
 }
 
 .hint {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-4px) 0 0;
   color: var(--muted);
   font-size: var(--text-small);
 }

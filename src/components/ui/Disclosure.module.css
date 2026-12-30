@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 24px;
   align-items: center;
-  column-gap: var(--space-3);
+  column-gap: var(--space-12px);
   min-height: var(--control-height);
   cursor: pointer;
   list-style: none;

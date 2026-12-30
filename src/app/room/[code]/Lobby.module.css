@@ -1,3 +1,4 @@
-.block {
-  margin-top: var(--space-4);
+.feedback,
+.leave-room {
+  margin-top: var(--space-16px);
 }

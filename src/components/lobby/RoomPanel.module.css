@@ -44,9 +44,9 @@
 }
 
 .detail {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-4px) 0 0;
 }
 
 .open-game {
-  margin-top: var(--space-4);
+  margin-top: var(--space-16px);
 }

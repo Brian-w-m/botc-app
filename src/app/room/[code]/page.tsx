@@ -144,12 +144,12 @@ export default function RoomPage({
               <PreviousGames games={lobby.gameHistory} />
             )}
             {error && (
-              <Feedback role="alert" className={styles.block}>
+              <Feedback role="alert" className={styles.feedback}>
                 {error}
               </Feedback>
             )}
             {(!lobby.game || lobby.game.phase === "finished") && (
-              <div className={styles.block}>
+              <div className={styles["leave-room"]}>
                 <Button
                   onClick={() => void leaveRoom()}
                   disabled={leaveBusy}

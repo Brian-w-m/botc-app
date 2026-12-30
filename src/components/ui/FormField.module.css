@@ -3,7 +3,7 @@
   min-height: var(--control-height);
   border: 2px solid var(--frame);
   border-radius: 0;
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-4px) var(--space-12px);
   background: var(--well);
   color: var(--text);
   font-size: var(--text-body);
@@ -23,12 +23,12 @@ select.control {
 
 .label {
   display: block;
-  margin-bottom: var(--space-1);
+  margin-bottom: var(--space-4px);
   font-size: var(--text-small);
 }
 
 .error {
-  margin-top: var(--space-1);
+  margin-top: var(--space-4px);
   font-size: var(--text-small);
   color: var(--alert-text);
 }

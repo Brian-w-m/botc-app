@@ -8,11 +8,11 @@
 }
 
 .recap {
-  margin-top: var(--space-4);
+  margin-top: var(--space-16px);
 }
 
 .roles {
-  margin-top: var(--space-5);
+  margin-top: var(--space-20px);
 }
 
 .belief {
@@ -20,5 +20,5 @@
 }
 
 .return-link {
-  margin-top: var(--space-6);
+  margin-top: var(--space-24px);
 }

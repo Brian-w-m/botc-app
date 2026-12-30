@@ -1,7 +1,7 @@
 .error {
-  margin-top: var(--space-4);
+  margin-top: var(--space-16px);
 }
 
 .submit {
-  margin-top: var(--space-6);
+  margin-top: var(--space-24px);
 }

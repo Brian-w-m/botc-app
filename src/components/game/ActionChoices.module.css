@@ -1,11 +1,11 @@
 .warning {
-  margin-top: var(--space-3);
+  margin-top: var(--space-12px);
 }
 
 .confirm {
-  margin-top: var(--space-4);
+  margin-top: var(--space-16px);
 }
 
 .followup {
-  margin-top: var(--space-3);
+  margin-top: var(--space-12px);
 }
