@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-12px);
-  min-height: 44px;
+  min-height: var(--control-height);
   padding: 0;
 }
 
@@ -24,9 +24,9 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-inline: -14px -8px;
+  width: var(--control-height);
+  height: var(--control-height);
+  margin-inline: -14px calc(-1 * var(--space-8px));
   color: var(--muted);
   cursor: grab;
   touch-action: none;
@@ -41,7 +41,7 @@
   flex: 1;
   min-width: 0;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-12px);
 }
 
 .name {

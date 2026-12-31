@@ -2,7 +2,7 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-4px);
   color: var(--muted);
   font-size: var(--text-small);
 }

@@ -1,7 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Press+Start+2P&display=swap");
 @import "../styles/tokens.css";
 
-/* Document defaults shared by every route, including portalled dialogs. */
 *,
 ::before,
 ::after,
@@ -14,9 +13,14 @@
 
 html {
   color-scheme: dark;
-  scroll-behavior: smooth;
   text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 body {

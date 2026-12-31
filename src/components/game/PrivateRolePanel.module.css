@@ -3,8 +3,8 @@
   inset: 0;
   z-index: 50;
   overflow-y: auto;
-  padding: max(20px, env(safe-area-inset-top)) 24px
-    max(20px, env(safe-area-inset-bottom));
+  padding: max(var(--space-20px), env(safe-area-inset-top)) var(--space-24px)
+    max(var(--space-20px), env(safe-area-inset-bottom));
   background: var(--bg);
 }
 
@@ -15,7 +15,7 @@
 }
 
 .section {
-  margin-top: 16px;
+  margin-top: var(--space-16px);
 }
 
 .action {

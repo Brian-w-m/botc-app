@@ -85,7 +85,7 @@ export default function RoomPanel({
               {readyCount} / {playerCount}
             </strong>
           </p>
-          <p className={classNames(text.caption, styles.detail)}>
+          <p className={classNames(text.supportingText, styles.detail)}>
             {playersNeeded > 0
               ? `${playersNeeded} more player${playersNeeded === 1 ? "" : "s"} needed (${minPlayers}–${maxPlayers})`
               : playersOver > 0
@@ -117,7 +117,7 @@ export default function RoomPanel({
         )}
       </div>
       {me?.is_host && canSetUp && !selectedScriptAvailable && (
-        <p className={text.caption}>
+        <p className={text.supportingText}>
           The selected script is unavailable on the server.
         </p>
       )}

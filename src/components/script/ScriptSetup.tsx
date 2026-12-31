@@ -119,7 +119,7 @@ export default function ScriptSetup({
           ))}
         </div>
       </div>
-      <p className={classNames(text.caption, styles.note)}>
+      <p className={classNames(text.supportingText, styles.note)}>
         Some characters change these numbers. {setupNote}
       </p>
     </section>

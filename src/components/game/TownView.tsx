@@ -65,7 +65,7 @@ export default function TownView({
     <section className={surface.panel}>
       <p className={text.eyebrow}>On the block</p>
       <h2 className={text.heading}>{publicView.executionBlock.nomineeName}</h2>
-      <p className={text.caption}>
+      <p className={text.supportingText}>
         {publicView.executionBlock.votes} votes · a later nominee needs more.
       </p>
     </section>

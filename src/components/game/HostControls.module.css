@@ -2,9 +2,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 8px;
-  padding-top: 8px;
+  gap: var(--space-12px);
+  margin-top: var(--space-8px);
+  padding-top: var(--space-8px);
   border-top: 1px solid var(--line);
 }
 
@@ -12,7 +12,7 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8px);
   color: var(--accent);
   font: 600 var(--text-small) / 1.4 var(--ui-font);
 }

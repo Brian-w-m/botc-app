@@ -46,14 +46,16 @@ export default function FinishedGame({ code, publicView }: Props) {
               <FramedRoleSprite roleName={player.roleName} size={44} />
               <div className={list.main}>
                 <span className={list.name}>{player.displayName}</span>
-                <span className={text.caption}>
+                <span className={text.supportingText}>
                   {player.roleName} ·{" "}
                   <span className={teams[player.team.toLowerCase()]}>
                     {player.team}
                   </span>
                 </span>
                 {player.believedAs && (
-                  <span className={classNames(text.caption, styles.belief)}>
+                  <span
+                    className={classNames(text.supportingText, styles.belief)}
+                  >
                     Believed they were {player.believedAs}
                   </span>
                 )}

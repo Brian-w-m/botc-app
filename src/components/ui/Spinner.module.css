@@ -1,5 +1,7 @@
-.spinner {
-  animation: turn 1s linear infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: turn 1s linear infinite;
+  }
 }
 
 @keyframes turn {

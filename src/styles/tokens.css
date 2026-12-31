@@ -37,8 +37,6 @@
     "Atkinson Hyperlegible Next", system-ui, -apple-system, blinkmacsystemfont,
     "Segoe UI", sans-serif;
   --title-font: "Press Start 2P", monospace;
-
-  /* Text sizes grow at Material's 600, 840, 1200 and 1600px window classes. */
   --text-caption: 12px;
   --text-small: 14px;
   --text-body: 16px;

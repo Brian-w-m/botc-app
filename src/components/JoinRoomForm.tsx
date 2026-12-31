@@ -266,7 +266,7 @@ export default function JoinRoomForm({
                 Hosted by {preview.hostName} · {preview.playerCount} at the
                 table
               </p>
-              <p className={classNames(text.caption, styles.detail)}>
+              <p className={classNames(text.supportingText, styles.detail)}>
                 {previewLabel}
               </p>
             </>

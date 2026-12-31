@@ -66,7 +66,7 @@ export default function Home() {
             Dead players can keep talking and get one final vote, but can’t
             nominate.
           </p>
-          <p className={classNames(text.caption, styles.rulesNote)}>
+          <p className={classNames(text.supportingText, styles.rulesNote)}>
             For the full rules, see the{" "}
             <a
               className={styles.rulesLink}

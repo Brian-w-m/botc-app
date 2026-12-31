@@ -77,7 +77,7 @@ export default function VotePanel({
       {voteActions.length > 0 &&
         publicView.players.find((player) => player.id === currentPlayerId)
           ?.alive === false && (
-          <p className={classNames(text.caption, styles.hint)}>
+          <p className={classNames(text.supportingText, styles.hint)}>
             You get one vote while dead. It’s only used if your hand is up when
             your seat is counted.
           </p>

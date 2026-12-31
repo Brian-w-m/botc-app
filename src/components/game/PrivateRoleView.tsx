@@ -138,7 +138,7 @@ export default function PrivateRoleView({
                   ? "No action needed right now"
                   : "No night action"}
               </h3>
-              <p className={text.caption}>
+              <p className={text.supportingText}>
                 {privateView.mayActAtNight
                   ? "If you need to do something tonight, it will appear here."
                   : "You don't need to do anything at night."}

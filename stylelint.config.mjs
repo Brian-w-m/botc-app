@@ -14,7 +14,6 @@ const config = {
     // Keep responsive rules usable in browsers without range syntax.
     "media-feature-range-notation": "prefix",
 
-    // Ignore redundant overflow longhands; keep this check for other properties.
     "declaration-block-no-redundant-longhand-properties": [
       true,
       { ignoreShorthands: ["overflow"] },

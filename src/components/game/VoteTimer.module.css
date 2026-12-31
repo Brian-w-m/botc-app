@@ -16,7 +16,7 @@
 }
 
 .timer span {
-  margin-top: 4px;
+  margin-top: var(--space-4px);
   font-size: var(--text-caption);
 }
 

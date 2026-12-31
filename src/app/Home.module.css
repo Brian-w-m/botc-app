@@ -1,7 +1,7 @@
 .goals {
   display: grid;
-  gap: 16px;
-  margin: 16px 0 24px;
+  gap: var(--space-16px);
+  margin: var(--space-16px) 0 var(--space-24px);
 }
 
 .goals p {
@@ -23,9 +23,9 @@
 
 .steps {
   display: grid;
-  gap: 20px;
-  margin: 24px 0;
-  padding: 24px 0;
+  gap: var(--space-20px);
+  margin: var(--space-24px) 0;
+  padding: var(--space-24px) 0;
   border-block: 1px solid var(--line);
   list-style: none;
   counter-reset: how-to-play;
@@ -34,7 +34,7 @@
 .steps li {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-16px);
   counter-increment: how-to-play;
 }
 

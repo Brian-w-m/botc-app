@@ -1,18 +1,18 @@
 .section {
-  margin-top: 16px;
-  padding-top: 16px;
+  margin-top: var(--space-16px);
+  padding-top: var(--space-16px);
   border-top: 1px solid var(--line);
 }
 
 .title {
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-4px);
   font: 600 var(--text-body) / 1.35 var(--ui-font);
 }
 
 .prompt {
   width: fit-content;
-  margin: 0 0 12px;
-  padding: 4px 8px;
+  margin: 0 0 var(--space-12px);
+  padding: var(--space-4px) var(--space-8px);
   background: var(--accent);
   color: var(--accent-text);
   font: 600 var(--text-small) / 1.3 var(--ui-font);
@@ -26,10 +26,10 @@
 
 .information {
   margin: 0;
-  padding-left: 20px;
+  padding-left: var(--space-20px);
   list-style: disc;
 }
 
 .information li + li {
-  margin-top: 8px;
+  margin-top: var(--space-8px);
 }

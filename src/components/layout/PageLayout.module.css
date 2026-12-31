@@ -15,7 +15,7 @@
 .header {
   position: relative;
   z-index: 1;
-  margin: 0 -24px var(--space-16px);
+  margin: 0 calc(-1 * var(--space-24px)) var(--space-16px);
   padding: max(var(--space-12px), env(safe-area-inset-top)) var(--space-24px)
     var(--space-24px);
   color: var(--header-text);
@@ -106,7 +106,7 @@
 
 @media (min-width: 600px) {
   .header {
-    margin: 0 -24px 28px;
+    margin: 0 calc(-1 * var(--space-24px)) 28px;
     padding: max(var(--space-20px), env(safe-area-inset-top)) var(--space-24px)
       30px;
   }
@@ -136,5 +136,5 @@
 
   margin-bottom: var(--space-12px);
   padding-top: max(10px, env(safe-area-inset-top));
-  padding-bottom: 20px;
+  padding-bottom: var(--space-20px);
 }

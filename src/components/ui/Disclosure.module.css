@@ -37,3 +37,7 @@ details[open] > .summary::after {
 .compact {
   font-size: var(--text-small);
 }
+
+.body {
+  font: inherit;
+}

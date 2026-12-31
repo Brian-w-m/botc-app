@@ -1,6 +1,7 @@
 import { classNames } from "@/components/ui/classNames";
 import { FramedRoleSprite } from "@/components/RoleSprite";
 import type { Lobby } from "@/hooks/useLobby";
+import disclosure from "@/components/ui/Disclosure.module.css";
 import flow from "@/components/layout/Flow.module.css";
 import text from "@/components/ui/Typography.module.css";
 import list from "@/components/ui/List.module.css";
@@ -19,7 +20,9 @@ export default function PreviousGames({ games }: Props) {
         {games.map((game) => (
           <li key={game.id} className={styles.game}>
             <details>
-              <summary className={styles.summary}>
+              <summary
+                className={classNames(disclosure.summary, disclosure.body)}
+              >
                 Game {game.gameNumber} · {game.winner ?? "Finished"} · Day{" "}
                 {game.dayNumber} ·{" "}
                 {new Date(game.finishedAt).toLocaleDateString()}

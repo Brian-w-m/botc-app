@@ -1,11 +1,11 @@
 .heading {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-16px);
 }
 
 .name {
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-4px);
   font: 400 var(--text-body) / 1.4 var(--title-font);
 }
 

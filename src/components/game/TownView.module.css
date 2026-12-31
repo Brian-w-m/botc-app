@@ -1,5 +1,5 @@
 .notices {
-  padding: 16px 16px 0;
+  padding: var(--space-16px) var(--space-16px) 0;
   background: var(--panel);
   font: 600 var(--text-body) / 1.4 var(--ui-font);
   overflow-wrap: anywhere;

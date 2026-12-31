@@ -76,7 +76,7 @@
 }
 
 .roundtableNumber {
-  margin-block: 4px;
+  margin-block: var(--space-4px);
   font: 400 var(--text-headline) / 1.2 var(--title-font);
 }
 
@@ -108,7 +108,7 @@
 
 .roundtableName {
   max-width: 100%;
-  padding-inline: 4px;
+  padding-inline: var(--space-4px);
   overflow: hidden;
   font-size: var(--name-size);
   font-weight: 600;
@@ -231,7 +231,7 @@
 }
 
 .roundtableCaption {
-  margin: 12px 0 0;
+  margin: var(--space-12px) 0 0;
   font-size: var(--text-small);
   text-align: center;
   text-wrap: balance;

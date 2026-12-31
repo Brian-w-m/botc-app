@@ -7,7 +7,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-12px);
 }
 
 .heading > div:first-child {
@@ -15,29 +15,29 @@
 }
 
 .heading .title {
-  margin-top: 4px;
+  margin-top: var(--space-4px);
 }
 
 .details {
   margin-top: var(--space-8px);
   display: grid;
-  gap: 16px;
+  gap: var(--space-16px);
 }
 
 .countdownActions {
-  margin-top: 16px;
-  padding-top: 16px;
+  margin-top: var(--space-16px);
+  padding-top: var(--space-16px);
   border-top: 1px solid var(--line);
 }
 
 @media (max-width: 599.98px) {
   .heading {
-    gap: 8px;
+    gap: var(--space-8px);
   }
 }
 
 .nomination {
-  margin: 4px 0;
+  margin: var(--space-4px) 0;
   overflow-wrap: anywhere;
 }
 

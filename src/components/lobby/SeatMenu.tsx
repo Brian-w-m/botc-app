@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Ellipsis } from "lucide-react";
+import { classNames } from "@/components/ui/classNames";
+import menu from "@/components/ui/Menu.module.css";
 import styles from "./SeatMenu.module.css";
 
 type Props = {
@@ -68,12 +70,12 @@ export default function SeatMenu({
         </button>
       )}
       {open && items.length > 0 && (
-        <ul className={styles.options}>
+        <ul className={classNames(menu.surface, styles.options)}>
           {items.map(({ label, action }) => (
             <li key={label}>
               <button
                 type="button"
-                className={styles.option}
+                className={menu.item}
                 disabled={busy}
                 onClick={() => {
                   triggerRef.current?.focus();

@@ -1,13 +1,13 @@
 .setup {
   max-width: 480px;
-  margin-top: 16px;
+  margin-top: var(--space-16px);
 }
 
 .teams {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-top: 16px;
+  gap: var(--space-16px);
+  margin-top: var(--space-16px);
 }
 
 .teamName {
@@ -24,8 +24,8 @@
 .counts li {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  margin-top: 8px;
+  gap: var(--space-8px);
+  margin-top: var(--space-8px);
 }
 
 .count {
