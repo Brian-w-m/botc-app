@@ -1,5 +1,8 @@
 import { useRef, useState } from "react";
-import { LoaderCircle, Pencil, X } from "lucide-react";
+import { Pencil, X } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Spinner } from "@/components/ui/Spinner";
+import { Feedback } from "@/components/ui/Feedback";
 import Villager from "@/components/Villager";
 import {
   OUTFIT_COLORS,
@@ -10,6 +13,9 @@ import {
   type Avatar,
 } from "@/domain/game/avatar";
 import type { LobbyPlayer } from "@/hooks/useLobby";
+import a11y from "@/components/ui/Accessibility.module.css";
+import flow from "@/components/layout/Flow.module.css";
+import text from "@/components/ui/Typography.module.css";
 import styles from "./AvatarPicker.module.css";
 
 type Props = {
@@ -56,18 +62,19 @@ export default function AvatarPicker({
   }
 
   return (
-    <div className="grid flex-none">
-      <button
+    <div className={styles.launcher}>
+      <Button
         type="button"
-        className={"btn btn--secondary " + styles.picker__open}
+        variant="secondary"
+        className={styles.pickerOpen}
         aria-label="Change your villager"
         aria-haspopup="dialog"
         onClick={open}
       >
         <Villager playerId={me.id} avatar={savedAvatar} state="alive" />
         <Pencil size={14} aria-hidden="true" />
-      </button>
-      <span className="sr-only" role="status">
+      </Button>
+      <span className={a11y.visuallyHidden} role="status">
         {isSaved && "Villager saved"}
       </span>
       <dialog
@@ -76,52 +83,44 @@ export default function AvatarPicker({
         aria-labelledby="avatar-picker-title"
         onClose={() => setDraft(null)}
       >
-        <div className={styles.picker__header}>
-          <div className="row">
-            <h2 id="avatar-picker-title" className="section-title">
+        <div className={styles.pickerHeader}>
+          <div className={flow.row}>
+            <h2 id="avatar-picker-title" className={text.heading}>
               Your villager
             </h2>
             <button
               type="button"
-              className={styles.picker__close}
+              className={styles.pickerClose}
               aria-label="Close without saving"
               onClick={() => dialogRef.current?.close()}
             >
               <X size={24} aria-hidden="true" />
             </button>
           </div>
-          <div className="row">
-            <span className={styles.picker__villager}>
+          <div className={flow.row}>
+            <span className={styles.pickerVillager}>
               <Villager playerId={me.id} avatar={avatar} state="alive" />
             </span>
-            <button
+            <Button
               type="button"
-              className={"btn " + styles.picker__save}
+
               aria-disabled={isSavingAvatar}
               onClick={() => void save()}
             >
-              {isSavingAvatar && (
-                <LoaderCircle className="animate-spin" size={18} />
-              )}
+              {isSavingAvatar && <Spinner />}
               Save
-            </button>
+            </Button>
           </div>
-          {error && (
-            <p role="alert" className="alert">
-              {error}
-            </p>
-          )}
+          {error && <Feedback role="alert">{error}</Feedback>}
         </div>
         {PARTS.map(({ part, label, colors }) => (
-          <fieldset key={part} className={styles.picker__group}>
+          <fieldset key={part} className={styles.pickerGroup}>
             <legend>{label}</legend>
-            <div className={styles.picker__options}>
+            <div className={styles.pickerOptions}>
               {avatarSchema.shape[part].options.map((name) => (
                 <label
                   key={name}
-                  className={
-                    colors ? styles.picker__color : styles.picker__shape
-                  }
+                  className={colors ? styles.pickerColor : styles.pickerShape}
                   style={{ background: colors?.[name][0] }}
                 >
                   <input

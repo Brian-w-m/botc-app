@@ -1,4 +1,5 @@
 import { useCountdown } from "@/hooks/useCountdown";
+import styles from "./VoteTimer.module.css";
 
 type Props = {
   deadline: number;
@@ -9,7 +10,7 @@ export default function VoteTimer({ deadline }: Props) {
 
   return (
     <div
-      className="vote-panel__timer"
+      className={styles.timer}
       role="timer"
       aria-label={`${seconds} seconds left for this seat`}
     >

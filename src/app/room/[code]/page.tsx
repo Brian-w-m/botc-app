@@ -1,7 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { BookOpen, LogOut } from "lucide-react";
+import {
+  PageShell,
+  PageHeader,
+  PageContent,
+  PageTitle,
+  BackLink,
+  HeaderRow,
+} from "@/components/layout/PageLayout";
+import { ButtonLink, Button } from "@/components/ui/Button";
+import { Feedback } from "@/components/ui/Feedback";
 import JoinPanel from "@/components/lobby/JoinPanel";
 import PlayersPanel from "@/components/lobby/PlayersPanel";
 import PreviousGames from "@/components/lobby/PreviousGames";
@@ -9,6 +18,10 @@ import RoomPanel from "@/components/lobby/RoomPanel";
 import AvatarPicker from "@/components/lobby/AvatarPicker";
 import { useLobby } from "@/hooks/useLobby";
 import { useRoomSession } from "@/hooks/useRoomSession";
+import a11y from "@/components/ui/Accessibility.module.css";
+import flow from "@/components/layout/Flow.module.css";
+import text from "@/components/ui/Typography.module.css";
+import styles from "./Lobby.module.css";
 
 export default function RoomPage({
   params,
@@ -44,28 +57,25 @@ export default function RoomPage({
   } = useLobby({ code, token, setToken, setLoading });
 
   return (
-    <main className="app-shell">
-      <header className="page-header">
-        <div className="header-inner">
-          <div className="header-top">
-            <Link href="/" className="text-link">
-              ← Home
-            </Link>
-            <Link
-              href={"/room/" + code + "/script?from=lobby"}
-              className="btn btn--secondary btn--small"
-            >
-              <BookOpen size={18} aria-hidden="true" />
-              {lobby?.scriptName ?? "Script"}
-              {lobby && <span className="sr-only"> script</span>}
-            </Link>
-          </div>
-          <h1 className="page-title page-title--display">
-            {!token && !loading ? "Take your seat" : "Gather around"}
-          </h1>
-        </div>
-      </header>
-      <div className="app-container app-container--narrow">
+    <PageShell>
+      <PageHeader>
+        <HeaderRow>
+          <BackLink href="/">← Home</BackLink>
+          <ButtonLink
+            href={"/room/" + code + "/script?from=lobby"}
+            variant="secondary"
+            size="small"
+          >
+            <BookOpen size={18} aria-hidden="true" />
+            {lobby?.scriptName ?? "Script"}
+            {lobby && <span className={a11y.visuallyHidden}> script</span>}
+          </ButtonLink>
+        </HeaderRow>
+        <PageTitle>
+          {!token && !loading ? "Take your seat" : "Gather around"}
+        </PageTitle>
+      </PageHeader>
+      <PageContent narrow>
         {!token && !loading ? (
           <JoinPanel
             code={code}
@@ -74,7 +84,7 @@ export default function RoomPage({
             setLoading={setLoading}
           />
         ) : loading && !lobby ? (
-          <p role="status" className="section">
+          <p role="status" className={flow.section}>
             Opening the table…
           </p>
         ) : lobby ? (
@@ -119,13 +129,14 @@ export default function RoomPage({
             />
 
             {lobby.game?.phase === "finished" && (
-              <section className="section">
-                <Link
+              <section className={flow.section}>
+                <ButtonLink
                   href={"/room/" + code + "/play"}
-                  className="btn btn--secondary btn--full"
+                  variant="secondary"
+                  fullWidth
                 >
                   See last result
-                </Link>
+                </ButtonLink>
               </section>
             )}
 
@@ -133,32 +144,35 @@ export default function RoomPage({
               <PreviousGames games={lobby.gameHistory} />
             )}
             {error && (
-              <p role="alert" className="alert" style={{ marginTop: 16 }}>
+              <Feedback role="alert" className={styles.feedback}>
                 {error}
-              </p>
+              </Feedback>
             )}
             {(!lobby.game || lobby.game.phase === "finished") && (
-              <div style={{ marginTop: 16 }}>
-                <button
+              <div className={styles.leaveRoom}>
+                <Button
                   onClick={() => void leaveRoom()}
                   disabled={leaveBusy}
-                  className="btn btn--secondary btn--full"
+                  variant="secondary"
+                  fullWidth
                 >
                   <LogOut size={18} /> Leave room
-                </button>
+                </Button>
               </div>
             )}
           </>
         ) : (
-          <section className="section">
-            <h2 className="section-title">Room unavailable</h2>
-            <p className="muted">{error || "We couldn’t load this room."}</p>
-            <Link href="/join" className="btn btn--full">
+          <section className={flow.section}>
+            <h2 className={text.heading}>Room unavailable</h2>
+            <p className={text.muted}>
+              {error || "We couldn’t load this room."}
+            </p>
+            <ButtonLink href="/join" fullWidth>
               Join another room
-            </Link>
+            </ButtonLink>
           </section>
         )}
-      </div>
-    </main>
+      </PageContent>
+    </PageShell>
   );
 }

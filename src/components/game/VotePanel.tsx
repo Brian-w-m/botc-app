@@ -1,6 +1,11 @@
-import { Check, LoaderCircle } from "lucide-react";
+import { Check } from "lucide-react";
+import { classNames } from "@/components/ui/classNames";
+import { Button } from "@/components/ui/Button";
+import { Spinner } from "@/components/ui/Spinner";
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import { getMyVote } from "@/lib/games/vote-state";
+import text from "@/components/ui/Typography.module.css";
+import styles from "./VotePanel.module.css";
 
 type Action = PlayerPrivateView["actions"][number];
 
@@ -27,22 +32,17 @@ export default function VotePanel({
   );
 
   return (
-    <div
-      className={
-        "vote-actions vote-actions--compact" +
-        (isMyTurn ? " vote-actions--urgent" : "")
-      }
-    >
-      <p className="eyebrow">Your vote</p>
+    <div className={classNames(styles.actions, isMyTurn && styles.urgent)}>
+      <p className={text.eyebrow}>Your vote</p>
       {myVoteLocked && (
-        <p className="vote-actions__status" role="status">
+        <p className={styles.status} role="status">
           Locked: <strong>{myHandRaised ? "yes" : "no"}</strong>
         </p>
       )}
       {!myVoteLocked && myVoteSeatIndex >= 0 && (
-        <p className="vote-actions__status" role="status">
+        <p className={styles.status} role="status">
           {myHandRaised && (
-            <Check className="mr-1 inline" size={18} aria-hidden="true" />
+            <Check className={styles.check} size={18} aria-hidden="true" />
           )}
           Your hand is <strong>{myHandRaised ? "up" : "down"}</strong>.{" "}
           {isMyTurn
@@ -51,34 +51,33 @@ export default function VotePanel({
         </p>
       )}
       {voteActions.length > 0 ? (
-        <div className="vote-actions__buttons">
+        <div className={styles.buttons}>
           {voteActions.map((action) => (
-            <button
+            <Button
               key={action.id}
               onClick={() => onAction(action)}
               disabled={Boolean(pendingActionId)}
-              className={
-                "btn btn--full" +
-                (action.command.vote === false ? " btn--secondary" : "")
-              }
+              variant={action.command.vote === false ? "secondary" : "primary"}
+              fullWidth
+              size="compact"
             >
-              {pendingActionId === action.id && (
-                <LoaderCircle className="animate-spin" size={18} />
-              )}
+              {pendingActionId === action.id && <Spinner />}
               {action.label}
-            </button>
+            </Button>
           ))}
         </div>
       ) : (
         !myVoteLocked &&
         myVoteSeatIndex < 0 && (
-          <p className="muted">You have no vote available in this round.</p>
+          <p className={text.muted}>
+            You have no vote available in this round.
+          </p>
         )
       )}
       {voteActions.length > 0 &&
         publicView.players.find((player) => player.id === currentPlayerId)
           ?.alive === false && (
-          <p className="muted small vote-actions__hint">
+          <p className={classNames(text.supportingText, styles.hint)}>
             You get one vote while dead. It’s only used if your hand is up when
             your seat is counted.
           </p>

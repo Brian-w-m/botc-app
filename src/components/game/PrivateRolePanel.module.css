@@ -1,0 +1,23 @@
+.dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow-y: auto;
+  padding: max(var(--space-20px), env(safe-area-inset-top)) var(--space-24px)
+    max(var(--space-20px), env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+
+.content {
+  width: min(100%, 620px);
+  min-height: calc(100dvh - 40px);
+  margin-inline: auto;
+}
+
+.section {
+  margin-top: var(--space-16px);
+}
+
+.action {
+  margin-top: var(--space-16px);
+}

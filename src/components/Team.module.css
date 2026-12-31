@@ -1,0 +1,15 @@
+.townsfolk {
+  color: var(--townsfolk);
+}
+
+.outsider {
+  color: var(--outsider);
+}
+
+.minion {
+  color: var(--minion);
+}
+
+.demon {
+  color: var(--demon);
+}

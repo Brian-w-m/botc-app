@@ -1,0 +1,25 @@
+.surface {
+  position: absolute;
+  z-index: 2;
+  padding: var(--space-4px);
+  list-style: none;
+  background: var(--bg);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 40%);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-8px) var(--space-12px);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  text-decoration: none;
+}
+
+.item:is(:hover, :focus-visible):not(:disabled) {
+  background: rgb(255 255 255 / 12%);
+}

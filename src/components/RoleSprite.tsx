@@ -1,4 +1,6 @@
 import Image from "next/image";
+import { classNames } from "@/components/ui/classNames";
+import styles from "./RoleSprite.module.css";
 
 type RoleSpriteProps = {
   roleName: string;
@@ -95,8 +97,15 @@ export default function RoleSprite({
       alt={`${roleName} role icon`}
       width={size}
       height={size}
-      className={className}
-      style={{ objectFit: "contain" }}
+      className={classNames(className, styles.image)}
     />
+  );
+}
+
+export function FramedRoleSprite(props: RoleSpriteProps) {
+  return (
+    <span className={styles.frame}>
+      <RoleSprite {...props} />
+    </span>
   );
 }

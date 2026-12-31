@@ -1,0 +1,23 @@
+.code {
+  letter-spacing: 0.18em;
+}
+
+.preview {
+  margin-top: var(--space-16px);
+  padding: var(--space-12px);
+  background: var(--panel);
+}
+
+.detail {
+  margin: var(--space-4px) 0 0;
+}
+
+.savedSeats,
+.displayName,
+.feedback {
+  margin-top: var(--space-16px);
+}
+
+.submit {
+  margin-top: var(--space-24px);
+}

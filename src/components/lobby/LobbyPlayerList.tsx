@@ -2,7 +2,10 @@
 
 import { useRef, useState } from "react";
 import { GripVertical } from "lucide-react";
+import { classNames } from "@/components/ui/classNames";
 import SeatMenu from "@/components/lobby/SeatMenu";
+import list from "@/components/ui/List.module.css";
+import styles from "./LobbyPlayerList.module.css";
 
 export type LobbyPlayerListPlayer = {
   id: string;
@@ -69,15 +72,15 @@ export default function LobbyPlayerList({
 
   return (
     <ul
-      className={"list" + (draggedIndex >= 0 ? " list--reordering" : "")}
+      className={classNames(list.list, draggedIndex >= 0 && styles.reordering)}
       ref={listRef}
     >
       {players.map((player, index) => (
         <li
-          className={
-            "list-row player-row" +
-            (index === draggedIndex ? " list-row--dragging" : "")
-          }
+          className={classNames(
+            styles.seat,
+            index === draggedIndex && styles.dragging,
+          )}
           style={
             draggedIndex >= 0
               ? { transform: `translateY(${getDragOffset(index)}px)` }
@@ -85,10 +88,10 @@ export default function LobbyPlayerList({
           }
           key={player.id}
         >
-          <div className="player-row__identity">
+          <div className={styles.identity}>
             {canReorder && (
               <span
-                className="seat-drag-handle"
+                className={styles.handle}
                 aria-hidden="true"
                 onPointerDown={(event) => {
                   if (busy || drag || event.button !== 0) return;
@@ -121,8 +124,8 @@ export default function LobbyPlayerList({
                 <GripVertical size={18} />
               </span>
             )}
-            <span className="player-row__name">{player.display_name}</span>
-            <span className="player-row__meta">
+            <span className={styles.name}>{player.display_name}</span>
+            <span className={styles.meta}>
               {[
                 player.id === currentPlayerId && "You",
                 player.is_host && "Host",
