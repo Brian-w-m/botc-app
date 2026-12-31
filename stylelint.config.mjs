@@ -2,12 +2,6 @@
 
 const config = {
   extends: ["stylelint-config-standard"],
-  overrides: [
-    {
-      files: ["**/*.module.css"],
-      rules: { "selector-class-pattern": "^[a-z][a-zA-Z0-9]*$" },
-    },
-  ],
   rules: {
     "rule-empty-line-before": [
       "always",
@@ -26,9 +20,7 @@ const config = {
       { ignoreShorthands: ["overflow"] },
     ],
 
-    // Global class names use kebab-case, with optional BEM __element and --modifier parts.
-    "selector-class-pattern":
-      "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:__[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?(?:--[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?$",
+    "selector-class-pattern": "^[a-z][a-zA-Z0-9]*$",
   },
 };
 
