@@ -71,7 +71,7 @@ export default function FinishedGame({ code, publicView }: Props) {
       <ButtonLink
         href={"/room/" + code}
         fullWidth
-        className={styles["return-link"]}
+        className={styles.returnLink}
       >
         Return to lobby
       </ButtonLink>

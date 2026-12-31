@@ -10,7 +10,7 @@
   margin-top: 16px;
 }
 
-.team-name {
+.teamName {
   margin: 0;
   font: 600 var(--text-small) / 1.4 var(--ui-font);
 }

@@ -14,17 +14,17 @@
   background: rgb(0 0 0 / 70%);
 }
 
-.picker__header {
+.pickerHeader {
   padding-block: 8px;
   background: var(--bg);
 }
 
-button.picker__open {
+button.pickerOpen {
   gap: 4px;
   padding: 0 6px 4px;
 }
 
-.picker__close {
+.pickerClose {
   display: grid;
   flex: none;
   place-items: center;
@@ -37,57 +37,57 @@ button.picker__open {
   color: inherit;
 }
 
-.picker__villager {
+.pickerVillager {
   width: 80px;
   height: 80px;
 }
 
-.picker__villager svg,
-.picker__shape svg {
+.pickerVillager svg,
+.pickerShape svg {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-.picker__open > svg:first-child {
+.pickerOpen > svg:first-child {
   width: 36px;
   height: 36px;
 }
 
-.picker__group {
+.pickerGroup {
   min-width: 0;
   margin: 8px 0 0;
   padding: 0;
   border: 0;
 }
 
-.picker__group legend {
+.pickerGroup legend {
   margin-bottom: 4px;
   font-size: var(--text-caption);
 }
 
-.picker__options {
+.pickerOptions {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
 
-.picker__color,
-.picker__shape {
+.pickerColor,
+.pickerShape {
   position: relative;
   width: 26px;
   height: 26px;
 }
 
-.picker__shape {
+.pickerShape {
   width: 48px;
   height: 48px;
   padding: 3px;
   background: var(--panel);
 }
 
-.picker__color input,
-.picker__shape input {
+.pickerColor input,
+.pickerShape input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -97,29 +97,29 @@ button.picker__open {
   cursor: pointer;
 }
 
-.picker__color:has(:checked),
-.picker__shape:has(:checked) {
+.pickerColor:has(:checked),
+.pickerShape:has(:checked) {
   box-shadow:
     inset 0 0 0 2px var(--text),
     inset 0 0 0 4px var(--bg);
 }
 
-.picker__color:has(:focus-visible),
-.picker__shape:has(:focus-visible) {
+.pickerColor:has(:focus-visible),
+.pickerShape:has(:focus-visible) {
   z-index: 1;
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
 @media (min-height: 500px) {
-  .picker__header {
+  .pickerHeader {
     position: sticky;
     z-index: 2;
     top: 0;
   }
 
-  .picker__color input,
-  .picker__shape input {
+  .pickerColor input,
+  .pickerShape input {
     scroll-margin-top: 160px;
   }
 }

@@ -46,7 +46,7 @@ export default function PlayersPanel({
 
   return (
     <section className={flow.section}>
-      <h2 className={a11y["visually-hidden"]}>Around the table</h2>
+      <h2 className={a11y.visuallyHidden}>Around the table</h2>
       <RoundTable
         mode="lobby"
         players={lobby.players.map((player) => ({
@@ -71,7 +71,7 @@ export default function PlayersPanel({
             }
             variant="secondary"
             size="small"
-            className={styles.players__add}
+            className={styles.playersAdd}
           >
             <Plus size={18} /> Add bot
           </Button>
@@ -120,7 +120,7 @@ export default function PlayersPanel({
           />
         </details>
       </div>
-      <p className={a11y["visually-hidden"]} role="status" aria-live="polite">
+      <p className={a11y.visuallyHidden} role="status" aria-live="polite">
         {seatingAnnouncement}
       </p>
     </section>

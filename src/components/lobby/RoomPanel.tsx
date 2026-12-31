@@ -98,7 +98,7 @@ export default function RoomPanel({
             className={buttonClassName({
               variant: "secondary",
               size: "small",
-              className: styles["script-picker"],
+              className: styles.scriptPicker,
             })}
           >
             Change script
@@ -123,7 +123,7 @@ export default function RoomPanel({
       )}
       {canSetUp && (
         <div className={styles.actions}>
-          <div className={styles["ready-row"]}>
+          <div className={styles.readyRow}>
             {children}
             <Button
               onClick={onToggleReady}
@@ -162,7 +162,7 @@ export default function RoomPanel({
         <ButtonLink
           href={"/room/" + code + "/play"}
           fullWidth
-          className={styles["open-game"]}
+          className={styles.openGame}
         >
           Open game <ArrowRight size={18} />
         </ButtonLink>

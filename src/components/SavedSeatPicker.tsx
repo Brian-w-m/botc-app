@@ -143,14 +143,11 @@ export default function SavedSeatPicker({
     >
       <h3 className={text.heading}>Return to your table</h3>
       {checking && saved.length === 0 && (
-        <p
-          className={classNames(text.muted, styles["section-gap"])}
-          role="status"
-        >
+        <p className={classNames(text.muted, styles.sectionGap)} role="status">
           Checking your tables…
         </p>
       )}
-      <ul className={classNames(list.list, styles["section-gap"])}>
+      <ul className={classNames(list.list, styles.sectionGap)}>
         {saved.map((seat) => (
           <li
             key={`${seat.code}:${seat.displayName}`}
@@ -175,13 +172,13 @@ export default function SavedSeatPicker({
         ))}
       </ul>
       {error && (
-        <div className={styles["section-gap"]}>
+        <div className={styles.sectionGap}>
           <Feedback role="alert">{error}</Feedback>
           <Button
             type="button"
             variant="secondary"
             size="small"
-            className={styles["section-gap"]}
+            className={styles.sectionGap}
             disabled={checking}
             onClick={() => setRetryCount((count) => count + 1)}
           >

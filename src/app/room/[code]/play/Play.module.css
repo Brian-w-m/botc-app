@@ -1,4 +1,4 @@
-.header-status {
+.headerStatus {
   padding-top: 8px;
 }
 
@@ -60,7 +60,7 @@
   margin-bottom: 8px;
 }
 
-.return-to-room,
+.returnToRoom,
 .feedback {
   margin-top: var(--space-16px);
 }

@@ -180,12 +180,10 @@ export default function PlayPage({
             {isOpening
               ? "Script"
               : getScriptOption(game?.rulesetId ?? gameRead?.rulesetId).name}
-            {!isOpening && (
-              <span className={a11y["visually-hidden"]}> script</span>
-            )}
+            {!isOpening && <span className={a11y.visuallyHidden}> script</span>}
           </ButtonLink>
         </HeaderRow>
-        <div className={classNames(flow.row, styles["header-status"])}>
+        <div className={classNames(flow.row, styles.headerStatus)}>
           <div>
             <PageTitle>{isOpening ? "\u00a0" : getPageTitle(game)}</PageTitle>
             {game?.phase === "day" && publicView && (
@@ -211,7 +209,7 @@ export default function PlayPage({
                   <Clipboard size={18} aria-hidden="true" />
                 )}
               </span>
-              <span className={a11y["visually-hidden"]}>Copy invite link</span>
+              <span className={a11y.visuallyHidden}>Copy invite link</span>
             </button>
           )}
         </div>
@@ -240,7 +238,7 @@ export default function PlayPage({
               href={"/room/" + code}
               variant="secondary"
               fullWidth
-              className={styles["return-to-room"]}
+              className={styles.returnToRoom}
             >
               Return to room
             </ButtonLink>

@@ -29,7 +29,7 @@ export default function ScriptMenu() {
         <ChevronDown size={18} aria-hidden="true" />
       </summary>
       <ul
-        className={`${styles.options} ${opensRight ? styles["options--right"] : ""}`}
+        className={`${styles.options} ${opensRight ? styles.optionsRight : ""}`}
       >
         {Object.entries(scriptOptions).map(([id, option]) => (
           <li key={id}>

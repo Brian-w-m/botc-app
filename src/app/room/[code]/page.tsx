@@ -68,7 +68,7 @@ export default function RoomPage({
           >
             <BookOpen size={18} aria-hidden="true" />
             {lobby?.scriptName ?? "Script"}
-            {lobby && <span className={a11y["visually-hidden"]}> script</span>}
+            {lobby && <span className={a11y.visuallyHidden}> script</span>}
           </ButtonLink>
         </HeaderRow>
         <PageTitle>
@@ -149,7 +149,7 @@ export default function RoomPage({
               </Feedback>
             )}
             {(!lobby.game || lobby.game.phase === "finished") && (
-              <div className={styles["leave-room"]}>
+              <div className={styles.leaveRoom}>
                 <Button
                   onClick={() => void leaveRoom()}
                   disabled={leaveBusy}

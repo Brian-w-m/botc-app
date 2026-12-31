@@ -58,7 +58,7 @@ export default function Home() {
           <ol className={styles.steps}>
             {steps.map((step) => (
               <li key={step}>
-                <span className={styles["step-text"]}>{step}</span>
+                <span className={styles.stepText}>{step}</span>
               </li>
             ))}
           </ol>
@@ -66,10 +66,10 @@ export default function Home() {
             Dead players can keep talking and get one final vote, but can’t
             nominate.
           </p>
-          <p className={classNames(text.caption, styles["rules-note"])}>
+          <p className={classNames(text.caption, styles.rulesNote)}>
             For the full rules, see the{" "}
             <a
-              className={styles["rules-link"]}
+              className={styles.rulesLink}
               href="https://wiki.bloodontheclocktower.com/Rules_Explanation"
               target="_blank"
               rel="noreferrer"

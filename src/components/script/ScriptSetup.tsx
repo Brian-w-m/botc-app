@@ -97,7 +97,7 @@ export default function ScriptSetup({
         <div className={styles.teams} aria-live="polite">
           {teams.map((team) => (
             <div key={team.name}>
-              <h3 className={`${styles["team-name"]} ${team.color}`}>
+              <h3 className={`${styles.teamName} ${team.color}`}>
                 {team.name}
               </h3>
               <ul className={styles.counts}>

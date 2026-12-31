@@ -12,8 +12,8 @@
   margin: var(--space-4px) 0 0;
 }
 
-.saved-seats,
-.display-name,
+.savedSeats,
+.displayName,
 .feedback {
   margin-top: var(--space-16px);
 }

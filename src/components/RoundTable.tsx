@@ -51,11 +51,11 @@ function getCenter({ players, mode, vote }: Props) {
   if (vote)
     return (
       <>
-        <strong className={styles.roundtable__question}>
+        <strong className={styles.roundtableQuestion}>
           Execute {vote.nomineeName}?
         </strong>
         {vote.counting && (
-          <span className={styles.roundtable__number}>
+          <span className={styles.roundtableNumber}>
             {vote.raisedPlayerIds.length}
           </span>
         )}
@@ -72,7 +72,7 @@ function getCenter({ players, mode, vote }: Props) {
   if (mode === "lobby")
     return (
       <>
-        <span className={styles.roundtable__number}>
+        <span className={styles.roundtableNumber}>
           {players.filter((player) => player.ready).length}
         </span>
         <span>of {players.length} ready</span>
@@ -81,7 +81,7 @@ function getCenter({ players, mode, vote }: Props) {
   const aliveCount = players.filter((player) => player.alive).length;
   return (
     <>
-      <span className={styles.roundtable__number}>{aliveCount}</span>
+      <span className={styles.roundtableNumber}>{aliveCount}</span>
       <span>alive</span>
       <span>{players.length - aliveCount} dead</span>
     </>
@@ -158,21 +158,21 @@ export default function RoundTable(props: Props) {
   return (
     <div>
       <div
-        className={styles.roundtable__board}
+        className={styles.roundtableBoard}
         style={{ height: unit(layout.height) }}
       >
         <div
-          className={styles.roundtable__table}
+          className={styles.roundtableTable}
           style={{
             insetInline: `${layout.table.left}%`,
             top: unit(layout.table.top),
             height: unit(layout.table.height),
           }}
         >
-          <div className={styles.roundtable__center}>{getCenter(props)}</div>
+          <div className={styles.roundtableCenter}>{getCenter(props)}</div>
         </div>
         <ol
-          className={styles.roundtable__seats}
+          className={styles.roundtableSeats}
           aria-label="Players in clockwise seating order"
         >
           {players.map((player, index) => {
@@ -202,13 +202,13 @@ export default function RoundTable(props: Props) {
               <li
                 key={player.id}
                 className={[
-                  styles.roundtable__seat,
+                  styles.roundtableSeat,
                   villager === "waiting" || villager === "gravestone"
-                    ? styles["roundtable__seat--muted"]
+                    ? styles.roundtableSeatMuted
                     : "",
-                  isYou ? styles["roundtable__seat--you"] : "",
-                  seat.x < 50 ? styles["roundtable__seat--left"] : "",
-                  isNow ? styles["roundtable__seat--now"] : "",
+                  isYou ? styles.roundtableSeatYou : "",
+                  seat.x < 50 ? styles.roundtableSeatLeft : "",
+                  isNow ? styles.roundtableSeatNow : "",
                 ]
                   .filter(Boolean)
                   .join(" ")}
@@ -218,7 +218,7 @@ export default function RoundTable(props: Props) {
                   width: `${seat.width}%`,
                 }}
               >
-                <span className={styles.roundtable__villager}>
+                <span className={styles.roundtableVillager}>
                   <Villager
                     playerId={player.id}
                     avatar={player.avatar}
@@ -228,7 +228,7 @@ export default function RoundTable(props: Props) {
                   />
                   {villager === "waiting" && (
                     <span
-                      className={styles.roundtable__bubble}
+                      className={styles.roundtableBubble}
                       aria-hidden="true"
                     >
                       <i />
@@ -238,33 +238,30 @@ export default function RoundTable(props: Props) {
                   )}
                   {isNow && (
                     <span aria-hidden="true">
-                      <span className={styles.roundtable__pointer} />
-                      <span className={styles.roundtable__ballot}>
+                      <span className={styles.roundtablePointer} />
+                      <span className={styles.roundtableBallot}>
                         <Ellipsis fill="currentColor" />
                       </span>
                     </span>
                   )}
                   {counted && (
                     <span
-                      className={styles.roundtable__ballot}
+                      className={styles.roundtableBallot}
                       aria-hidden="true"
                     >
                       {raised ? <Check /> : <X />}
                     </span>
                   )}
                   {(isFirst || isLast) && (
-                    <span
-                      className={styles.roundtable__turn}
-                      aria-hidden="true"
-                    >
+                    <span className={styles.roundtableTurn} aria-hidden="true">
                       {isFirst ? "1st" : "Last"}
                     </span>
                   )}
                 </span>
-                <span className={styles.roundtable__name} aria-hidden="true">
+                <span className={styles.roundtableName} aria-hidden="true">
                   {isYou ? "You" : player.displayName}
                 </span>
-                <span className={a11y["visually-hidden"]}>
+                <span className={a11y.visuallyHidden}>
                   {player.displayName}. {description.join(". ")}
                 </span>
               </li>
@@ -272,7 +269,7 @@ export default function RoundTable(props: Props) {
           })}
         </ol>
       </div>
-      {caption && <p className={styles.roundtable__caption}>{caption}</p>}
+      {caption && <p className={styles.roundtableCaption}>{caption}</p>}
     </div>
   );
 }

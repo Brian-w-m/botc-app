@@ -48,14 +48,14 @@
   font-weight: 600;
 }
 
-.step-text {
+.stepText {
   align-self: center;
 }
 
-.rules-link {
+.rulesLink {
   text-decoration: underline;
 }
 
-.rules-note {
+.rulesNote {
   margin-top: var(--space-16px);
 }

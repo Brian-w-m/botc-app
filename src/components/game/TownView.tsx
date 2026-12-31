@@ -117,7 +117,7 @@ export default function TownView({
       {isVoting && block}
 
       <section className={flow.section}>
-        <h2 className={a11y["visually-hidden"]}>Around the table</h2>
+        <h2 className={a11y.visuallyHidden}>Around the table</h2>
         <RoundTable
           players={publicView?.players ?? []}
           currentPlayerId={currentPlayerId}

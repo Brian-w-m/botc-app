@@ -279,14 +279,14 @@ export default function JoinRoomForm({
       )}
 
       {showSavedSeats && code.length === 6 && (
-        <div className={styles["saved-seats"]}>
+        <div className={styles.savedSeats}>
           <SavedSeatPicker code={code} embedded onSelected={onJoined} />
         </div>
       )}
 
       <TextField
         label="Your display name"
-        groupClassName={styles["display-name"]}
+        groupClassName={styles.displayName}
         error={nameError}
         id="displayName"
         value={name}

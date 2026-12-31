@@ -13,10 +13,30 @@ import text from "@/components/ui/Typography.module.css";
 import styles from "./ScriptGuide.module.css";
 
 const teams = [
-  { name: "Townsfolk", label: "Townsfolk", style: "townsfolk" },
-  { name: "Outsider", label: "Outsiders", style: "outsider" },
-  { name: "Minion", label: "Minions", style: "minion" },
-  { name: "Demon", label: "Demon", style: "demon" },
+  {
+    name: "Townsfolk",
+    label: "Townsfolk",
+    id: "townsfolk",
+    ribbon: styles.teamRibbonTownsfolk,
+  },
+  {
+    name: "Outsider",
+    label: "Outsiders",
+    id: "outsider",
+    ribbon: styles.teamRibbonOutsider,
+  },
+  {
+    name: "Minion",
+    label: "Minions",
+    id: "minion",
+    ribbon: styles.teamRibbonMinion,
+  },
+  {
+    name: "Demon",
+    label: "Demon",
+    id: "demon",
+    ribbon: styles.teamRibbonDemon,
+  },
 ] as const;
 
 const glossary = [
@@ -87,14 +107,14 @@ export default function ScriptGuide({
     <>
       <section
         aria-labelledby="guide-help-heading"
-        className={styles["help-section"]}
+        className={styles.helpSection}
       >
         <details>
-          <summary className={styles["help-summary"]} id="guide-help-heading">
+          <summary className={styles.helpSummary} id="guide-help-heading">
             New to the village? Key terms
             <ChevronDown
               size={20}
-              className={`${styles.chevron} ${styles["chevron--accent"]}`}
+              className={`${styles.chevron} ${styles.chevronAccent}`}
               aria-hidden="true"
             />
           </summary>
@@ -111,7 +131,7 @@ export default function ScriptGuide({
 
       <section
         aria-labelledby="characters-heading"
-        className={styles["guide-section"]}
+        className={styles.guideSection}
       >
         <div className={flow.row}>
           <h2
@@ -122,7 +142,7 @@ export default function ScriptGuide({
           </h2>
           <button
             type="button"
-            className={styles["expand-all"]}
+            className={styles.expandAll}
             onClick={() =>
               setExpandedRoles(
                 allExpanded ? new Set() : new Set(roles.map((role) => role.id)),
@@ -141,27 +161,24 @@ export default function ScriptGuide({
           All {roles.length} characters are shown here. Tap one to read its
           ability; this list does not reveal who is in play.
         </p>
-        <div className={styles["team-stack"]}>
+        <div className={styles.teamStack}>
           {teams.map((team) => {
             const teamRoles = roles.filter((role) => role.team === team.name);
             const isCollapsed = collapsedTeams.has(team.name);
-            const roleListId = "team-roles-" + team.style;
+            const roleListId = "team-roles-" + team.id;
             return (
               <section
                 key={team.name}
-                className={styles["team-section"]}
-                aria-labelledby={"team-heading-" + team.style}
+                className={styles.teamSection}
+                aria-labelledby={"team-heading-" + team.id}
               >
                 <h3
-                  id={"team-heading-" + team.style}
-                  className={classNames(
-                    styles["team-ribbon"],
-                    styles["team-ribbon--" + team.style],
-                  )}
+                  id={"team-heading-" + team.id}
+                  className={classNames(styles.teamRibbon, team.ribbon)}
                 >
                   <button
                     type="button"
-                    className={styles["team-toggle"]}
+                    className={styles.teamToggle}
                     aria-controls={roleListId}
                     aria-expanded={!isCollapsed}
                     onClick={() => toggleTeam(team.name)}
@@ -176,33 +193,31 @@ export default function ScriptGuide({
                 </h3>
                 <ul
                   id={roleListId}
-                  className={styles["role-list"]}
+                  className={styles.roleList}
                   hidden={isCollapsed}
                 >
                   {teamRoles.map((role) => (
                     <li key={role.id}>
                       <details
-                        className={styles["role-card"]}
+                        className={styles.roleCard}
                         open={expandedRoles.has(role.id)}
                       >
                         <summary
-                          className={styles["role-summary"]}
+                          className={styles.roleSummary}
                           onClick={(event) => {
                             event.preventDefault();
                             toggleRole(role.id);
                           }}
                         >
                           <FramedRoleSprite roleName={role.name} size={36} />
-                          <span className={styles["role-name"]}>
-                            {role.name}
-                          </span>
+                          <span className={styles.roleName}>{role.name}</span>
                           <ChevronDown
                             size={20}
-                            className={`${styles.chevron} ${styles["chevron--accent"]}`}
+                            className={`${styles.chevron} ${styles.chevronAccent}`}
                             aria-hidden="true"
                           />
                         </summary>
-                        <div className={styles["role-details"]}>
+                        <div className={styles.roleDetails}>
                           <p>{role.ability}</p>
                           <AbilityNote ability={role.ability} />
                         </div>
@@ -216,7 +231,7 @@ export default function ScriptGuide({
         </div>
       </section>
 
-      <div id="setup" className={styles["anchor-target"]}>
+      <div id="setup" className={styles.anchorTarget}>
         <ScriptSetup
           counts={counts}
           roomCode={roomCode}

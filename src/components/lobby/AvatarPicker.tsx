@@ -66,7 +66,7 @@ export default function AvatarPicker({
       <Button
         type="button"
         variant="secondary"
-        className={styles.picker__open}
+        className={styles.pickerOpen}
         aria-label="Change your villager"
         aria-haspopup="dialog"
         onClick={open}
@@ -74,7 +74,7 @@ export default function AvatarPicker({
         <Villager playerId={me.id} avatar={savedAvatar} state="alive" />
         <Pencil size={14} aria-hidden="true" />
       </Button>
-      <span className={a11y["visually-hidden"]} role="status">
+      <span className={a11y.visuallyHidden} role="status">
         {isSaved && "Villager saved"}
       </span>
       <dialog
@@ -83,14 +83,14 @@ export default function AvatarPicker({
         aria-labelledby="avatar-picker-title"
         onClose={() => setDraft(null)}
       >
-        <div className={styles.picker__header}>
+        <div className={styles.pickerHeader}>
           <div className={flow.row}>
             <h2 id="avatar-picker-title" className={text.heading}>
               Your villager
             </h2>
             <button
               type="button"
-              className={styles.picker__close}
+              className={styles.pickerClose}
               aria-label="Close without saving"
               onClick={() => dialogRef.current?.close()}
             >
@@ -98,7 +98,7 @@ export default function AvatarPicker({
             </button>
           </div>
           <div className={flow.row}>
-            <span className={styles.picker__villager}>
+            <span className={styles.pickerVillager}>
               <Villager playerId={me.id} avatar={avatar} state="alive" />
             </span>
             <Button
@@ -114,15 +114,13 @@ export default function AvatarPicker({
           {error && <Feedback role="alert">{error}</Feedback>}
         </div>
         {PARTS.map(({ part, label, colors }) => (
-          <fieldset key={part} className={styles.picker__group}>
+          <fieldset key={part} className={styles.pickerGroup}>
             <legend>{label}</legend>
-            <div className={styles.picker__options}>
+            <div className={styles.pickerOptions}>
               {avatarSchema.shape[part].options.map((name) => (
                 <label
                   key={name}
-                  className={
-                    colors ? styles.picker__color : styles.picker__shape
-                  }
+                  className={colors ? styles.pickerColor : styles.pickerShape}
                   style={{ background: colors?.[name][0] }}
                 >
                   <input

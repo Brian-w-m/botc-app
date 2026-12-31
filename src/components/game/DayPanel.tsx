@@ -108,7 +108,7 @@ export default function DayPanel({
       )}
       {publicView?.nominationStage === "vote-countdown" &&
         voteActions.length > 0 && (
-          <div className={classNames(flow.stack, styles["countdown-actions"])}>
+          <div className={classNames(flow.stack, styles.countdownActions)}>
             {voteActions.map((action) => (
               <Button
                 key={action.id}
