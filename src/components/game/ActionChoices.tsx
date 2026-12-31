@@ -1,7 +1,13 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import { useId, useState } from "react";
+import { FormField } from "@/components/ui/FormField";
+import { Feedback } from "@/components/ui/Feedback";
+import { Button } from "@/components/ui/Button";
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
+import field from "@/components/ui/FormField.module.css";
+import flow from "@/components/layout/Flow.module.css";
+import styles from "./ActionChoices.module.css";
 
 type Action = PlayerPrivateView["actions"][number];
 
@@ -72,12 +78,13 @@ export default function ActionChoices({
     (action) => action.command.characterId === characterId,
   );
   const characterPicker = characterActions.length > 0 && (
-    <div className="field-group">
-      <label className="field-label" htmlFor={fieldId + "-character"}>
-        Character
-      </label>
+    <FormField
+      id={fieldId + "-character"}
+      label="Character"
+      className={targeted.length ? styles.followup : undefined}
+    >
       <select
-        className="field"
+        className={field.control}
         id={fieldId + "-character"}
         value={characterAction ? characterId : ""}
         onChange={(event) => setCharacterId(event.target.value)}
@@ -89,7 +96,7 @@ export default function ActionChoices({
           </option>
         ))}
       </select>
-    </div>
+    </FormField>
   );
   const selected = targeted.find(
     (action) =>
@@ -99,14 +106,14 @@ export default function ActionChoices({
   );
 
   return (
-    <div className="stack">
+    <div className={flow.stack}>
       {targeted.length > 0 && (
         <div>
-          <label className="field-label" htmlFor={fieldId + "-target"}>
+          <label className={field.label} htmlFor={fieldId + "-target"}>
             {label}
           </label>
           <select
-            className="field"
+            className={field.control}
             id={fieldId + "-target"}
             value={validFirst}
             onChange={(event) => {
@@ -123,12 +130,13 @@ export default function ActionChoices({
             ))}
           </select>
           {needsSecond && (
-            <div className="field-group">
-              <label className="field-label" htmlFor={fieldId + "-second"}>
-                Second player
-              </label>
+            <FormField
+              id={fieldId + "-second"}
+              label="Second player"
+              className={styles.followup}
+            >
               <select
-                className="field"
+                className={field.control}
                 id={fieldId + "-second"}
                 value={validSecond}
                 onChange={(event) => setSecond(event.target.value)}
@@ -141,43 +149,44 @@ export default function ActionChoices({
                   </option>
                 ))}
               </select>
-            </div>
+            </FormField>
           )}
           {characterPicker}
           {selected && validFirst === selfId && selfTargetWarning && (
-            <p className="alert" role="status" style={{ marginTop: 12 }}>
+            <Feedback className={styles.warning} role="status">
               {selfTargetWarning}
-            </p>
+            </Feedback>
           )}
-          <button
-            className="btn btn--full"
-            style={{ marginTop: 16 }}
+          <Button
+            fullWidth
+            className={styles.confirm}
             disabled={busy || !selected}
             onClick={() => selected && onAction(selected)}
           >
             {needsSecond ? "Confirm both choices" : "Confirm choice"}
-          </button>
+          </Button>
         </div>
       )}
       {!targeted.length && characterPicker}
       {!targeted.length && characterActions.length > 0 && (
-        <button
-          className="btn btn--full"
+        <Button
+          fullWidth
           disabled={busy || !characterAction}
           onClick={() => characterAction && onAction(characterAction)}
         >
           Confirm character
-        </button>
+        </Button>
       )}
       {direct.map((action) => (
-        <button
-          className="btn btn--secondary btn--full"
+        <Button
+          variant="secondary"
+          fullWidth
           key={action.id}
           disabled={busy}
           onClick={() => onAction(action)}
         >
           {action.label}
-        </button>
+        </Button>
       ))}
     </div>
   );

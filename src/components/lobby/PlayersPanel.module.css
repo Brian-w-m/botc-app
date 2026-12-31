@@ -2,7 +2,7 @@
   position: relative;
 }
 
-.players__add {
+.playersAdd {
   position: absolute;
   top: 0;
   right: 0;
@@ -11,4 +11,8 @@
 .players summary {
   grid-template-columns: auto 24px;
   width: fit-content;
+}
+
+.tools {
+  margin: var(--space-8px) 0;
 }

@@ -1,0 +1,52 @@
+.voting {
+  padding: var(--space-12px);
+  background: #302a3d;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-12px);
+}
+
+.heading > div:first-child {
+  min-width: 0;
+}
+
+.heading .title {
+  margin-top: var(--space-4px);
+}
+
+.details {
+  margin-top: var(--space-8px);
+  display: grid;
+  gap: var(--space-16px);
+}
+
+.countdownActions {
+  margin-top: var(--space-16px);
+  padding-top: var(--space-16px);
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 599.98px) {
+  .heading {
+    gap: var(--space-8px);
+  }
+}
+
+.nomination {
+  margin: var(--space-4px) 0;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin-top: var(--space-12px);
+}
+
+@media (min-width: 600px) {
+  .voting {
+    padding: var(--space-24px);
+  }
+}

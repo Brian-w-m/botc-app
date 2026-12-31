@@ -1,0 +1,61 @@
+.goals {
+  display: grid;
+  gap: var(--space-16px);
+  margin: var(--space-16px) 0 var(--space-24px);
+}
+
+.goals p {
+  margin: 0;
+}
+
+.good,
+.evil {
+  font-weight: 600;
+}
+
+.good {
+  color: var(--townsfolk);
+}
+
+.evil {
+  color: var(--demon);
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-20px);
+  margin: var(--space-24px) 0;
+  padding: var(--space-24px) 0;
+  border-block: 1px solid var(--line);
+  list-style: none;
+  counter-reset: how-to-play;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: var(--space-16px);
+  counter-increment: how-to-play;
+}
+
+.steps li::before {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--raised);
+  content: counter(how-to-play);
+  font-weight: 600;
+}
+
+.stepText {
+  align-self: center;
+}
+
+.rulesLink {
+  text-decoration: underline;
+}
+
+.rulesNote {
+  margin-top: var(--space-16px);
+}

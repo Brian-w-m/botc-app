@@ -1,8 +1,14 @@
 import { Check, Plus, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { classNames } from "@/components/ui/classNames";
 import RoundTable from "@/components/RoundTable";
 import LobbyPlayerList from "@/components/lobby/LobbyPlayerList";
-import styles from "./PlayersPanel.module.css";
 import type { Lobby, LobbyPlayer } from "@/hooks/useLobby";
+import flow from "@/components/layout/Flow.module.css";
+import a11y from "@/components/ui/Accessibility.module.css";
+import surface from "@/components/ui/Surface.module.css";
+import disclosure from "@/components/ui/Disclosure.module.css";
+import styles from "./PlayersPanel.module.css";
 
 type Props = {
   lobby: Lobby;
@@ -39,8 +45,8 @@ export default function PlayersPanel({
   );
 
   return (
-    <section className="section">
-      <h2 className="sr-only">Around the table</h2>
+    <section className={flow.section}>
+      <h2 className={a11y.visuallyHidden}>Around the table</h2>
       <RoundTable
         mode="lobby"
         players={lobby.players.map((player) => ({
@@ -52,10 +58,10 @@ export default function PlayersPanel({
         }))}
         currentPlayerId={lobby.currentPlayerId}
       />
-      <div className="divider" />
+      <div className={surface.divider} />
       <div className={styles.players}>
         {canManagePlayers && (
-          <button
+          <Button
             type="button"
             onClick={() => onManageBot("add")}
             disabled={
@@ -63,20 +69,23 @@ export default function PlayersPanel({
               seatingBusy ||
               lobby.players.length >= (lobby.rulesetPlayerRange?.max ?? 15)
             }
-            className={"btn btn--secondary btn--small " + styles.players__add}
+            variant="secondary"
+            size="small"
+            className={styles.playersAdd}
           >
             <Plus size={18} /> Add bot
-          </button>
+          </Button>
         )}
         <details>
-          <summary className="event-summary">
+          <summary className={disclosure.summary}>
             <span>Players ({lobby.players.length})</span>
           </summary>
-          <div className="row row--start" style={{ margin: "8px 0" }}>
+          <div className={classNames(flow.row, flow.start, styles.tools)}>
             {canManagePlayers && (
-              <button
+              <Button
                 type="button"
-                className="btn btn--secondary btn--small"
+                variant="secondary"
+                size="small"
                 aria-label="Randomise seats when the game starts"
                 aria-pressed={randomizeSeating}
                 disabled={startBusy || botBusy || seatingBusy}
@@ -84,16 +93,17 @@ export default function PlayersPanel({
               >
                 {randomizeSeating && <Check size={17} />}
                 Randomise
-              </button>
+              </Button>
             )}
-            <button
+            <Button
               type="button"
               onClick={onRefresh}
-              className="btn btn--secondary btn--small"
+              variant="secondary"
+              size="small"
               aria-label="Refresh player list"
             >
               <RefreshCw size={17} /> Refresh
-            </button>
+            </Button>
           </div>
           <LobbyPlayerList
             players={lobby.players}
@@ -110,7 +120,7 @@ export default function PlayersPanel({
           />
         </details>
       </div>
-      <p className="sr-only" role="status" aria-live="polite">
+      <p className={a11y.visuallyHidden} role="status" aria-live="polite">
         {seatingAnnouncement}
       </p>
     </section>

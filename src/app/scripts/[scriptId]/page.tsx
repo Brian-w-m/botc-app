@@ -1,5 +1,12 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import {
+  PageShell,
+  PageHeader,
+  PageContent,
+  PageTitle,
+  BackLink,
+  HeaderRow,
+} from "@/components/layout/PageLayout";
 import ScriptGuide from "@/components/script/ScriptGuide";
 import { getScriptGuideData } from "@/lib/games/script-guide-data";
 import { scriptOptions } from "@/lib/games/script-options";
@@ -18,20 +25,16 @@ export default async function PublicScriptPage({
   const { name, ...guide } = getScriptGuideData(scriptId);
 
   return (
-    <main className="app-shell">
-      <header className="page-header">
-        <div className="header-inner">
-          <div className="header-top">
-            <Link href="/" className="text-link">
-              ← Home
-            </Link>
-          </div>
-          <h1 className="page-title page-title--display">{name}</h1>
-        </div>
-      </header>
-      <div className="app-container">
+    <PageShell>
+      <PageHeader>
+        <HeaderRow>
+          <BackLink href="/">← Home</BackLink>
+        </HeaderRow>
+        <PageTitle>{name}</PageTitle>
+      </PageHeader>
+      <PageContent>
         <ScriptGuide {...guide} />
-      </div>
-    </main>
+      </PageContent>
+    </PageShell>
   );
 }

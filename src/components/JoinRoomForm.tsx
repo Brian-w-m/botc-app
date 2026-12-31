@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LoaderCircle } from "lucide-react";
+import { TextField } from "@/components/ui/FormField";
+import { classNames } from "@/components/ui/classNames";
+import { Feedback } from "@/components/ui/Feedback";
+import { Button } from "@/components/ui/Button";
+import { Spinner } from "@/components/ui/Spinner";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import {
   forgetSavedPlayerSession,
@@ -13,6 +17,8 @@ import {
   inspectSavedPlayerSession,
   validateSavedPlayerSession,
 } from "@/lib/rooms/validate-saved-session";
+import text from "@/components/ui/Typography.module.css";
+import styles from "./JoinRoomForm.module.css";
 
 type RoomPreview = {
   script: string;
@@ -215,71 +221,52 @@ export default function JoinRoomForm({
   return (
     <form onSubmit={joinRoom}>
       {!lockedCode ? (
-        <div className="field-group">
-          <label className="field-label" htmlFor="roomCode">
-            Room code
-          </label>
-          <input
-            id="roomCode"
-            value={code}
-            onChange={(event) => {
-              setCode(
-                event.target.value
-                  .toUpperCase()
-                  .replace(/[^A-HJ-NP-Z2-9]/g, "")
-                  .slice(0, 6),
-              );
-              setCodeError("");
-              setFormError("");
-            }}
-            autoCapitalize="characters"
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-            inputMode="text"
-            enterKeyHint="next"
-            maxLength={6}
-            minLength={6}
-            required
-            aria-invalid={Boolean(codeError || previewState === "missing")}
-            aria-describedby={
-              codeError || previewState === "missing"
-                ? "roomCodeError"
-                : undefined
-            }
-            placeholder="e.g. 7KQ2MP"
-            className="field code-text"
-            style={{ letterSpacing: ".18em" }}
-          />
-          {(codeError || previewState === "missing") && (
-            <p
-              id="roomCodeError"
-              role="alert"
-              className="field-help"
-              style={{ color: "var(--alert-text)" }}
-            >
-              {codeError || "No table has that code. Check it with your group."}
-            </p>
-          )}
-        </div>
+        <TextField
+          label="Room code"
+          error={
+            codeError ||
+            (previewState === "missing"
+              ? "No table has that code. Check it with your group."
+              : "")
+          }
+          id="roomCode"
+          value={code}
+          onChange={(event) => {
+            setCode(
+              event.target.value
+                .toUpperCase()
+                .replace(/[^A-HJ-NP-Z2-9]/g, "")
+                .slice(0, 6),
+            );
+            setCodeError("");
+            setFormError("");
+          }}
+          autoCapitalize="characters"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          inputMode="text"
+          enterKeyHint="next"
+          maxLength={6}
+          minLength={6}
+          required
+          placeholder="e.g. 7KQ2MP"
+          className={styles.code}
+        />
       ) : (
-        <p className="field-help">Room {code}</p>
+        <p className={text.hint}>Room {code}</p>
       )}
 
       {code.length === 6 && previewState !== "missing" && (
-        <div
-          className="panel"
-          style={{ marginTop: 16, padding: 12 }}
-          role="status"
-        >
+        <div className={styles.preview} role="status">
           {preview ? (
             <>
-              <p className="eyebrow">{preview.script}</p>
-              <p style={{ margin: "4px 0 0" }}>
+              <p className={text.eyebrow}>{preview.script}</p>
+              <p className={styles.detail}>
                 Hosted by {preview.hostName} · {preview.playerCount} at the
                 table
               </p>
-              <p className="muted small" style={{ margin: "4px 0 0" }}>
+              <p className={classNames(text.supportingText, styles.detail)}>
                 {previewLabel}
               </p>
             </>
@@ -292,70 +279,55 @@ export default function JoinRoomForm({
       )}
 
       {showSavedSeats && code.length === 6 && (
-        <div style={{ marginTop: 16 }}>
+        <div className={styles.savedSeats}>
           <SavedSeatPicker code={code} embedded onSelected={onJoined} />
         </div>
       )}
 
-      <div className="field-group" style={{ marginTop: 16 }}>
-        <label className="field-label" htmlFor="displayName">
-          Your display name
-        </label>
-        <input
-          id="displayName"
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value);
-            setNameError("");
-            setFormError("");
-          }}
-          maxLength={24}
-          minLength={2}
-          required
-          placeholder="e.g. Alex"
-          className="field"
-          autoComplete="nickname"
-          enterKeyHint="done"
-          aria-invalid={Boolean(nameError)}
-          aria-describedby={nameError ? "displayNameError" : undefined}
-        />
-        {nameError && (
-          <p
-            id="displayNameError"
-            role="alert"
-            className="field-help"
-            style={{ color: "var(--alert-text)" }}
-          >
-            {nameError}
-          </p>
-        )}
-      </div>
+      <TextField
+        label="Your display name"
+        groupClassName={styles.displayName}
+        error={nameError}
+        id="displayName"
+        value={name}
+        onChange={(event) => {
+          setName(event.target.value);
+          setNameError("");
+          setFormError("");
+        }}
+        maxLength={24}
+        minLength={2}
+        required
+        placeholder="e.g. Alex"
+        autoComplete="nickname"
+        enterKeyHint="done"
+      />
       {savedSeatState === "ready" && (
-        <p className="success" style={{ marginTop: 16 }}>
+        <Feedback tone="success" className={styles.feedback}>
           You’ve already joined as {name.trim()}.
-        </p>
+        </Feedback>
       )}
       {savedSeatState === "checking" && (
-        <p role="status" className="field-help">
+        <p role="status" className={text.hint}>
           Checking if you’ve already joined…
         </p>
       )}
       {savedSeatState === "invalid" && !nameError && (
-        <p className="alert" style={{ marginTop: 16 }}>
+        <Feedback className={styles.feedback}>
           Your old seat no longer works. Ask your group before joining again.
-        </p>
+        </Feedback>
       )}
       {savedSeatState === "unavailable" && (
-        <p className="field-help">
+        <p className={text.hint}>
           Could not check if you’ve already joined. Try again when connected.
         </p>
       )}
       {formError && (
-        <p role="alert" className="alert" style={{ marginTop: 16 }}>
+        <Feedback role="alert" className={styles.feedback}>
           {formError}
-        </p>
+        </Feedback>
       )}
-      <button
+      <Button
         disabled={
           busy ||
           code.length !== 6 ||
@@ -363,12 +335,12 @@ export default function JoinRoomForm({
           savedSeatState === "checking" ||
           newSeatBlocked
         }
-        className="btn btn--full"
-        style={{ marginTop: 24 }}
+        fullWidth
+        className={styles.submit}
       >
-        {busy && <LoaderCircle className="animate-spin" size={18} />}
+        {busy && <Spinner />}
         {savedSeatState === "ready" ? "Rejoin" : "Join game"}
-      </button>
+      </Button>
     </form>
   );
 }
