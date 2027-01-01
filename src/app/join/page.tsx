@@ -1,22 +1,25 @@
-import Link from "next/link";
+import {
+  PageShell,
+  PageHeader,
+  PageContent,
+  PageTitle,
+  BackLink,
+} from "@/components/layout/PageLayout";
 import JoinRoomForm from "@/components/JoinRoomForm";
+import flow from "@/components/layout/Flow.module.css";
 
 export default function JoinPage() {
   return (
-    <main className="app-shell">
-      <header className="page-header">
-        <div className="header-inner">
-          <Link href="/" className="text-link">
-            ← Home
-          </Link>
-          <h1 className="page-title page-title--display">Take your seat</h1>
-        </div>
-      </header>
-      <div className="app-container app-container--narrow">
-        <section className="section">
+    <PageShell>
+      <PageHeader>
+        <BackLink href="/">← Home</BackLink>
+        <PageTitle>Take your seat</PageTitle>
+      </PageHeader>
+      <PageContent narrow>
+        <section className={flow.section}>
           <JoinRoomForm />
         </section>
-      </div>
-    </main>
+      </PageContent>
+    </PageShell>
   );
 }

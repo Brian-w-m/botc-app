@@ -1,0 +1,5 @@
+.heading {
+  margin: var(--space-4px) 0 var(--space-8px);
+  color: var(--muted);
+  font: 600 var(--text-small) / 1.4 var(--ui-font);
+}

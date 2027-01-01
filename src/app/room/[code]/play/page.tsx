@@ -1,8 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { BookOpen, Check, Clipboard } from "lucide-react";
+import {
+  PageShell,
+  PageHeader,
+  PageContent,
+  PageTitle,
+  BackLink,
+  HeaderRow,
+} from "@/components/layout/PageLayout";
+import { ButtonLink } from "@/components/ui/Button";
+import { classNames } from "@/components/ui/classNames";
+import { Feedback } from "@/components/ui/Feedback";
 import PrivateRolePanel from "@/components/game/PrivateRolePanel";
 import FinishedGame from "@/components/game/FinishedGame";
 import GameStage from "@/components/game/GameStage";
@@ -21,6 +31,10 @@ import { usePrivateRole } from "@/hooks/usePrivateRole";
 import { useRoomSession } from "@/hooks/useRoomSession";
 import { useVoteSweep } from "@/hooks/useVoteSweep";
 import { getPlayerSession } from "@/lib/rooms/client-session";
+import a11y from "@/components/ui/Accessibility.module.css";
+import flow from "@/components/layout/Flow.module.css";
+import text from "@/components/ui/Typography.module.css";
+import styles from "./Play.module.css";
 
 function getPageTitle(game?: GameRead["game"]) {
   switch (game?.phase) {
@@ -151,81 +165,67 @@ export default function PlayPage({
     voteTurnDeadline,
   ]);
 
+  const isVoting = publicView?.nominationStage === "voting";
   return (
-    <main
-      className={
-        "app-shell" +
-        (publicView?.nominationStage === "voting" ? " app-shell--voting" : "")
-      }
-      inert={roleCheckPending || isRoleIntroductionVisible}
-    >
-      <header className="page-header page-header--sticky">
-        <div className="header-inner">
-          <div className="header-top">
-            <Link href={"/room/" + code} className="text-link">
-              ← Room
-            </Link>
-            <Link
-              href={"/room/" + code + "/script"}
-              className="btn btn--secondary btn--small"
-            >
-              <BookOpen size={18} aria-hidden="true" />
-              {isOpening
-                ? "Script"
-                : getScriptOption(game?.rulesetId ?? gameRead?.rulesetId).name}
-              {!isOpening && <span className="sr-only"> script</span>}
-            </Link>
-          </div>
-          <div className="row page-header__status">
-            <div>
-              <h1 className="page-title page-title--display">
-                {isOpening ? "\u00a0" : getPageTitle(game)}
-              </h1>
-              {game?.phase === "day" && publicView && (
-                <p className="game-stage">
-                  <GameStage publicView={publicView} />
-                </p>
-              )}
-            </div>
-            {code && (
-              <button
-                type="button"
-                className="room-code"
-                onClick={() => void copyInviteLink()}
-              >
-                <span className="eyebrow" aria-live="polite">
-                  {copied ? "Copied" : "Room code"}
-                </span>
-                <span className="room-code__value code-text">
-                  {code}
-                  {copied ? (
-                    <Check size={18} aria-hidden="true" />
-                  ) : (
-                    <Clipboard size={18} aria-hidden="true" />
-                  )}
-                </span>
-                <span className="sr-only">Copy invite link</span>
-              </button>
-            )}
-          </div>
-          {game?.phase === "day" && (
-            <HostControls
-              actions={privateView?.actions ?? []}
-              busy={Boolean(actionId)}
-              onAction={(action) => void sendAction(action)}
-            />
-          )}
-        </div>
-      </header>
-      <div className="app-container app-container--narrow">
-        {!token ? (
-          <section className="section">
-            <h2 className="section-title">Choose your seat</h2>
-            {error && (
-              <p role="alert" className="alert">
-                {error}
+    <PageShell inert={roleCheckPending || isRoleIntroductionVisible}>
+      <PageHeader sticky compact={isVoting}>
+        <HeaderRow>
+          <BackLink href={"/room/" + code}>← Room</BackLink>
+          <ButtonLink
+            href={"/room/" + code + "/script"}
+            variant="secondary"
+            size="small"
+          >
+            <BookOpen size={18} aria-hidden="true" />
+            {isOpening
+              ? "Script"
+              : getScriptOption(game?.rulesetId ?? gameRead?.rulesetId).name}
+            {!isOpening && <span className={a11y.visuallyHidden}> script</span>}
+          </ButtonLink>
+        </HeaderRow>
+        <div className={classNames(flow.row, styles.headerStatus)}>
+          <div>
+            <PageTitle>{isOpening ? "\u00a0" : getPageTitle(game)}</PageTitle>
+            {game?.phase === "day" && publicView && (
+              <p className={styles.stage}>
+                <GameStage publicView={publicView} />
               </p>
             )}
+          </div>
+          {code && (
+            <button
+              type="button"
+              className={classNames(styles.invite, isVoting && styles.compact)}
+              onClick={() => void copyInviteLink()}
+            >
+              <span className={text.eyebrow} aria-live="polite">
+                {copied ? "Copied" : "Room code"}
+              </span>
+              <span className={styles.value}>
+                {code}
+                {copied ? (
+                  <Check size={18} aria-hidden="true" />
+                ) : (
+                  <Clipboard size={18} aria-hidden="true" />
+                )}
+              </span>
+              <span className={a11y.visuallyHidden}>Copy invite link</span>
+            </button>
+          )}
+        </div>
+        {game?.phase === "day" && (
+          <HostControls
+            actions={privateView?.actions ?? []}
+            busy={Boolean(actionId)}
+            onAction={(action) => void sendAction(action)}
+          />
+        )}
+      </PageHeader>
+      <PageContent narrow>
+        {!token ? (
+          <section className={flow.section}>
+            <h2 className={text.heading}>Choose your seat</h2>
+            {error && <Feedback role="alert">{error}</Feedback>}
             <SavedSeatPicker
               code={code}
               embedded
@@ -234,16 +234,17 @@ export default function PlayPage({
                 setToken(getPlayerSession(code));
               }}
             />
-            <Link
+            <ButtonLink
               href={"/room/" + code}
-              className="btn btn--secondary btn--full"
-              style={{ marginTop: 16 }}
+              variant="secondary"
+              fullWidth
+              className={styles.returnToRoom}
             >
               Return to room
-            </Link>
+            </ButtonLink>
           </section>
         ) : loading && !game ? (
-          <p className="section" role="status">
+          <p className={flow.section} role="status">
             Loading your game…
           </p>
         ) : game ? (
@@ -255,14 +256,17 @@ export default function PlayPage({
                 <div
                   role="tablist"
                   aria-label="Game sections"
-                  className="tab-bar"
+                  className={classNames(
+                    styles.tabs,
+                    isVoting && styles.compact,
+                  )}
                 >
                   <button
                     role="tab"
                     id="town-tab"
                     aria-controls="town-panel"
                     aria-selected={activeView === "town"}
-                    className="tab"
+                    className={styles.tab}
                     onClick={() => {
                       setActiveView("town");
                       setRoleVisible(false);
@@ -275,7 +279,7 @@ export default function PlayPage({
                     id="role-tab"
                     aria-controls="role-panel"
                     aria-selected={activeView === "role"}
-                    className="tab"
+                    className={styles.tab}
                     onClick={() => setActiveView("role")}
                   >
                     My role
@@ -287,7 +291,7 @@ export default function PlayPage({
                     role="tabpanel"
                     id="town-panel"
                     aria-labelledby="town-tab"
-                    className="stack"
+                    className={flow.stack}
                   >
                     <TownView
                       phase={game.phase}
@@ -324,39 +328,39 @@ export default function PlayPage({
               </>
             )}
             {gameRead.isHost && gameRead.botActionPending && botTurnError && (
-              <p role="alert" className="alert" style={{ marginTop: 16 }}>
+              <Feedback role="alert" className={styles.feedback}>
                 {botTurnError} Retrying…
-              </p>
+              </Feedback>
             )}
             {error && (
-              <p role="alert" className="alert" style={{ marginTop: 16 }}>
+              <Feedback role="alert" className={styles.feedback}>
                 {error}
-              </p>
+              </Feedback>
             )}
           </>
         ) : (
-          <section className="section">
-            <h2 className="section-title">No game has started</h2>
-            <p className="muted">
+          <section className={flow.section}>
+            <h2 className={text.heading}>No game has started</h2>
+            <p className={text.muted}>
               {error || "Return to the lobby to wait for the room host."}
             </p>
-            <Link href={"/room/" + code} className="btn btn--full">
+            <ButtonLink href={"/room/" + code} fullWidth>
               Return to lobby
-            </Link>
+            </ButtonLink>
           </section>
         )}
         {game && (
-          <p className="site-footer" role="status">
+          <p className={text.footer} role="status">
             AI {publicView?.aiEnabled ? "enabled" : "disabled"}
           </p>
         )}
-      </div>
+      </PageContent>
       {isRoleIntroductionVisible && privateView && (
         <PrivateRolePanel
           privateView={privateView}
           onAcknowledgeRole={acknowledgeRole}
         />
       )}
-    </main>
+    </PageShell>
   );
 }

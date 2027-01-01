@@ -9,7 +9,9 @@ import {
   Sun,
   type LucideIcon,
 } from "lucide-react";
+import { classNames } from "@/components/ui/classNames";
 import { formatPublicNotice } from "@/lib/games/public-notice";
+import styles from "./PublicNoticeItem.module.css";
 
 const icons: Record<string, LucideIcon> = {
   Died: Skull,
@@ -30,11 +32,11 @@ export default function PublicNoticeItem({ notice }: { notice: string }) {
   const isDeath = action === "Died" || action === "Executed";
 
   return (
-    <li className={"log-entry" + (isDeath ? " log-entry--death" : "")}>
-      <span className="log-entry__icon" aria-hidden="true">
+    <li className={classNames(styles.entry, isDeath && styles.death)}>
+      <span className={styles.icon} aria-hidden="true">
         <Icon size={16} />
       </span>
-      <span className="log-entry__text">{notice}</span>
+      <span className={styles.text}>{notice}</span>
     </li>
   );
 }

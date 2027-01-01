@@ -1,0 +1,35 @@
+.entry {
+  display: grid;
+  position: relative;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--space-12px);
+  padding-bottom: var(--space-12px);
+}
+
+.entry:not(:last-child)::before {
+  position: absolute;
+  inset: 28px auto 0 13px;
+  width: 2px;
+  background: var(--line);
+  content: "";
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: var(--well);
+  color: var(--muted);
+}
+
+.death .icon {
+  background: var(--demon);
+  color: var(--accent-text);
+}
+
+.text {
+  align-self: center;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}

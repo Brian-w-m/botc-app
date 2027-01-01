@@ -1,0 +1,16 @@
+.panel {
+  background: var(--panel);
+  padding: var(--space-16px);
+}
+
+@media (min-width: 600px) {
+  .panel {
+    padding: var(--space-24px);
+  }
+}
+
+.divider {
+  height: 1px;
+  margin: var(--space-16px) 0;
+  background: var(--line);
+}

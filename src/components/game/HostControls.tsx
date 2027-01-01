@@ -1,5 +1,7 @@
 import { Crown } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import type { PlayerPrivateView } from "@/domain/game/types";
+import styles from "./HostControls.module.css";
 
 type Action = PlayerPrivateView["actions"][number];
 
@@ -18,21 +20,22 @@ export default function HostControls({ actions, busy, onAction }: Props) {
   if (hostActions.length === 0) return null;
 
   return (
-    <div role="group" aria-label="Host controls" className="host-controls">
-      <span className="host-controls__label">
+    <div role="group" aria-label="Host controls" className={styles.controls}>
+      <span className={styles.label}>
         <Crown size={18} aria-hidden="true" />
         Host only
       </span>
       {hostActions.map((action) => (
-        <button
+        <Button
           key={action.id}
           type="button"
           onClick={() => onAction(action)}
           disabled={busy}
-          className="btn btn--secondary btn--small"
+          variant="secondary"
+          size="small"
         >
           {action.label}
-        </button>
+        </Button>
       ))}
     </div>
   );

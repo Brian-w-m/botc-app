@@ -1,7 +1,13 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { ArrowRight, Check, Clipboard, LoaderCircle } from "lucide-react";
+import { ArrowRight, Check, Clipboard } from "lucide-react";
+import { classNames } from "@/components/ui/classNames";
+import { Button, buttonClassName, ButtonLink } from "@/components/ui/Button";
+import { Spinner } from "@/components/ui/Spinner";
 import type { Lobby, LobbyPlayer } from "@/hooks/useLobby";
+import surface from "@/components/ui/Surface.module.css";
+import flow from "@/components/layout/Flow.module.css";
+import text from "@/components/ui/Typography.module.css";
+import styles from "./RoomPanel.module.css";
 
 type Props = {
   code: string;
@@ -54,31 +60,32 @@ export default function RoomPanel({
   const playersOver = playerCount - maxPlayers;
 
   return (
-    <section className="panel">
-      <div className="row row--wrap">
+    <section className={surface.panel}>
+      <div className={classNames(flow.row, flow.wrap)}>
         <div>
-          <p className="eyebrow">Room code</p>
-          <p className="code-text code-text--large">{code}</p>
+          <p className={text.eyebrow}>Room code</p>
+          <p className={styles.code}>{code}</p>
         </div>
-        <button
-          className="btn btn--secondary btn--small"
+        <Button
+          variant="secondary"
+          size="small"
           onClick={onCopyCode}
           aria-label="Copy invite link"
         >
           {copied ? <Check size={17} /> : <Clipboard size={17} />}
           {copied ? "Copied" : "Copy invite link"}
-        </button>
+        </Button>
       </div>
-      <div className="divider" />
-      <div className="row">
+      <div className={surface.divider} />
+      <div className={flow.row}>
         <div>
-          <p style={{ margin: 0 }}>
+          <p>
             Players ready{" "}
-            <strong className="whitespace-nowrap">
+            <strong className={styles.count}>
               {readyCount} / {playerCount}
             </strong>
           </p>
-          <p className="muted small" style={{ margin: "4px 0 0" }}>
+          <p className={classNames(text.supportingText, styles.detail)}>
             {playersNeeded > 0
               ? `${playersNeeded} more player${playersNeeded === 1 ? "" : "s"} needed (${minPlayers}–${maxPlayers})`
               : playersOver > 0
@@ -87,7 +94,13 @@ export default function RoomPanel({
           </p>
         </div>
         {me?.is_host && canSetUp && (
-          <label className="btn btn--secondary btn--small select-button">
+          <label
+            className={buttonClassName({
+              variant: "secondary",
+              size: "small",
+              className: styles.scriptPicker,
+            })}
+          >
             Change script
             <select
               value={selectedRulesetId}
@@ -104,27 +117,28 @@ export default function RoomPanel({
         )}
       </div>
       {me?.is_host && canSetUp && !selectedScriptAvailable && (
-        <p className="muted small">
+        <p className={text.supportingText}>
           The selected script is unavailable on the server.
         </p>
       )}
       {canSetUp && (
-        <div className="button-row">
-          <div className="flex w-full gap-2">
+        <div className={styles.actions}>
+          <div className={styles.readyRow}>
             {children}
-            <button
+            <Button
               onClick={onToggleReady}
               disabled={!me || readyBusy}
-              className={"btn" + (me?.is_ready ? " btn--secondary" : "")}
+              variant={me?.is_ready ? "secondary" : "primary"}
+              className={styles.grow}
             >
-              {readyBusy && <LoaderCircle className="animate-spin" size={18} />}
+              {readyBusy && <Spinner />}
               {me?.is_ready ? "I need a moment" : "I’m ready"}
-            </button>
+            </Button>
           </div>
           {me?.is_host && (
-            <button
+            <Button
               onClick={onStartGame}
-              className="btn"
+              className={styles.grow}
               disabled={
                 startBusy ||
                 scriptBusy ||
@@ -136,22 +150,22 @@ export default function RoomPanel({
                 readyCount < playerCount
               }
             >
-              {startBusy && <LoaderCircle className="animate-spin" size={18} />}
+              {startBusy && <Spinner />}
               {lobby.game?.phase === "finished"
                 ? "Start a new game"
                 : "Start game"}
-            </button>
+            </Button>
           )}
         </div>
       )}
       {lobby.game && lobby.game.phase !== "finished" && (
-        <Link
+        <ButtonLink
           href={"/room/" + code + "/play"}
-          className="btn btn--full"
-          style={{ marginTop: 16 }}
+          fullWidth
+          className={styles.openGame}
         >
           Open game <ArrowRight size={18} />
-        </Link>
+        </ButtonLink>
       )}
     </section>
   );

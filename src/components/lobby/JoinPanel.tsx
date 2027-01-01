@@ -1,6 +1,9 @@
+import { Feedback } from "@/components/ui/Feedback";
 import JoinRoomForm from "@/components/JoinRoomForm";
 import SavedSeatPicker from "@/components/SavedSeatPicker";
 import { getPlayerSession } from "@/lib/rooms/client-session";
+import flow from "@/components/layout/Flow.module.css";
+import styles from "./JoinPanel.module.css";
 
 type Props = {
   code: string;
@@ -16,8 +19,8 @@ export default function JoinPanel({
   setLoading,
 }: Props) {
   return (
-    <section className="section">
-      <div className="stack">
+    <section className={flow.section}>
+      <div className={flow.stack}>
         <SavedSeatPicker
           code={code}
           embedded
@@ -44,9 +47,9 @@ export default function JoinPanel({
         />
       </div>
       {error && (
-        <p role="alert" className="alert" style={{ marginTop: 16 }}>
+        <Feedback role="alert" className={styles.error}>
           {error}
-        </p>
+        </Feedback>
       )}
     </section>
   );

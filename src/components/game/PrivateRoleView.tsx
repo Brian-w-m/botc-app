@@ -1,10 +1,21 @@
 "use client";
 
 import { useId, useState } from "react";
+import { classNames } from "@/components/ui/classNames";
+import { Button } from "@/components/ui/Button";
+import { FormField } from "@/components/ui/FormField";
 import type { PlayerPrivateView, PublicGameView } from "@/domain/game/types";
 import ActionChoices from "@/components/game/ActionChoices";
 import AbilityNote from "@/components/AbilityNote";
 import RoleHeading from "@/components/game/RoleHeading";
+import list from "@/components/ui/List.module.css";
+import flow from "@/components/layout/Flow.module.css";
+import text from "@/components/ui/Typography.module.css";
+import surface from "@/components/ui/Surface.module.css";
+import role from "@/components/game/PrivateRole.module.css";
+import disclosure from "@/components/ui/Disclosure.module.css";
+import field from "@/components/ui/FormField.module.css";
+import styles from "./PrivateRoleView.module.css";
 
 type Props = {
   phase: string;
@@ -23,12 +34,12 @@ function PrivateInformation({ value }: { value: string }) {
   return (
     <>
       <span>Grimoire</span>
-      <ul className="list" style={{ marginTop: 12 }}>
+      <ul className={classNames(list.list, styles.grimoire)}>
         {value
           .slice("Grimoire: ".length)
           .split("; ")
           .map((entry, index) => (
-            <li className="list-row" key={index + entry}>
+            <li className={list.row} key={index + entry}>
               {entry}
             </li>
           ))}
@@ -93,36 +104,34 @@ export default function PrivateRoleView({
       : [];
 
   return (
-    <section className="section">
+    <section className={flow.section}>
       {!privateView ? (
-        <h2 className="section-title">Waiting for your role</h2>
+        <h2 className={text.heading}>Waiting for your role</h2>
       ) : !canShowRole ? (
         <>
-          <p className="section-subtitle">
+          <p className={text.subtitle}>
             Turn your screen away or cover it with your hand before you look.
           </p>
-          <button
-            className="btn btn--full"
-            style={{ marginTop: 16 }}
-            onClick={onReveal}
-          >
+          <Button fullWidth className={styles.action} onClick={onReveal}>
             Reveal my role
-          </button>
+          </Button>
         </>
       ) : (
         <>
           <RoleHeading role={privateView.role} />
-          <div className="divider" />
-          <p className="ability-text">{privateView.role.ability}</p>
+          <div className={surface.divider} />
+          <p className={role.ability}>{privateView.role.ability}</p>
           <AbilityNote ability={privateView.role.ability} />
           {roleActions.length > 0 && (
             <div
               className={
-                needsNightChoice ? "panel role-action" : "role-section"
+                needsNightChoice
+                  ? classNames(surface.panel, styles.action)
+                  : role.section
               }
             >
               {needsNightChoice && (
-                <h3 className="action-title">Action needed now</h3>
+                <h3 className={role.prompt}>Action needed now</h3>
               )}
               <ActionChoices
                 actions={roleActions}
@@ -140,13 +149,13 @@ export default function PrivateRoleView({
             </div>
           )}
           {phase === "night" && !needsNightChoice && (
-            <div className="role-section" role="status">
-              <h3 className="role-section__title">
+            <div className={role.section} role="status">
+              <h3 className={role.title}>
                 {privateView.mayActAtNight
                   ? "No action needed right now"
                   : "No night action"}
               </h3>
-              <p className="muted small" style={{ margin: 0 }}>
+              <p className={text.supportingText}>
                 {privateView.mayActAtNight
                   ? "If you need to do something tonight, it will appear here."
                   : "You don't need to do anything at night."}
@@ -154,24 +163,23 @@ export default function PrivateRoleView({
             </div>
           )}
           {gossipClaimActions.length > 0 && (
-            <details className="role-section">
-              <summary className="event-summary">Claim Gossip</summary>
-              <div style={{ marginTop: 16 }}>
-                <label className="field-label" htmlFor={gossipFieldId}>
-                  Public statement
-                </label>
-                <textarea
-                  className="field"
-                  id={gossipFieldId}
-                  value={gossipStatement}
-                  maxLength={500}
-                  rows={3}
-                  onChange={(event) => setGossipStatement(event.target.value)}
-                  placeholder="Enter your statement"
-                />
-                <button
-                  className="btn btn--full"
-                  style={{ marginTop: 12 }}
+            <details className={role.section}>
+              <summary className={disclosure.summary}>Claim Gossip</summary>
+              <div className={styles.action}>
+                <FormField id={gossipFieldId} label="Public statement">
+                  <textarea
+                    className={field.control}
+                    id={gossipFieldId}
+                    value={gossipStatement}
+                    maxLength={500}
+                    rows={3}
+                    onChange={(event) => setGossipStatement(event.target.value)}
+                    placeholder="Enter your statement"
+                  />
+                </FormField>
+                <Button
+                  fullWidth
+                  className={styles.action}
                   disabled={busy || !gossipStatement.trim()}
                   onClick={() => {
                     const action = gossipClaimActions[0];
@@ -187,16 +195,16 @@ export default function PrivateRoleView({
                   }}
                 >
                   Announce statement
-                </button>
+                </Button>
               </div>
             </details>
           )}
           {otherClaimActions.length > 0 && (
-            <details className="role-section">
-              <summary className="event-summary">
+            <details className={role.section}>
+              <summary className={disclosure.summary}>
                 Make another role claim
               </summary>
-              <div style={{ marginTop: 16 }}>
+              <div className={styles.action}>
                 <ActionChoices
                   actions={otherClaimActions}
                   players={players}
@@ -208,22 +216,22 @@ export default function PrivateRoleView({
             </details>
           )}
           {slayerClaimActions.length > 0 && (
-            <details className="role-section">
-              <summary className="event-summary">
+            <details className={role.section}>
+              <summary className={disclosure.summary}>
                 {cannibalAbilityActions
                   ? "Claim Slayer (optional)"
                   : privateView.role.id === "slayer"
                     ? "Use Slayer ability (optional)"
                     : "Claim Slayer (optional)"}
               </summary>
-              <p className="section-subtitle">
+              <p className={text.subtitle}>
                 {cannibalAbilityActions
                   ? "Your shot is announced to the table. If your ability works and you choose the Demon, they die."
                   : privateView.role.id === "slayer"
                     ? privateView.role.ability
                     : "Anyone can claim Slayer during the day. Your shot is announced to the table; only a real Slayer can kill."}
               </p>
-              <div style={{ marginTop: 16 }}>
+              <div className={styles.action}>
                 <ActionChoices
                   actions={slayerClaimActions}
                   players={players}
@@ -235,9 +243,9 @@ export default function PrivateRoleView({
             </details>
           )}
           {privateView.information.length > 0 && (
-            <section className="role-section">
-              <h3 className="role-section__title">Information received</h3>
-              <ul className="notice-list">
+            <section className={role.section}>
+              <h3 className={role.title}>Information received</h3>
+              <ul className={role.information}>
                 {[...privateView.information].reverse().map((info, index) => (
                   <li key={index + "-" + info}>
                     <PrivateInformation value={info} />
@@ -246,14 +254,15 @@ export default function PrivateRoleView({
               </ul>
             </section>
           )}
-          <button
+          <Button
             type="button"
-            className="btn btn--secondary btn--full"
-            style={{ marginTop: 16 }}
+            variant="secondary"
+            fullWidth
+            className={styles.action}
             onClick={onHide}
           >
             Hide my role
-          </button>
+          </Button>
         </>
       )}
     </section>

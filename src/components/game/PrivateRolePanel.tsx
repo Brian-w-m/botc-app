@@ -2,9 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { PageTitle } from "@/components/layout/PageLayout";
+import { Button } from "@/components/ui/Button";
 import type { PlayerPrivateView } from "@/domain/game/types";
 import AbilityNote from "@/components/AbilityNote";
 import RoleHeading from "@/components/game/RoleHeading";
+import text from "@/components/ui/Typography.module.css";
+import surface from "@/components/ui/Surface.module.css";
+import role from "@/components/game/PrivateRole.module.css";
+import styles from "./PrivateRolePanel.module.css";
 
 type Props = {
   privateView: PlayerPrivateView;
@@ -100,44 +106,39 @@ export default function PrivateRolePanel({
   if (typeof document === "undefined") return null;
   return createPortal(
     <aside
-      className="role-introduction"
+      className={styles.dialog}
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="role-introduction-title"
       tabIndex={-1}
     >
-      <div className="role-introduction__content">
-        <h1
-          id="role-introduction-title"
-          className="page-title page-title--display"
-        >
-          Your role
-        </h1>
+      <div className={styles.content}>
+        <PageTitle id="role-introduction-title">Your role</PageTitle>
         {!revealed ? (
-          <section className="section">
-            <p className="section-subtitle">
+          <section className={styles.section}>
+            <p className={text.subtitle}>
               Turn your screen away or cover it with your hand before you look.
             </p>
-            <button
-              className="btn btn--full"
+            <Button
+              fullWidth
+              className={styles.action}
               type="button"
-              style={{ marginTop: 16 }}
               onClick={() => setRevealed(true)}
             >
               Reveal my role
-            </button>
+            </Button>
           </section>
         ) : (
-          <section className="section">
+          <section className={styles.section}>
             <RoleHeading role={privateView.role} />
-            <div className="divider" />
-            <p className="ability-text">{privateView.role.ability}</p>
+            <div className={surface.divider} />
+            <p className={role.ability}>{privateView.role.ability}</p>
             <AbilityNote ability={privateView.role.ability} />
             {privateView.information.length > 0 && (
-              <div className="role-section">
-                <h3 className="role-section__title">Information received</h3>
-                <ul className="notice-list">
+              <div className={role.section}>
+                <h3 className={role.title}>Information received</h3>
+                <ul className={role.information}>
                   {privateView.information.map((info, index) => (
                     <li key={index + "-" + info}>{info}</li>
                   ))}
@@ -145,16 +146,16 @@ export default function PrivateRolePanel({
               </div>
             )}
             {privateView.prompt && (
-              <p style={{ marginTop: 16 }}>{privateView.prompt}</p>
+              <p className={styles.action}>{privateView.prompt}</p>
             )}
-            <button
-              className="btn btn--full"
+            <Button
+              fullWidth
+              className={styles.action}
               type="button"
-              style={{ marginTop: 16 }}
               onClick={onAcknowledgeRole}
             >
               I’ve seen my role
-            </button>
+            </Button>
           </section>
         )}
       </div>
