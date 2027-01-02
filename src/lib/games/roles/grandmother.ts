@@ -33,9 +33,13 @@ export const grandmotherHooks: RoleHooks = {
         others.find(({ id }) => id === decision?.firstTargetPlayerId) ??
         services.pick(others, random);
       const role =
-        services.roles.find(({ id }) => id === decision?.roleId) ??
+        services.roles.find(
+          ({ id }) => id === decision?.roleId && id !== grandmother.id,
+        ) ??
         services.pick(
-          services.roles.filter(({ team }) => good(team)),
+          services.roles.filter(
+            ({ id, team }) => id !== grandmother.id && good(team),
+          ),
           random,
         );
       p.info.push(`Your grandchild is ${shownPlayer.name}, the ${role.name}.`);

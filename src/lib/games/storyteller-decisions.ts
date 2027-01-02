@@ -1645,7 +1645,9 @@ export async function chooseStorytellerInformationDecisions({
         legalTargets: impaired ? targetSeats : goodSeats,
         legalRoleIds: roles
           .filter(
-            (role) => role.team === "Townsfolk" || role.team === "Outsider",
+            (role) =>
+              (role.team === "Townsfolk" || role.team === "Outsider") &&
+              (!impaired || role.id !== "grandmother"),
           )
           .map(({ id }) => id),
       });
@@ -1898,7 +1900,7 @@ export async function chooseStorytellerInformationDecisions({
   const prompt = [
     `You are the Storyteller choosing upcoming ${rulesetName} information outcomes and legal registrations.`,
     "The game state includes hidden roles and the current action. Aim to create plausible outcomes that help keep a close, engaging game without guaranteeing a winner. Never change rules. Impaired abilities may receive any legal result. For sober abilities, keep information truthful except for permitted Recluse/Spy registration.",
-    "For any request with legalCounts choose a listed count. For impaired seamstress choose sameAlignment true or false. For Noble choose three distinct seats from a listed legalTriples entry. For Grandmother choose a legal grandchildSeat and, when impaired, a legal firstTargetSeat and roleId for the false information; when sober use the grandchild as firstTargetSeat and its real roleId. For oracle/noble, choose spyRegistersGood when spyRegistrationOptions is provided. For undertaker choose a listed roleId. For washerwoman/librarian/investigator choose two distinct legal target seats excluding that character's own seat and a listed roleId. Return one result per playerSeat and kind. Use false for unused booleans, -1 for unused numbers, and an empty string for an unused roleId.",
+    "For any request with legalCounts choose a listed count. For impaired seamstress choose sameAlignment true or false. For Noble choose three distinct seats from a listed legalTriples entry. For Grandmother choose a legal grandchildSeat and, when impaired, a legal firstTargetSeat and roleId for the false information; never choose the Grandmother role as that false role. When sober, use the grandchild as firstTargetSeat and its real roleId. For oracle/noble, choose spyRegistersGood when spyRegistrationOptions is provided. For undertaker choose a listed roleId. For washerwoman/librarian/investigator choose two distinct legal target seats excluding that character's own seat and a listed roleId. Return one result per playerSeat and kind. Use false for unused booleans, -1 for unused numbers, and an empty string for an unused roleId.",
     JSON.stringify({
       game: {
         day: state.day,
@@ -2068,7 +2070,7 @@ export async function chooseStorytellerInformationDecisions({
         request.legalGrandchildSeats?.includes(choice.grandchildSeat ?? -1) &&
         request.legalTargets?.includes(choice.firstTargetSeat) &&
         request.legalRoleIds?.includes(choice.roleId) &&
-        (player.realRole === "drunk" ||
+        (isAbilityImpaired(player) ||
           (choice.firstTargetSeat === choice.grandchildSeat &&
             playerById.get(order[choice.grandchildSeat!])?.realRole ===
               choice.roleId))

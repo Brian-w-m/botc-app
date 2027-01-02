@@ -217,6 +217,94 @@ describe("Gemini Storyteller decisions", () => {
     expect(result).toEqual({ playerInformation: { chambermaid: { count: 2 } } });
   });
 
+  it("accepts AI-selected false information for a poisoned Grandmother", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      decisions: [
+                        {
+                          playerSeat: 0,
+                          kind: "grandmother",
+                          count: -1,
+                          firstTargetSeat: 2,
+                          secondTargetSeat: -1,
+                          thirdTargetSeat: -1,
+                          grandchildSeat: 1,
+                          roleId: "innkeeper",
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await chooseStorytellerInformationDecisions({
+      actorId: "grandmother",
+      command: { type: "NIGHT_CHOOSE" },
+      roles: badMoonRisingRoles,
+      includeOpening: true,
+      secretState: {
+        firstNight: true,
+        order: ["grandmother", "real-grandchild", "shown-player"],
+        players: [
+          {
+            id: "grandmother",
+            role: "grandmother",
+            realRole: "grandmother",
+            team: "Townsfolk",
+            alive: true,
+            poisoned: true,
+            info: ["Your grandchild is Real, the Gambler."],
+          },
+          {
+            id: "real-grandchild",
+            role: "gambler",
+            realRole: "gambler",
+            team: "Townsfolk",
+            alive: true,
+            poisoned: false,
+          },
+          {
+            id: "shown-player",
+            role: "sailor",
+            realRole: "sailor",
+            team: "Townsfolk",
+            alive: true,
+            poisoned: false,
+          },
+        ],
+      },
+    });
+
+    const promptText = JSON.parse(fetchMock.mock.calls[0][1].body as string).contents[0].parts[0].text as string;
+    const promptContext = JSON.parse(promptText.slice(promptText.lastIndexOf("\n\n") + 2));
+    expect(result).toEqual({
+      playerInformation: {
+        grandmother: {
+          grandchildPlayerId: "real-grandchild",
+          firstTargetPlayerId: "shown-player",
+          roleId: "innkeeper",
+        },
+      },
+    });
+    expect(promptText).toContain("never choose the Grandmother role");
+    expect(promptContext.decisions[0].legalRoleIds).not.toContain("grandmother");
+  });
+
   it("sends a Gossip statement, authoritative state, and game history for adjudication", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
     const fetchMock = vi.fn().mockResolvedValue(
