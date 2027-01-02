@@ -19,6 +19,69 @@ afterEach(() => {
 });
 
 describe("Gemini Storyteller decisions", () => {
+  it("recognizes temporary drunkenness when choosing an impaired Fortune Teller result", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      decisionType: "fortune_teller",
+                      selectedOption: "yes",
+                      roleId: "",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await chooseStorytellerNightDecision({
+      actorId: "fortune-teller",
+      command: {
+        type: "NIGHT_CHOOSE",
+        targetPlayerId: "first",
+        secondTargetPlayerId: "second",
+      },
+      secretState: {
+        phase: "night",
+        order: ["fortune-teller", "first", "second"],
+        current: { playerId: "fortune-teller", kind: "fortune-teller" },
+        players: [
+          {
+            id: "fortune-teller",
+            role: "fortune-teller",
+            realRole: "fortune-teller",
+            team: "Townsfolk",
+            alive: true,
+            poisoned: false,
+            drunkThroughDay: 2,
+          },
+          { id: "first", role: "empath", realRole: "empath", team: "Townsfolk", alive: true, poisoned: false },
+          {
+            id: "second",
+            role: "washerwoman",
+            realRole: "washerwoman",
+            team: "Townsfolk",
+            alive: true,
+            poisoned: false,
+          },
+        ],
+      },
+    });
+
+    expect(result).toEqual({ fortuneTellerResult: true });
+  });
+
   it("chooses all eligible close-of-day outcomes and validates their targets", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
     const fetchMock = vi.fn().mockResolvedValue(

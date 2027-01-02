@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { fetchGeminiWithRetry } from "@/lib/games/gemini-request";
+import { isAbilityImpaired } from "@/lib/games/clocktower-state";
 import type {
   GameCommand,
   GameInitializationOptions,
@@ -78,12 +79,10 @@ function getOutcomeChoices(
     const pending = new Set((state.queue ?? []).map(({ kind }) => kind));
     const execution = players.find(({ id }) => id === state.executionBlock);
     const pacifist = players.some(
-      ({ realRole, alive, poisoned, pukkaPoisoned, drunkThroughDay }) =>
-        realRole === "pacifist" &&
-        alive &&
-        !poisoned &&
-        !pukkaPoisoned &&
-        drunkThroughDay === undefined,
+      (player) =>
+        player.realRole === "pacifist" &&
+        player.alive &&
+        !isAbilityImpaired(player),
     );
     if (
       command.type === "CLOSE_NOMINATIONS" &&
@@ -96,30 +95,19 @@ function getOutcomeChoices(
     )
       choices.push({ type: "pacifist", options: ["save", "kill"] });
     const tinker = players.some(
-      ({ realRole, alive, poisoned, pukkaPoisoned, drunkThroughDay }) =>
-        realRole === "tinker" &&
-        alive &&
-        !poisoned &&
-        !pukkaPoisoned &&
-        drunkThroughDay === undefined,
+      (player) =>
+        player.realRole === "tinker" &&
+        player.alive &&
+        !isAbilityImpaired(player),
     );
     if (startingNight && tinker)
       choices.push({ type: "tinker", options: ["day", "night", "never"] });
     const trueGossip = players.some(
-      ({
-        realRole,
-        gossipWasTrue,
-        alive,
-        poisoned,
-        pukkaPoisoned,
-        drunkThroughDay,
-      }) =>
-        realRole === "gossip" &&
-        gossipWasTrue &&
-        alive &&
-        !poisoned &&
-        !pukkaPoisoned &&
-        drunkThroughDay === undefined &&
+      (player) =>
+        player.realRole === "gossip" &&
+        player.gossipWasTrue &&
+        player.alive &&
+        !isAbilityImpaired(player) &&
         (startingNight || pending.has("gossip")),
     );
     if (trueGossip) {
@@ -143,8 +131,7 @@ function getOutcomeChoices(
           protectedIds.add(command.secondTargetPlayerId);
       }
       for (const guard of players.filter(
-        ({ alive, poisoned, pukkaPoisoned, drunkThroughDay }) =>
-          alive && !poisoned && !pukkaPoisoned && drunkThroughDay === undefined,
+        (player) => player.alive && !isAbilityImpaired(player),
       )) {
         if (guard.realRole === "sailor") protectedIds.add(guard.id);
         if (guard.realRole === "innkeeper")
@@ -186,12 +173,10 @@ function getOutcomeChoices(
         choices.push({ type: "gossip", options: legal.map(({ id }) => id) });
     }
     const shabaloth = players.find(
-      ({ realRole, alive, poisoned, pukkaPoisoned, drunkThroughDay }) =>
-        realRole === "shabaloth" &&
-        alive &&
-        !poisoned &&
-        !pukkaPoisoned &&
-        drunkThroughDay === undefined,
+      (player) =>
+        player.realRole === "shabaloth" &&
+        player.alive &&
+        !isAbilityImpaired(player),
     );
     const previous = state.previousNightPicks?.[shabaloth?.id ?? ""] ?? [];
     const regurgitated = players.filter(
@@ -207,7 +192,7 @@ function getOutcomeChoices(
         options: ["none", ...regurgitated.map(({ id }) => id)],
       });
   }
-  if (command.type === "NIGHT_CHOOSE" && actor && !actor.poisoned) {
+  if (command.type === "NIGHT_CHOOSE" && actor && !isAbilityImpaired(actor)) {
     const requestedTargets = [
       targetId,
       "secondTargetPlayerId" in command &&
@@ -599,7 +584,7 @@ function legalEvilCounts(
       (player.realRole === "recluse" ||
         player.realRole === "spy" ||
         (player.realRole === "cannibal" && state.cannibalRole === "spy")) &&
-      !player.poisoned &&
+      !isAbilityImpaired(player) &&
       player.id !== poisonedPlayerId,
   );
   const spy = ambiguous.find(
@@ -693,7 +678,7 @@ function getNightDecision(
     hasSlayerAbility &&
     actor.alive &&
     !actor.onceUsed &&
-    !actor.poisoned
+    !isAbilityImpaired(actor)
   ) {
     const targetId =
       typeof command.targetPlayerId === "string"
@@ -725,7 +710,7 @@ function getNightDecision(
   if (
     command.type === "NOMINATE" &&
     actor.realRole === "spy" &&
-    !actor.poisoned &&
+    !isAbilityImpaired(actor) &&
     !state.nominatedBy?.includes(actor.id)
   ) {
     const nomineeId =
@@ -782,19 +767,20 @@ function getNightDecision(
     team: p.team,
     alive: p.alive,
     poisoned: p.poisoned,
+    impaired: isAbilityImpaired(p),
     redHerring: p.redHerring === true,
     protectedFromDemon:
       p.alive &&
       (((p.realRole === "soldier" ||
         (p.realRole === "cannibal" && state.cannibalRole === "soldier")) &&
-        !p.poisoned) ||
+        !isAbilityImpaired(p)) ||
         players.some(
           (monk) =>
             (monk.realRole === "monk" ||
               (monk.realRole === "cannibal" &&
                 state.cannibalRole === "monk")) &&
             monk.alive &&
-            !monk.poisoned &&
+            !isAbilityImpaired(monk) &&
             state.nightPicks?.[monk.id]?.[0] === p.id,
         )),
     information: (p.info ?? []).map(anonymizeText),
@@ -825,14 +811,15 @@ function getNightDecision(
     actor.realRole === "seamstress" ||
     (actor.realRole === "cannibal" && state.cannibalRole === "seamstress");
   const spy = [target, secondTarget].find(
-    (player) => player && effectiveRole(player) === "spy" && !player.poisoned,
+    (player) =>
+      player && effectiveRole(player) === "spy" && !isAbilityImpaired(player),
   );
   if (
     current.kind === "seamstress" &&
     seamstressAbility &&
     actor.alive &&
     !actor.onceUsed &&
-    !actor.poisoned &&
+    !isAbilityImpaired(actor) &&
     target &&
     secondTarget &&
     secondTarget.id !== target.id &&
@@ -857,11 +844,11 @@ function getNightDecision(
   if (
     ["imp", "fang-gu", "vigormortis"].includes(current.kind ?? "") &&
     actor.team === "Demon" &&
-    !actor.poisoned &&
+    !isAbilityImpaired(actor) &&
     target &&
     effectiveRole(target) === "mayor" &&
     target.alive &&
-    !target.poisoned
+    !isAbilityImpaired(target)
   ) {
     const choices = players
       .filter((p) => p.id !== target.id)
@@ -902,14 +889,13 @@ function getNightDecision(
       (p): p is StatePlayer => Boolean(p),
     );
     const certainYes = targets.some((p) => p.team === "Demon" || p.redHerring);
-    const impaired =
-      actor.realRole === "drunk" ||
-      actor.realRole === "marionette" ||
-      actor.poisoned;
+    const impaired = isAbilityImpaired(actor);
     if (
       impaired ||
       (!certainYes &&
-        targets.some((p) => effectiveRole(p) === "recluse" && !p.poisoned))
+        targets.some(
+          (p) => effectiveRole(p) === "recluse" && !isAbilityImpaired(p),
+        ))
     ) {
       return {
         type: "fortune_teller" as const,
@@ -929,17 +915,14 @@ function getNightDecision(
     target &&
     (actor.realRole === "ravenkeeper" || actor.role === "ravenkeeper")
   ) {
-    const impaired =
-      actor.realRole === "drunk" ||
-      actor.realRole === "marionette" ||
-      actor.poisoned;
+    const impaired = isAbilityImpaired(actor);
     let legalRoles: string[] = [];
     if (impaired) legalRoles = roles.map((role) => role.id);
-    else if (effectiveRole(target) === "recluse" && !target.poisoned)
+    else if (effectiveRole(target) === "recluse" && !isAbilityImpaired(target))
       legalRoles = roles
         .filter((role) => role.team === "Minion" || role.team === "Demon")
         .map((role) => role.id);
-    else if (effectiveRole(target) === "spy" && !target.poisoned)
+    else if (effectiveRole(target) === "spy" && !isAbilityImpaired(target))
       legalRoles = roles
         .filter((role) => role.team === "Townsfolk" || role.team === "Outsider")
         .map((role) => role.id);
@@ -1546,13 +1529,13 @@ export async function chooseStorytellerInformationDecisions({
   const poisonTarget =
     state.current?.kind === "poisoner" &&
     actor?.realRole === "poisoner" &&
-    !actor.poisoned &&
+    !isAbilityImpaired(actor) &&
     typeof command.targetPlayerId === "string"
       ? command.targetPlayerId
       : undefined;
-  const isUnpoisonedSpy = (player: StatePlayer) =>
+  const canRegisterAsSpy = (player: StatePlayer) =>
     effectiveRole(player) === "spy" &&
-    !player.poisoned &&
+    !isAbilityImpaired(player) &&
     player.id !== poisonTarget;
   const automaticKinds = new Set([
     "washerwoman",
@@ -1636,13 +1619,7 @@ export async function chooseStorytellerInformationDecisions({
       task.kind === "undertaker"
         ? players.find((candidate) => candidate.id === state.priorExecution)
         : undefined;
-    const impaired =
-      player.realRole === "drunk" ||
-      player.realRole === "marionette" ||
-      player.poisoned ||
-      player.pukkaPoisoned ||
-      player.drunkThroughDay !== undefined ||
-      player.id === poisonTarget;
+    const impaired = isAbilityImpaired(player) || player.id === poisonTarget;
     if (task.kind === "grandmother") {
       const goodSeats = players
         .filter(
@@ -1704,7 +1681,8 @@ export async function chooseStorytellerInformationDecisions({
     }
     const registrationChoice =
       task.kind === "undertaker" &&
-      !executed?.poisoned &&
+      executed &&
+      !isAbilityImpaired(executed) &&
       (executed?.realRole === "recluse" || executed?.realRole === "spy");
     const playerSeat = seatById.get(player.id);
     if (playerSeat === undefined) continue;
@@ -1732,8 +1710,8 @@ export async function chooseStorytellerInformationDecisions({
     const spyCanAffectCount =
       !impaired &&
       (task.kind === "chef"
-        ? players.some(isUnpoisonedSpy)
-        : neighbors.some(isUnpoisonedSpy));
+        ? players.some(canRegisterAsSpy)
+        : neighbors.some(canRegisterAsSpy));
     if (task.kind === "chef" || task.kind === "empath") {
       const legalCounts = impaired
         ? task.kind === "chef"
@@ -1779,7 +1757,7 @@ export async function chooseStorytellerInformationDecisions({
       if (!impaired && !registrationChoice) continue;
       const legalRoleIds = impaired
         ? roles.map((role) => role.id)
-        : executed?.realRole === "recluse" && !executed.poisoned
+        : executed?.realRole === "recluse" && !isAbilityImpaired(executed)
           ? [
               "recluse",
               ...roles
@@ -1835,7 +1813,7 @@ export async function chooseStorytellerInformationDecisions({
           legalTargets,
           legalThirdTargets: legalTargets,
           legalTriples,
-          ...(players.some(isUnpoisonedSpy)
+          ...(players.some(canRegisterAsSpy)
             ? { spyRegistrationOptions: [true, false] }
             : {}),
         });
@@ -1843,7 +1821,7 @@ export async function chooseStorytellerInformationDecisions({
       }
       const relevantSpy = players.some(
         (candidate) =>
-          isUnpoisonedSpy(candidate) &&
+          canRegisterAsSpy(candidate) &&
           (task.kind === "noble" || !candidate.alive),
       );
       if (!impaired && relevantSpy) {
@@ -1864,9 +1842,9 @@ export async function chooseStorytellerInformationDecisions({
       const hasRegistrationOption = players.some(
         (candidate) =>
           candidate.id !== player.id &&
-          (isUnpoisonedSpy(candidate) ||
+          (canRegisterAsSpy(candidate) ||
             (candidate.realRole === "recluse" &&
-              !candidate.poisoned &&
+              !isAbilityImpaired(candidate) &&
               (team === "Outsider" || team === "Minion"))),
       );
       if (!impaired && !hasRegistrationOption) continue;
@@ -1932,6 +1910,7 @@ export async function chooseStorytellerInformationDecisions({
           team: player.team,
           alive: player.alive,
           poisoned: player.poisoned || player.id === poisonTarget,
+          impaired: isAbilityImpaired(player) || player.id === poisonTarget,
           information: (player.info ?? []).map((line) =>
             players
               .filter((person) => person.name)

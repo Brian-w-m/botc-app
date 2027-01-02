@@ -101,15 +101,24 @@ export type ClocktowerState = {
   cannibalFirstInfoUsed?: boolean;
 };
 
-export function abilityWorks(player: ClocktowerPlayer) {
+export function isAbilityImpaired(
+  player: Pick<
+    ClocktowerPlayer,
+    "realRole" | "poisoned" | "pukkaPoisoned" | "drunkThroughDay"
+  >,
+) {
   return (
-    player.realRole !== "drunk" &&
-    player.realRole !== "marionette" &&
-    player.realRole !== "lunatic" &&
-    !player.poisoned &&
-    !player.pukkaPoisoned &&
-    player.drunkThroughDay === undefined
+    player.realRole === "drunk" ||
+    player.realRole === "marionette" ||
+    player.realRole === "lunatic" ||
+    player.poisoned ||
+    player.pukkaPoisoned === true ||
+    player.drunkThroughDay !== undefined
   );
+}
+
+export function abilityWorks(player: ClocktowerPlayer) {
+  return !isAbilityImpaired(player);
 }
 
 export function makeDrunkThroughNextDay(
