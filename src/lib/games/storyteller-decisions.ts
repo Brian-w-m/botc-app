@@ -4,6 +4,7 @@ import { fetchGeminiWithRetry } from "@/lib/games/gemini-request";
 import {
   isAbilityImpaired,
   maxAdjacentEvilPairs,
+  maxFalseOracleCount,
 } from "@/lib/games/clocktower-state";
 import type {
   GameCommand,
@@ -973,6 +974,7 @@ export async function chooseStorytellerNightDecision({
     `You are assisting the Storyteller of a live ${rulesetName} game.`,
     "Choose only among the legal options provided. Never change a rule or invent a player/role.",
     "Use the current hidden game state to choose a fair, engaging outcome that helps preserve a plausible path for the currently weaker team, without guaranteeing either team's victory.",
+    "When decision.context.impaired is true for fortune_teller or ravenkeeper, determine the truthful result from the hidden state and prefer a legal, plausible result that differs from it. Choose truth only when no plausible false result is available.",
     "For mayor_redirect, never choose a Demon as the redirected target: that immediately ends the game and guarantees Good's victory. Choose another legal target that keeps both teams' paths plausible.",
     "For spy_seamstress, choose how the Spy registers for this Seamstress check only; this does not change the Spy's actual alignment.",
     "Player identities are anonymized as seat numbers. For mayor_redirect, put one legal seat-N option in selectedOption. For fortune_teller, slayer_recluse, and spy_virgin, put yes or no in selectedOption. For spy_seamstress, choose good or evil in selectedOption. For ravenkeeper, put one legal role id in roleId. Keep the other selection field empty.",
@@ -1163,7 +1165,7 @@ export async function chooseStorytellerSetupDecisions({
     `You are helping set up a ${rulesetName} game as its Storyteller.`,
     "Choose legal setup beliefs for a Drunk, Lunatic, or Marionette when present, a good player as the Fortune Teller's red herring when that role is in play, and three distinct out-of-play Townsfolk as Demon bluffs when available.",
     "Use the anonymized current setup to make these choices support an engaging, plausibly balanced game. Do not change roles, player assignments, or rules. Every choice must come from its listed legal options. Use an empty string for a role belief when that character is absent.",
-    "If the preview includes an already-resolved first-night Drunk information result, also choose a legal replacement result for that ability. For Chef or Empath choose a count from the listed legal counts. For Washerwoman, Librarian, or Investigator choose two distinct other seats and a role from the listed team. If there is no such preview result, use count -1, target seats -1, and an empty role id. Only return this information choice when the chosen Drunk disguise equals the preview's believed role.",
+    "When choosing an information result for an impaired player, first determine what the ability would truthfully learn from the actual setup. Prefer a legal, plausible result that differs from that truth; choose a truthful result only when no plausible false result is available. If the preview includes an already-resolved first-night Drunk information result, also choose a legal replacement result for that ability. For Chef or Empath choose a count from the listed legal counts. For Washerwoman, Librarian, or Investigator choose two distinct other seats and a role from the listed team. If there is no such preview result, use count -1, target seats -1, and an empty role id. Only return this information choice when the chosen Drunk disguise equals the preview's believed role.",
     JSON.stringify({
       players: players.map((player) => ({
         seat: seatById.get(player.id),
@@ -1671,11 +1673,20 @@ export async function chooseStorytellerInformationDecisions({
     }
     if (task.kind === "oracle" && impaired) {
       const deadCount = players.filter(({ alive }) => !alive).length;
+      const evilCount = players.filter(
+        (candidate) =>
+          candidate.alignment === "Evil" ||
+          (!candidate.alignment &&
+            (candidate.team === "Minion" || candidate.team === "Demon")),
+      ).length;
       requests.push({
         playerId: player.id,
         playerSeat: seatById.get(player.id)!,
         kind: task.kind,
-        legalCounts: Array.from({ length: deadCount + 1 }, (_, index) => index),
+        legalCounts: Array.from(
+          { length: maxFalseOracleCount(deadCount, evilCount) + 1 },
+          (_, index) => index,
+        ),
       });
       continue;
     }
@@ -1910,7 +1921,7 @@ export async function chooseStorytellerInformationDecisions({
   );
   const prompt = [
     `You are the Storyteller choosing upcoming ${rulesetName} information outcomes and legal registrations.`,
-    "The game state includes hidden roles and the current action. Aim to create plausible outcomes that help keep a close, engaging game without guaranteeing a winner. Never change rules. Impaired abilities may receive any legal result. For sober abilities, keep information truthful except for permitted Recluse/Spy registration.",
+    "The game state includes hidden roles, alignments, seating, living/dead status, night history, and the current action. Aim to create plausible outcomes that help keep a close, engaging game without guaranteeing a winner. Never change rules. For every impaired ability, determine its truthful result from that state and prefer a legal, plausible result that differs from the truth. Choose a truthful result only when no plausible false result is available. For sober abilities, keep information truthful except for permitted Recluse/Spy registration.",
     "For any request with legalCounts choose a listed count. For impaired seamstress choose sameAlignment true or false. For Noble choose three distinct seats from a listed legalTriples entry. For Grandmother choose a legal grandchildSeat and, when impaired, a legal firstTargetSeat and roleId for the false information; never choose the Grandmother role as that false role. When sober, use the grandchild as firstTargetSeat and its real roleId. For oracle/noble, choose spyRegistersGood when spyRegistrationOptions is provided. For undertaker choose a listed roleId. For washerwoman/librarian/investigator choose two distinct legal target seats excluding that character's own seat and a listed roleId. Return one result per playerSeat and kind. Use false for unused booleans, -1 for unused numbers, and an empty string for an unused roleId.",
     JSON.stringify({
       game: {

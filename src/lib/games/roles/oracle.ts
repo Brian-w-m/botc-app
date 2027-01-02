@@ -1,4 +1,5 @@
 import type { RoleDefinition } from "../role-definition";
+import { alignmentOf, maxFalseOracleCount } from "../clocktower-state";
 import type { RoleHooks } from "./hooks";
 
 export const oracle: RoleDefinition = {
@@ -18,6 +19,10 @@ export const oracleHooks: RoleHooks = {
     services: { registersEvil, abilityWorks },
   }) {
     const dead = s.players.filter(({ alive }) => !alive);
+    const maxFalseCount = maxFalseOracleCount(
+      dead.length,
+      s.players.filter((player) => alignmentOf(player) === "Evil").length,
+    );
     const spyRegistersGood =
       storytellerDecisions?.playerInformation?.[p.id]?.spyRegistersGood;
     const count = abilityWorks(p)
@@ -31,8 +36,15 @@ export const oracleHooks: RoleHooks = {
               : undefined,
           ),
         ).length
-      : (storytellerDecisions?.playerInformation?.[p.id]?.count ??
-        Math.floor(random() * (dead.length + 1)));
+      : (() => {
+          const chosenCount =
+            storytellerDecisions?.playerInformation?.[p.id]?.count;
+          return chosenCount !== undefined &&
+            chosenCount >= 0 &&
+            chosenCount <= maxFalseCount
+            ? chosenCount
+            : Math.floor(random() * (maxFalseCount + 1));
+        })();
     p.info.push(
       `Oracle (Night ${s.day + 1}): ${count} dead player${count === 1 ? " is" : "s are"} evil.`,
     );

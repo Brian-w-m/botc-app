@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { abilityWorks, isAbilityImpaired, maxAdjacentEvilPairs } from "@/lib/games/clocktower-state";
+import {
+  abilityWorks,
+  isAbilityImpaired,
+  maxAdjacentEvilPairs,
+  maxFalseOracleCount,
+} from "@/lib/games/clocktower-state";
 
 describe("Clocktower ability impairment", () => {
   it.each([
@@ -33,5 +38,16 @@ describe("maximum adjacent evil pairs", () => {
     [5, 5, 5],
   ])("returns %i evil pairs for %i evil players in a %i player circle", (evil, players, expected) => {
     expect(maxAdjacentEvilPairs(evil, players)).toBe(expected);
+  });
+});
+
+describe("maximum false Oracle count", () => {
+  it.each([
+    [5, 1, 0],
+    [5, 2, 1],
+    [1, 4, 1],
+    [5, 4, 3],
+  ])("caps %i dead players and %i evil players at %i", (dead, evil, expected) => {
+    expect(maxFalseOracleCount(dead, evil)).toBe(expected);
   });
 });

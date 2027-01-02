@@ -141,6 +141,10 @@ export function maxAdjacentEvilPairs(evilCount: number, playerCount: number) {
   return evilCount === playerCount ? evilCount : Math.max(0, evilCount - 1);
 }
 
+export function maxFalseOracleCount(deadCount: number, evilCount: number) {
+  return Math.min(deadCount, Math.max(0, evilCount - 1));
+}
+
 export function refreshPukkaPoison(state: ClocktowerState) {
   for (const player of state.players) delete player.pukkaPoisoned;
   for (const source of state.players) {
