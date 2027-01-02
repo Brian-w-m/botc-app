@@ -58,6 +58,13 @@ export type RoleServices = {
     state: ClocktowerState,
     target: ClocktowerPlayer,
   ) => boolean;
+  isProtectedFromDeath: (
+    state: ClocktowerState,
+    target: ClocktowerPlayer,
+    cause: DeathCause,
+    random: Random,
+    decisions?: StorytellerDecisionOverrides,
+  ) => boolean;
   revive: (
     state: ClocktowerState,
     player: ClocktowerPlayer,

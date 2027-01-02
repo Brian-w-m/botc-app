@@ -13,6 +13,13 @@ it("exposes readable script names", () => {
   ]);
 });
 
+it.each(installedRulesets)("exposes shared AI setup capabilities for $id", (ruleset) => {
+  expect(ruleset.storytellerAI).toBeDefined();
+  const candidates = ruleset.storytellerAI!.generateLineupCandidates(7, createSeededRandom(`ai-lineup:${ruleset.id}`));
+  expect(candidates.length).toBeGreaterThan(0);
+  expect(candidates.every((lineup) => ruleset.storytellerAI!.isValidLineup(7, lineup))).toBe(true);
+});
+
 it.each([
   ["Trouble Brewing", troubleBrewingRoles, ["fortune-teller", "monk", "ravenkeeper", "butler", "poisoner", "imp"]],
   [

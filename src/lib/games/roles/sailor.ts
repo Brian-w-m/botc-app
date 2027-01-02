@@ -15,10 +15,15 @@ export const sailorHooks: RoleHooks = {
     label: "Drink with ",
     allowSelf: true,
     canTarget: ({ target }) => registersAlive(target),
-    resolve({ s, p, targets: [target], services }) {
+    resolve({ s, p, targets: [target], storytellerDecisions, services }) {
       if (!services.abilityWorks(p)) return;
-      // Default Storyteller policy favors making a chosen Townsfolk drunk.
-      makeDrunkThroughNextDay(s, target.team === "Townsfolk" ? target : p);
+      const selected = [p, target].find(
+        ({ id }) => id === storytellerDecisions?.sailorDrunkPlayerId,
+      );
+      makeDrunkThroughNextDay(
+        s,
+        selected ?? (target.team === "Townsfolk" ? target : p),
+      );
     },
   },
   protectsFromDeath({ p, target, services }) {

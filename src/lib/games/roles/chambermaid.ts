@@ -16,10 +16,11 @@ export const chambermaidHooks: RoleHooks = {
     allowSelf: false,
     targetCount: 2,
     canTarget: ({ target }) => registersAlive(target),
-    resolve({ s, p, targets, random, services }) {
+    resolve({ s, p, targets, random, storytellerDecisions, services }) {
       const count = services.abilityWorks(p)
         ? targets.filter(({ id }) => s.wokeTonight?.includes(id)).length
-        : Math.floor(random() * 3);
+        : (storytellerDecisions?.playerInformation?.[p.id]?.count ??
+          Math.floor(random() * 3));
       p.info.push(`Chambermaid (Night ${s.day + 1}): ${count}.`);
     },
   },

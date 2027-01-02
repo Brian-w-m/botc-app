@@ -109,9 +109,14 @@ export interface GameInitializationOptions {
 
 export interface StorytellerDecisionOverrides {
   aiFailed?: boolean;
+  gossipStatementTruth?: boolean;
   pacifistSavesExecution?: boolean;
   gossipVictimId?: string;
   tinkerDies?: "day" | "night" | "never";
+  shabalothRegurgitatePlayerId?: string | null;
+  innkeeperDrunkPlayerId?: string;
+  sailorDrunkPlayerId?: string;
+  vigormortisPoisonTargetId?: string;
   mayorRedirectTargetId?: string;
   fortuneTellerResult?: boolean;
   ravenkeeperRevealRole?: string;
@@ -125,6 +130,9 @@ export interface StorytellerDecisionOverrides {
       secondTargetPlayerId?: string;
       roleId?: string;
       spyRegistersGood?: boolean;
+      sameAlignment?: boolean;
+      thirdTargetPlayerId?: string;
+      grandchildPlayerId?: string;
     }
   >;
 }
@@ -149,6 +157,24 @@ export interface GameRuleset {
   version: string;
   minPlayers: number;
   maxPlayers: number;
+  /** Shared AI setup and role context supplied by the Clocktower script builder. */
+  storytellerAI?: {
+    roles: Array<{
+      id: string;
+      name: string;
+      team: string;
+      ability: string;
+      outsiderAdjustment?: number | readonly number[];
+    }>;
+    setupCounts: Record<number, [number, number, number, number]>;
+    generateLineupCandidates: (
+      playerCount: number,
+      random: () => number,
+      desiredCount?: number,
+      excludedLineups?: string[][],
+    ) => string[][];
+    isValidLineup: (playerCount: number, lineup: string[]) => boolean;
+  };
   createInitialState(
     participants: GameParticipant[],
     random: () => number,

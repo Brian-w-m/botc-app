@@ -46,10 +46,29 @@ export const nobleHooks: RoleHooks = {
           ),
         ).length === 1,
     );
-    const selected = pick(
-      !abilityWorks(p) ? triples : accurate.length ? accurate : triples,
-      random,
-    );
+    const decision = storytellerDecisions?.playerInformation?.[p.id];
+    const decided = decision?.firstTargetPlayerId
+      ? [
+          decision.firstTargetPlayerId,
+          decision.secondTargetPlayerId,
+          decision.thirdTargetPlayerId,
+        ].map((id) => candidates.find((candidate) => candidate.id === id))
+      : undefined;
+    const legalDecision =
+      decided?.length === 3 && decided.every(Boolean)
+        ? (decided as typeof candidates)
+        : undefined;
+    const selected =
+      legalDecision &&
+      (!abilityWorks(p) ||
+        accurate.some((triple) =>
+          triple.every((candidate) => legalDecision.includes(candidate)),
+        ))
+        ? legalDecision
+        : pick(
+            !abilityWorks(p) ? triples : accurate.length ? accurate : triples,
+            random,
+          );
     p.info.push(
       `Noble: exactly one of ${selected.map(({ name }) => name).join(", ")} is evil.`,
     );

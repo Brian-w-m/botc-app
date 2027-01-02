@@ -1,3 +1,4 @@
+import { refreshPukkaPoison } from "../clocktower-state";
 import type { RoleDefinition } from "../role-definition";
 import type { RoleHooks } from "./hooks";
 
@@ -22,6 +23,9 @@ const resolvePreviousVictim: NonNullable<RoleHooks["onNightWakeBlocked"]> = ({
 };
 
 export const pukkaHooks: RoleHooks = {
+  onDeath({ s }) {
+    refreshPukkaPoison(s);
+  },
   onNightWakeBlocked(context) {
     if (context.services.abilityWorks(context.p))
       resolvePreviousVictim(context);

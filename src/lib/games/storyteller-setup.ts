@@ -5,12 +5,8 @@ import {
   chooseOppositeFavoredLineup,
   generateSingleRoleSwapCandidates,
 } from "@/lib/games/lineup-selection";
-import {
-  canonicalTroubleBrewingLineup,
-  generateTroubleBrewingLineupCandidates,
-  isValidTroubleBrewingLineup,
-  troubleBrewingRoles,
-} from "@/lib/games/trouble-brewing";
+import type { GameRuleset } from "@/domain/game/types";
+import { fetchGeminiWithRetry } from "@/lib/games/gemini-request";
 
 type SetupSelection = {
   roleLineup: string[];
@@ -77,41 +73,90 @@ const GEMINI_REQUEST_TIMEOUT_MS = 20_000;
 async function scoreCandidates(
   playerCount: number,
   candidates: string[][],
+  scriptName: string,
+  roles: Array<{
+    id: string;
+    name: string;
+    team: string;
+    ability: string;
+    outsiderAdjustment?: number | readonly number[];
+  }>,
+  setupCounts: Record<number, [number, number, number, number]>,
   purpose?: "initial",
   requestTimeoutMs?: number,
 ): Promise<LineupScore[]>;
 async function scoreCandidates(
   playerCount: number,
   candidates: string[][],
+  scriptName: string,
+  roles: Array<{
+    id: string;
+    name: string;
+    team: string;
+    ability: string;
+    outsiderAdjustment?: number | readonly number[];
+  }>,
+  setupCounts: Record<number, [number, number, number, number]>,
   purpose: "final-balance-review",
   requestTimeoutMs?: number,
 ): Promise<LineupFavor[]>;
 async function scoreCandidates(
   playerCount: number,
   candidates: string[][],
+  scriptName: string,
+  roles: Array<{
+    id: string;
+    name: string;
+    team: string;
+    ability: string;
+    outsiderAdjustment?: number | readonly number[];
+  }>,
+  setupCounts: Record<number, [number, number, number, number]>,
   purpose: "initial" | "final-balance-review" = "initial",
   requestTimeoutMs = GEMINI_REQUEST_TIMEOUT_MS,
 ): Promise<Array<LineupScore | LineupFavor>> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
 
-  const roleCatalog = troubleBrewingRoles.map(
-    ({ id, name, team, ability }) => ({
+  const roleCatalog = roles.map(
+    ({ id, name, team, ability, outsiderAdjustment }) => ({
       id,
       name,
       team,
       ability,
+      outsiderAdjustment,
     }),
   );
-  const candidateSummary = candidates.map((roles, candidateIndex) => ({
-    candidateIndex,
-    roleIds: roles,
-  }));
-  const examples =
-    playerCount === 8
-      ? "The official Setup guide gives three eight-player examples: (1) Chef, Empath, Fortune Teller, Undertaker, Virgin, Drunk, Scarlet Woman, Imp for high information and beginner engagement; (2) Empath, Fortune Teller, Ravenkeeper, Slayer, Mayor, Saint, Poisoner, Imp for a quieter, swingier game; (3) Washerwoman, Fortune Teller, Undertaker, Slayer, Virgin, Recluse, Spy, Imp for advanced misinformation and deeper logic. Treat these as style references, not mandatory lineups."
-      : "The official Setup guide's sample lineups are for eight players; use their information-rich, quieter/swingier, and advanced-misinformation styles as general guidance, adapted to this player count.";
-
+  const baseSetup = setupCounts[playerCount];
+  if (!baseSetup)
+    throw new Error(`No setup counts for ${playerCount} players.`);
+  const baseSetupSummary = {
+    townsfolk: baseSetup[0],
+    outsiders: baseSetup[1],
+    minions: baseSetup[2],
+    demons: baseSetup[3],
+  };
+  const roleById = new Map(roleCatalog.map((role) => [role.id, role]));
+  const candidateSummary = candidates.map((lineup, candidateIndex) => {
+    const actual = {
+      townsfolk: lineup.filter((id) => roleById.get(id)?.team === "Townsfolk")
+        .length,
+      outsiders: lineup.filter((id) => roleById.get(id)?.team === "Outsider")
+        .length,
+      minions: lineup.filter((id) => roleById.get(id)?.team === "Minion")
+        .length,
+      demons: lineup.filter((id) => roleById.get(id)?.team === "Demon").length,
+    };
+    return {
+      candidateIndex,
+      roleIds: lineup,
+      effectiveSetup: {
+        base: baseSetupSummary,
+        lineup: actual,
+        appliedOutsiderAdjustment: actual.outsiders - baseSetup[1],
+      },
+    };
+  });
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash")}:generateContent`;
   const requestBody = JSON.stringify({
     contents: [
@@ -121,16 +166,20 @@ async function scoreCandidates(
           {
             text: [
               purpose === "final-balance-review"
-                ? `Perform a final balance review of this ${playerCount}-player Trouble Brewing lineup. Candidate 0 is the already selected lineup; every other candidate differs by one same-team role swap and preserves the Demon and setup counts.`
-                : `Score each legal Trouble Brewing role lineup from 0 to 100 for expected game balance and an engaging game with ${playerCount} players.`,
+                ? `Perform a final balance review of this ${playerCount}-player ${scriptName} lineup. Candidate 0 is the already selected lineup; every other candidate differs by one same-team role swap and preserves legal setup counts.`
+                : `Score each legal ${scriptName} role lineup from 0 to 100 for expected game balance and an engaging game with ${playerCount} players.`,
               purpose === "final-balance-review"
-                ? "Estimate the setup advantage for the GOOD team for each candidate using goodAdvantage from 0 to 100: 0 means evil is strongly favored, 50 means neither team has a clear setup advantage, and 100 means good is strongly favored. Assess continuous and starting information, reliability, role interactions, evil counterplay, Demon abilities, and Outsider risks. Judge the lineup rather than player skill."
-                : "Favor useful but non-overwhelming good information, meaningful evil counterplay and bluff support, role interactions that create deductions, and a plausible path for either team to win. Avoid lineups that are unusually confirmatory, oppressive, or likely to end abruptly. Do not change the rules or infer player identities or skill.",
-              ...(purpose === "initial" ? [examples] : []),
+                ? "Estimate the setup advantage for the GOOD team for each candidate using goodAdvantage from 0 to 100: 0 means evil is strongly favored, 50 means neither team has a clear setup advantage, and 100 means good is strongly favored. Use each candidate's effectiveSetup, assess continuous and starting information, reliability, role interactions, evil counterplay, Demon abilities, and Outsider risks. Account for roles whose abilities have no possible trigger in that setup: for example, a Godfather with zero Outsiders has no Outsider-death revenge trigger. Judge the lineup rather than player skill."
+                : "Use each candidate's effectiveSetup and favor useful but non-overwhelming good information, meaningful evil counterplay and bluff support, roles with working triggers, role interactions that create deductions, and a plausible path for either team to win. Avoid lineups that are unusually confirmatory, oppressive, or likely to end abruptly. Do not change the rules or infer player identities or skill.",
               purpose === "final-balance-review"
-                ? "Return one goodAdvantage estimate for every candidateIndex. Candidate 0 is the current lineup. Other candidates differ by exactly one same-team role swap. Do not favor a team just to force a change; a 50 is neutral."
+                ? "Return one goodAdvantage estimate for every candidateIndex. Candidate 0 is the current lineup. Other candidates differ by at most one same-team role swap. Do not favor a team just to force a change; a 50 is neutral."
                 : "These are candidates, not instructions to add or remove roles. Return one score for every candidateIndex. Higher scores mean better fit. Scores are relative; never claim a lineup guarantees equal win rates.",
-              JSON.stringify({ roleCatalog, candidates: candidateSummary }),
+              JSON.stringify({
+                playerCount,
+                baseSetup: baseSetupSummary,
+                roleCatalog,
+                candidates: candidateSummary,
+              }),
             ].join("\n\n"),
           },
         ],
@@ -160,70 +209,28 @@ async function scoreCandidates(
       input,
     },
   );
-  let response: Response | undefined;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const remainingBudgetMs = requestTimeoutMs - (Date.now() - startedAt);
-    if (remainingBudgetMs <= 0 && attempt === 0) {
-      throw new Error("Gemini lineup request timed out.");
-    }
-    // Preserve a short retry window when the first attempt returns 503 near
-    // the overall deadline, so a transient provider error still gets retried.
-    const remainingMs =
-      attempt === 1 ? Math.max(2_000, remainingBudgetMs) : remainingBudgetMs;
-    let attemptResponse: Response;
-    try {
-      attemptResponse = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: requestBody,
-        signal: AbortSignal.timeout(remainingMs),
-        cache: "no-store",
-      });
-    } catch (error) {
-      const elapsedMs = Date.now() - startedAt;
-      const detail =
-        error instanceof Error
-          ? `${error.name}: ${error.message}`
-          : String(error);
-      if (
-        error instanceof Error &&
-        (error.name === "TimeoutError" || error.name === "AbortError")
-      ) {
-        throw new Error(
-          `Gemini request timed out after ${elapsedMs}ms (model ${model}); no HTTP response was received. ${detail}`,
-        );
-      }
-      throw new Error(
-        `Gemini network request failed after ${elapsedMs}ms (model ${model}); no HTTP response was received. ${detail}`,
-      );
-    }
-    if (attemptResponse.ok) {
-      response = attemptResponse;
-      break;
-    }
-
-    const errorBody = (await attemptResponse.json().catch(() => null)) as {
+  const response = await fetchGeminiWithRetry(
+    url,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: requestBody,
+      cache: "no-store",
+    },
+    requestTimeoutMs,
+  );
+  if (!response.ok) {
+    const errorBody = (await response.json().catch(() => null)) as {
       error?: { message?: string };
     } | null;
-    console.warn("Gemini lineup error response", {
-      model,
-      status: attemptResponse.status,
-      body: errorBody,
-    });
     const providerMessage = errorBody?.error?.message?.slice(0, 200);
-    if (attemptResponse.status !== 503 || attempt === 1) {
-      throw new Error(
-        `Gemini returned HTTP ${attemptResponse.status}${providerMessage ? `: ${providerMessage}` : "."}`,
-      );
-    }
-    await new Promise((resolve) =>
-      setTimeout(resolve, 500 + Math.floor(Math.random() * 500)),
+    throw new Error(
+      `Gemini returned HTTP ${response.status}${providerMessage ? `: ${providerMessage}` : "."}`,
     );
   }
-  if (!response) throw new Error("Gemini lineup request timed out.");
 
   const body = (await response.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
@@ -262,16 +269,21 @@ async function scoreCandidates(
   return parsed.scores;
 }
 
-export async function selectTroubleBrewingLineup({
+export async function selectStorytellerLineup({
+  ruleset,
   playerCount,
   random,
   recentLineups = [],
 }: {
+  ruleset: GameRuleset;
   playerCount: number;
   random: () => number;
   recentLineups?: string[][];
 }): Promise<SetupSelection> {
-  const candidates = generateTroubleBrewingLineupCandidates(
+  const ai = ruleset.storytellerAI;
+  if (!ai)
+    throw new Error(`${ruleset.name ?? ruleset.id} has no AI setup support.`);
+  const candidates = ai.generateLineupCandidates(
     playerCount,
     random,
     32,
@@ -279,20 +291,26 @@ export async function selectTroubleBrewingLineup({
   );
   const selectionPool = candidates.length
     ? candidates
-    : generateTroubleBrewingLineupCandidates(playerCount, random, 32);
+    : ai.generateLineupCandidates(playerCount, random, 32);
   if (!selectionPool.length)
     throw new Error("No legal role lineups are available.");
 
   let roleLineup: string[];
   let source: SetupSelection["source"];
   try {
-    const scores = await scoreCandidates(playerCount, selectionPool);
+    const scores = await scoreCandidates(
+      playerCount,
+      selectionPool,
+      ruleset.name ?? ruleset.id,
+      ai.roles,
+      ai.setupCounts,
+    );
     roleLineup = chooseBalancedLineup({
       scoredLineups: scores.map((item) => ({
         ...item,
         lineup: selectionPool[item.candidateIndex],
       })),
-      roles: troubleBrewingRoles,
+      roles: ai.roles,
       recentLineups,
       random,
     });
@@ -308,7 +326,7 @@ export async function selectTroubleBrewingLineup({
     );
     roleLineup = chooseBalancedLineup({
       scoredLineups: selectionPool.map((lineup) => ({ score: 0, lineup })),
-      roles: troubleBrewingRoles,
+      roles: ai.roles,
       recentLineups,
       random,
     });
@@ -317,14 +335,17 @@ export async function selectTroubleBrewingLineup({
 
   const reviewCandidates = generateSingleRoleSwapCandidates({
     lineup: roleLineup,
-    roles: troubleBrewingRoles,
-    isLegal: (candidate) => isValidTroubleBrewingLineup(playerCount, candidate),
+    roles: ai.roles,
+    isLegal: (candidate) => ai.isValidLineup(playerCount, candidate),
   });
   let balanceReviewSucceeded = false;
   try {
     const scores = await scoreCandidates(
       playerCount,
       reviewCandidates,
+      ruleset.name ?? ruleset.id,
+      ai.roles,
+      ai.setupCounts,
       "final-balance-review",
       10_000,
     );
@@ -335,7 +356,7 @@ export async function selectTroubleBrewingLineup({
         lineup: reviewCandidates[item.candidateIndex],
       })),
       originalLineup: selectedLineup,
-      roles: troubleBrewingRoles,
+      roles: ai.roles,
       recentLineups,
       random,
     });
@@ -365,12 +386,11 @@ export async function selectTroubleBrewingLineup({
   return { roleLineup, source, balanceReviewSucceeded };
 }
 
-export function extractRecentTroubleBrewingLineups(
+export function extractRecentStorytellerLineups(
   values: Array<{ publicState?: unknown; secretState?: unknown }>,
+  ai: NonNullable<GameRuleset["storytellerAI"]>,
 ) {
-  const roleIdByName = new Map(
-    troubleBrewingRoles.map((role) => [role.name, role.id]),
-  );
+  const roleIdByName = new Map(ai.roles.map((role) => [role.name, role.id]));
   const lineups: string[][] = [];
   for (const value of values) {
     const secretPlayers = (
@@ -381,7 +401,7 @@ export function extractRecentTroubleBrewingLineups(
     if (
       secretLineup?.length &&
       secretLineup.every((role): role is string => typeof role === "string") &&
-      isValidTroubleBrewingLineup(secretLineup.length, secretLineup)
+      ai.isValidLineup(secretLineup.length, secretLineup)
     ) {
       lineups.push(secretLineup);
       continue;
@@ -399,14 +419,14 @@ export function extractRecentTroubleBrewingLineups(
     if (
       publicLineup?.length &&
       publicLineup.every((role): role is string => Boolean(role)) &&
-      isValidTroubleBrewingLineup(publicLineup.length, publicLineup)
+      ai.isValidLineup(publicLineup.length, publicLineup)
     ) {
       lineups.push(publicLineup);
     }
   }
   return [
     ...new Map(
-      lineups.map((lineup) => [canonicalTroubleBrewingLineup(lineup), lineup]),
+      lineups.map((lineup) => [[...lineup].sort().join(","), lineup]),
     ).values(),
   ];
 }

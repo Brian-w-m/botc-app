@@ -101,15 +101,24 @@ export type ClocktowerState = {
   cannibalFirstInfoUsed?: boolean;
 };
 
-export function abilityWorks(player: ClocktowerPlayer) {
+export function isAbilityImpaired(
+  player: Pick<
+    ClocktowerPlayer,
+    "realRole" | "poisoned" | "pukkaPoisoned" | "drunkThroughDay"
+  >,
+) {
   return (
-    player.realRole !== "drunk" &&
-    player.realRole !== "marionette" &&
-    player.realRole !== "lunatic" &&
-    !player.poisoned &&
-    !player.pukkaPoisoned &&
-    player.drunkThroughDay === undefined
+    player.realRole === "drunk" ||
+    player.realRole === "marionette" ||
+    player.realRole === "lunatic" ||
+    player.poisoned ||
+    player.pukkaPoisoned === true ||
+    player.drunkThroughDay !== undefined
   );
+}
+
+export function abilityWorks(player: ClocktowerPlayer) {
+  return !isAbilityImpaired(player);
 }
 
 export function makeDrunkThroughNextDay(
@@ -126,6 +135,14 @@ export function alignmentOf(player: ClocktowerPlayer): "Good" | "Evil" {
       ? "Good"
       : "Evil")
   );
+}
+
+export function maxAdjacentEvilPairs(evilCount: number, playerCount: number) {
+  return evilCount === playerCount ? evilCount : Math.max(0, evilCount - 1);
+}
+
+export function maxFalseOracleCount(deadCount: number, evilCount: number) {
+  return Math.min(deadCount, Math.max(0, evilCount - 1));
 }
 
 export function refreshPukkaPoison(state: ClocktowerState) {

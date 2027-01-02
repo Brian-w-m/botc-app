@@ -129,6 +129,13 @@ export function useLobby({ code, token, setToken, setLoading }: Options) {
   }, [refresh, token]);
 
   const realtimeLive = useRoomRealtime(lobby?.room.id, token, refresh);
+  const gameInProgress = Boolean(
+    lobby?.game && lobby.game.phase !== "finished",
+  );
+
+  useEffect(() => {
+    if (gameInProgress) router.replace(`/room/${code}/play`);
+  }, [code, gameInProgress, router]);
 
   useEffect(() => {
     if (!token) return;

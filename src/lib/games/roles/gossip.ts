@@ -17,17 +17,30 @@ export const gossipHooks: RoleHooks = {
       { id: "alignment:evil", label: "evil" },
       ...roles.map(({ id, name }) => ({ id, label: `the ${name}` })),
     ],
-    resolve({ p, target, statement }) {
-      p.gossipWasTrue = statement.startsWith("alignment:")
-        ? statement === `alignment:${alignmentOf(target).toLowerCase()}`
-        : statement === target.realRole;
+    resolve({ p, target, statement, storytellerDecisions }) {
+      p.gossipWasTrue =
+        storytellerDecisions?.gossipStatementTruth ??
+        (statement.startsWith("alignment:")
+          ? statement === `alignment:${alignmentOf(target).toLowerCase()}`
+          : statement === target.realRole);
     },
   },
   beforeNightChoice({ s, p, random, storytellerDecisions, services }) {
     const wasTrue = p.gossipWasTrue;
     delete p.gossipWasTrue;
     if (!wasTrue || !services.abilityWorks(p)) return;
-    const candidates = services.alive(s);
+    const candidates = services
+      .alive(s)
+      .filter(
+        (target) =>
+          !services.isProtectedFromDeath(
+            s,
+            target,
+            "gossip",
+            random,
+            storytellerDecisions,
+          ),
+      );
     const victim =
       candidates.find(
         ({ id }) => id === storytellerDecisions?.gossipVictimId,

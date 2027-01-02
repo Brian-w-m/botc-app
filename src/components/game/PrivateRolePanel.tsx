@@ -27,6 +27,8 @@ export default function PrivateRolePanel({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const previousFocus =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
@@ -78,6 +80,7 @@ export default function PrivateRolePanel({
     document.addEventListener("visibilitychange", hideWhenBackgrounded);
     window.addEventListener("blur", hideOnBlur);
     return () => {
+      document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", keepFocusInside);
       document.removeEventListener("focusin", restoreFocus);
       document.removeEventListener("visibilitychange", hideWhenBackgrounded);

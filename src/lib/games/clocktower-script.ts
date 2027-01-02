@@ -19,6 +19,7 @@ import type {
 import {
   abilityWorks as baseAbilityWorks,
   alignmentOf,
+  maxAdjacentEvilPairs,
   refreshPukkaPoison,
   registersAlive,
 } from "./clocktower-state";
@@ -607,7 +608,10 @@ export function createClocktowerScript({
       );
     if (!abilityWorks(p)) {
       if (kind === "chef") {
-        const maxCount = s.players.filter(eligibleEvil).length;
+        const maxCount = maxAdjacentEvilPairs(
+          s.players.filter(eligibleEvil).length,
+          s.players.length,
+        );
         const n =
           storytellerDecision?.count !== undefined &&
           storytellerDecision.count >= 0 &&
@@ -771,6 +775,10 @@ export function createClocktowerScript({
     s.nightRevivalIds = [];
     s.nightPublicAliveIds = alive(s).map(({ id }) => id);
     s.wokeTonight = [];
+    if (s.firstNight && s.players.length >= 7) {
+      const lunatic = s.players.find(({ realRole }) => realRole === "lunatic");
+      if (lunatic && lunatic.role !== "pukka") s.wokeTonight.push(lunatic.id);
+    }
     s.blockedNightWakeIds = [];
     const push = (id: string, k: string) => {
       const p = s.players.find((x) => x.id === id);
@@ -878,6 +886,29 @@ export function createClocktowerScript({
         roleHooks.get(player.realRole)?.protectsFromDemon?.(s, player, target),
     );
   }
+  function isProtectedFromDeath(
+    s: S,
+    target: P,
+    cause: DeathCause,
+    r: () => number,
+    storytellerDecisions?: StorytellerDecisionOverrides,
+  ) {
+    return (
+      cause !== "assassin" &&
+      ((cause === "demon" && protectedFromDemon(s, target)) ||
+        s.players.some((player) =>
+          roleHooks.get(player.realRole)?.protectsFromDeath?.({
+            s,
+            p: player,
+            target,
+            cause,
+            random: r,
+            storytellerDecisions,
+            services: roleServices,
+          }),
+        ))
+    );
+  }
   function kill(
     s: S,
     p: P,
@@ -887,21 +918,7 @@ export function createClocktowerScript({
   ) {
     if (!p.alive) return;
     const aliveBefore = alive(s).length;
-    const protectedFromDeath = (target: P) =>
-      by !== "assassin" &&
-      ((by === "demon" && protectedFromDemon(s, target)) ||
-        s.players.some((player) =>
-          roleHooks.get(player.realRole)?.protectsFromDeath?.({
-            s,
-            p: player,
-            target,
-            cause: by,
-            random: r,
-            storytellerDecisions,
-            services: roleServices,
-          }),
-        ));
-    if (protectedFromDeath(p)) return;
+    if (isProtectedFromDeath(s, p, by, r, storytellerDecisions)) return;
     if (by === "demon" && hasMayorAbility(s, p) && abilityWorks(p)) {
       const others = s.players.filter((x) => x.id !== p.id);
       p =
@@ -909,7 +926,7 @@ export function createClocktowerScript({
           (candidate) =>
             candidate.id === storytellerDecisions?.mayorRedirectTargetId,
         ) ?? pick(others, r);
-      if (protectedFromDeath(p)) return;
+      if (isProtectedFromDeath(s, p, by, r, storytellerDecisions)) return;
     }
     const wasRegisteredAlive = registersAlive(p);
     if (
@@ -1070,6 +1087,7 @@ export function createClocktowerScript({
     makeInfo,
     chooseNightTarget,
     protectedFromDemon,
+    isProtectedFromDeath,
     revive,
     kill,
   };
@@ -1504,6 +1522,14 @@ export function createClocktowerScript({
           s.duskChoiceDeadline !== undefined
         )
           continue;
+        if (role.id === "gossip") {
+          add("Claim Gossip", {
+            type: "DAY_ROLE_CLAIM",
+            roleId: "gossip",
+            statementText: "",
+          });
+          continue;
+        }
         for (const target of s.players) {
           for (const statement of claim.options(roles)) {
             add(
@@ -1673,6 +1699,18 @@ export function createClocktowerScript({
     version,
     minPlayers,
     maxPlayers,
+    storytellerAI: {
+      roles: roles.map(({ id, name, team, ability, outsiderAdjustment }) => ({
+        id,
+        name,
+        team,
+        ability,
+        outsiderAdjustment,
+      })),
+      setupCounts: counts,
+      generateLineupCandidates,
+      isValidLineup,
+    },
     createInitialState(
       participants,
       random,
@@ -1917,24 +1955,32 @@ export function createClocktowerScript({
           s.duskChoiceDeadline !== undefined
         )
           fail("NOT_ALLOWED", "This public claim is unavailable.");
+        const gossipText =
+          role.id === "gossip" && typeof command.statementText === "string"
+            ? command.statementText.trim()
+            : "";
         const target = s.players.find(
           ({ id }) => id === command.targetPlayerId,
         );
         const statement = claim
           .options(roles)
           .find(({ id }) => id === command.characterId);
-        if (!target || !statement)
+        if (role.id === "gossip" && (!gossipText || gossipText.length > 500))
+          fail("BAD_TARGET", "Enter a Gossip statement up to 500 characters.");
+        if (role.id !== "gossip" && (!target || !statement))
           fail("BAD_TARGET", "Choose a player and a statement.");
         (p.publicClaimDays ??= {})[role.id] = s.day;
         s.notices.push(
-          `${p.name} claimed ${role.name}: ${target.name} is ${statement.label}.`,
+          role.id === "gossip"
+            ? `${p.name} gossiped: “${gossipText}”`
+            : `${p.name} claimed ${role.name}: ${target!.name} is ${statement!.label}.`,
         );
         if (p.realRole === role.id)
           claim.resolve({
             s,
             p,
-            target,
-            statement: statement.id,
+            target: target ?? p,
+            statement: gossipText || statement!.id,
             random,
             storytellerDecisions,
             services: roleServices,

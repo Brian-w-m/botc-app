@@ -13,6 +13,11 @@ import {
   scheduleBotAction,
 } from "@/lib/games/bots";
 import { getRuleset } from "@/lib/games/rulesets";
+import {
+  chooseStorytellerInformationDecisions,
+  chooseStorytellerNightDecision,
+  chooseStorytellerOutcomeDecisions,
+} from "@/lib/games/storyteller-decisions";
 import { publishRoomVersionAfterResponse } from "@/lib/rooms/realtime";
 
 export async function POST(
@@ -112,10 +117,55 @@ export async function POST(
   if (Date.now() < dueAt) return NextResponse.json({ advanced: false });
 
   try {
-    const random = createSeededRandom(
-      `${game.random_seed}:${game.version}:bot-turn`,
+    const seed = `${game.random_seed}:${game.version}:bot-turn`;
+    const planned = runNextBotAction(
+      ruleset,
+      current,
+      createSeededRandom(seed),
     );
-    const result = runNextBotAction(ruleset, current, random);
+    if (!planned) return NextResponse.json({ advanced: false });
+    const decisions = ruleset.storytellerAI
+      ? await Promise.all([
+          chooseStorytellerNightDecision({
+            secretState: game.secret_state,
+            actorId: planned.action.actorId,
+            command: planned.action.command,
+            roles: ruleset.storytellerAI.roles,
+            rulesetName: ruleset.name ?? ruleset.id,
+          }),
+          chooseStorytellerInformationDecisions({
+            secretState: game.secret_state,
+            actorId: planned.action.actorId,
+            command: planned.action.command,
+            roles: ruleset.storytellerAI.roles,
+            rulesetName: ruleset.name ?? ruleset.id,
+          }),
+          chooseStorytellerOutcomeDecisions({
+            secretState: game.secret_state,
+            actorId: planned.action.actorId,
+            command: planned.action.command,
+            rulesetName: ruleset.name ?? ruleset.id,
+          }),
+        ]).then(([night, information, outcome]) => ({
+          ...night,
+          ...information,
+          ...outcome,
+          ...(night?.playerInformation || information?.playerInformation
+            ? {
+                playerInformation: {
+                  ...night?.playerInformation,
+                  ...information?.playerInformation,
+                },
+              }
+            : {}),
+        }))
+      : undefined;
+    const result = runNextBotAction(
+      ruleset,
+      current,
+      createSeededRandom(seed),
+      decisions,
+    );
     if (!result) return NextResponse.json({ advanced: false });
     const nextState = scheduleBotAction(
       ruleset,
