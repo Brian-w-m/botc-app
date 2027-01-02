@@ -74,7 +74,14 @@ async function scoreCandidates(
   playerCount: number,
   candidates: string[][],
   scriptName: string,
-  roles: Array<{ id: string; name: string; team: string; ability: string }>,
+  roles: Array<{
+    id: string;
+    name: string;
+    team: string;
+    ability: string;
+    outsiderAdjustment?: number | readonly number[];
+  }>,
+  setupCounts: Record<number, [number, number, number, number]>,
   purpose?: "initial",
   requestTimeoutMs?: number,
 ): Promise<LineupScore[]>;
@@ -82,7 +89,14 @@ async function scoreCandidates(
   playerCount: number,
   candidates: string[][],
   scriptName: string,
-  roles: Array<{ id: string; name: string; team: string; ability: string }>,
+  roles: Array<{
+    id: string;
+    name: string;
+    team: string;
+    ability: string;
+    outsiderAdjustment?: number | readonly number[];
+  }>,
+  setupCounts: Record<number, [number, number, number, number]>,
   purpose: "final-balance-review",
   requestTimeoutMs?: number,
 ): Promise<LineupFavor[]>;
@@ -90,23 +104,59 @@ async function scoreCandidates(
   playerCount: number,
   candidates: string[][],
   scriptName: string,
-  roles: Array<{ id: string; name: string; team: string; ability: string }>,
+  roles: Array<{
+    id: string;
+    name: string;
+    team: string;
+    ability: string;
+    outsiderAdjustment?: number | readonly number[];
+  }>,
+  setupCounts: Record<number, [number, number, number, number]>,
   purpose: "initial" | "final-balance-review" = "initial",
   requestTimeoutMs = GEMINI_REQUEST_TIMEOUT_MS,
 ): Promise<Array<LineupScore | LineupFavor>> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
 
-  const roleCatalog = roles.map(({ id, name, team, ability }) => ({
-    id,
-    name,
-    team,
-    ability,
-  }));
-  const candidateSummary = candidates.map((roles, candidateIndex) => ({
-    candidateIndex,
-    roleIds: roles,
-  }));
+  const roleCatalog = roles.map(
+    ({ id, name, team, ability, outsiderAdjustment }) => ({
+      id,
+      name,
+      team,
+      ability,
+      outsiderAdjustment,
+    }),
+  );
+  const baseSetup = setupCounts[playerCount];
+  if (!baseSetup)
+    throw new Error(`No setup counts for ${playerCount} players.`);
+  const baseSetupSummary = {
+    townsfolk: baseSetup[0],
+    outsiders: baseSetup[1],
+    minions: baseSetup[2],
+    demons: baseSetup[3],
+  };
+  const roleById = new Map(roleCatalog.map((role) => [role.id, role]));
+  const candidateSummary = candidates.map((lineup, candidateIndex) => {
+    const actual = {
+      townsfolk: lineup.filter((id) => roleById.get(id)?.team === "Townsfolk")
+        .length,
+      outsiders: lineup.filter((id) => roleById.get(id)?.team === "Outsider")
+        .length,
+      minions: lineup.filter((id) => roleById.get(id)?.team === "Minion")
+        .length,
+      demons: lineup.filter((id) => roleById.get(id)?.team === "Demon").length,
+    };
+    return {
+      candidateIndex,
+      roleIds: lineup,
+      effectiveSetup: {
+        base: baseSetupSummary,
+        lineup: actual,
+        appliedOutsiderAdjustment: actual.outsiders - baseSetup[1],
+      },
+    };
+  });
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash")}:generateContent`;
   const requestBody = JSON.stringify({
     contents: [
@@ -119,12 +169,17 @@ async function scoreCandidates(
                 ? `Perform a final balance review of this ${playerCount}-player ${scriptName} lineup. Candidate 0 is the already selected lineup; every other candidate differs by one same-team role swap and preserves legal setup counts.`
                 : `Score each legal ${scriptName} role lineup from 0 to 100 for expected game balance and an engaging game with ${playerCount} players.`,
               purpose === "final-balance-review"
-                ? "Estimate the setup advantage for the GOOD team for each candidate using goodAdvantage from 0 to 100: 0 means evil is strongly favored, 50 means neither team has a clear setup advantage, and 100 means good is strongly favored. Assess continuous and starting information, reliability, role interactions, evil counterplay, Demon abilities, and Outsider risks. Judge the lineup rather than player skill."
-                : "Favor useful but non-overwhelming good information, meaningful evil counterplay and bluff support, role interactions that create deductions, and a plausible path for either team to win. Avoid lineups that are unusually confirmatory, oppressive, or likely to end abruptly. Do not change the rules or infer player identities or skill.",
+                ? "Estimate the setup advantage for the GOOD team for each candidate using goodAdvantage from 0 to 100: 0 means evil is strongly favored, 50 means neither team has a clear setup advantage, and 100 means good is strongly favored. Use each candidate's effectiveSetup, assess continuous and starting information, reliability, role interactions, evil counterplay, Demon abilities, and Outsider risks. Account for roles whose abilities have no possible trigger in that setup: for example, a Godfather with zero Outsiders has no Outsider-death revenge trigger. Judge the lineup rather than player skill."
+                : "Use each candidate's effectiveSetup and favor useful but non-overwhelming good information, meaningful evil counterplay and bluff support, roles with working triggers, role interactions that create deductions, and a plausible path for either team to win. Avoid lineups that are unusually confirmatory, oppressive, or likely to end abruptly. Do not change the rules or infer player identities or skill.",
               purpose === "final-balance-review"
                 ? "Return one goodAdvantage estimate for every candidateIndex. Candidate 0 is the current lineup. Other candidates differ by at most one same-team role swap. Do not favor a team just to force a change; a 50 is neutral."
                 : "These are candidates, not instructions to add or remove roles. Return one score for every candidateIndex. Higher scores mean better fit. Scores are relative; never claim a lineup guarantees equal win rates.",
-              JSON.stringify({ roleCatalog, candidates: candidateSummary }),
+              JSON.stringify({
+                playerCount,
+                baseSetup: baseSetupSummary,
+                roleCatalog,
+                candidates: candidateSummary,
+              }),
             ].join("\n\n"),
           },
         ],
@@ -248,6 +303,7 @@ export async function selectStorytellerLineup({
       selectionPool,
       ruleset.name ?? ruleset.id,
       ai.roles,
+      ai.setupCounts,
     );
     roleLineup = chooseBalancedLineup({
       scoredLineups: scores.map((item) => ({
@@ -289,6 +345,7 @@ export async function selectStorytellerLineup({
       reviewCandidates,
       ruleset.name ?? ruleset.id,
       ai.roles,
+      ai.setupCounts,
       "final-balance-review",
       10_000,
     );

@@ -43,7 +43,10 @@ describe("Gemini opening lineup selection", () => {
         const requestBody = JSON.parse(String(init?.body)) as {
           contents: Array<{ parts: Array<{ text: string }> }>;
         };
-        const candidateCount = requestBody.contents[0].parts[0].text.match(/"candidateIndex":\d+/g)?.length ?? 1;
+        const prompt = requestBody.contents[0].parts[0].text;
+        expect(prompt).toContain('"effectiveSetup"');
+        expect(prompt).toContain("a Godfather with zero Outsiders has no Outsider-death revenge trigger");
+        const candidateCount = prompt.match(/"candidateIndex":\d+/g)?.length ?? 1;
         const reviewScores = Array.from({ length: candidateCount }, (_, candidateIndex) => ({
           candidateIndex,
           goodAdvantage: 50,

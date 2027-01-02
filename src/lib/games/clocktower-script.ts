@@ -1700,12 +1700,14 @@ export function createClocktowerScript({
     minPlayers,
     maxPlayers,
     storytellerAI: {
-      roles: roles.map(({ id, name, team, ability }) => ({
+      roles: roles.map(({ id, name, team, ability, outsiderAdjustment }) => ({
         id,
         name,
         team,
         ability,
+        outsiderAdjustment,
       })),
+      setupCounts: counts,
       generateLineupCandidates,
       isValidLineup,
     },

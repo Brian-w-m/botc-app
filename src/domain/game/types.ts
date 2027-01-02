@@ -159,7 +159,14 @@ export interface GameRuleset {
   maxPlayers: number;
   /** Shared AI setup and role context supplied by the Clocktower script builder. */
   storytellerAI?: {
-    roles: Array<{ id: string; name: string; team: string; ability: string }>;
+    roles: Array<{
+      id: string;
+      name: string;
+      team: string;
+      ability: string;
+      outsiderAdjustment?: number | readonly number[];
+    }>;
+    setupCounts: Record<number, [number, number, number, number]>;
     generateLineupCandidates: (
       playerCount: number,
       random: () => number,
