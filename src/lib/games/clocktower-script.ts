@@ -19,6 +19,7 @@ import type {
 import {
   abilityWorks as baseAbilityWorks,
   alignmentOf,
+  maxAdjacentEvilPairs,
   refreshPukkaPoison,
   registersAlive,
 } from "./clocktower-state";
@@ -607,7 +608,10 @@ export function createClocktowerScript({
       );
     if (!abilityWorks(p)) {
       if (kind === "chef") {
-        const maxCount = s.players.filter(eligibleEvil).length;
+        const maxCount = maxAdjacentEvilPairs(
+          s.players.filter(eligibleEvil).length,
+          s.players.length,
+        );
         const n =
           storytellerDecision?.count !== undefined &&
           storytellerDecision.count >= 0 &&

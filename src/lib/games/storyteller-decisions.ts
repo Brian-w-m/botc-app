@@ -1,7 +1,10 @@
 import "server-only";
 import { z } from "zod";
 import { fetchGeminiWithRetry } from "@/lib/games/gemini-request";
-import { isAbilityImpaired } from "@/lib/games/clocktower-state";
+import {
+  isAbilityImpaired,
+  maxAdjacentEvilPairs,
+} from "@/lib/games/clocktower-state";
 import type {
   GameCommand,
   GameInitializationOptions,
@@ -1143,9 +1146,13 @@ export async function chooseStorytellerSetupDecisions({
       ? Array.from(
           {
             length:
-              players.filter(
-                (player) => player.team === "Minion" || player.team === "Demon",
-              ).length + 1,
+              maxAdjacentEvilPairs(
+                players.filter(
+                  (player) =>
+                    player.team === "Minion" || player.team === "Demon",
+                ).length,
+                players.length,
+              ) + 1,
           },
           (_, index) => index,
         )
@@ -1156,7 +1163,7 @@ export async function chooseStorytellerSetupDecisions({
     `You are helping set up a ${rulesetName} game as its Storyteller.`,
     "Choose legal setup beliefs for a Drunk, Lunatic, or Marionette when present, a good player as the Fortune Teller's red herring when that role is in play, and three distinct out-of-play Townsfolk as Demon bluffs when available.",
     "Use the anonymized current setup to make these choices support an engaging, plausibly balanced game. Do not change roles, player assignments, or rules. Every choice must come from its listed legal options. Use an empty string for a role belief when that character is absent.",
-    "If the preview includes an already-resolved first-night Drunk information result, also choose a legal replacement result for that ability. For Chef or Empath choose count 0, 1, or 2. For Washerwoman, Librarian, or Investigator choose two distinct other seats and a role from the listed team. If there is no such preview result, use count -1, target seats -1, and an empty role id. Only return this information choice when the chosen Drunk disguise equals the preview's believed role.",
+    "If the preview includes an already-resolved first-night Drunk information result, also choose a legal replacement result for that ability. For Chef or Empath choose a count from the listed legal counts. For Washerwoman, Librarian, or Investigator choose two distinct other seats and a role from the listed team. If there is no such preview result, use count -1, target seats -1, and an empty role id. Only return this information choice when the chosen Drunk disguise equals the preview's believed role.",
     JSON.stringify({
       players: players.map((player) => ({
         seat: seatById.get(player.id),
@@ -1720,10 +1727,14 @@ export async function chooseStorytellerInformationDecisions({
           ? Array.from(
               {
                 length:
-                  players.filter(
-                    (candidate) =>
-                      candidate.team === "Minion" || candidate.team === "Demon",
-                  ).length + 1,
+                  maxAdjacentEvilPairs(
+                    players.filter(
+                      (candidate) =>
+                        candidate.team === "Minion" ||
+                        candidate.team === "Demon",
+                    ).length,
+                    players.length,
+                  ) + 1,
               },
               (_, index) => index,
             )

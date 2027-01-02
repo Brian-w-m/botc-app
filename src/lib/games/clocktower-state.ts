@@ -137,6 +137,10 @@ export function alignmentOf(player: ClocktowerPlayer): "Good" | "Evil" {
   );
 }
 
+export function maxAdjacentEvilPairs(evilCount: number, playerCount: number) {
+  return evilCount === playerCount ? evilCount : Math.max(0, evilCount - 1);
+}
+
 export function refreshPukkaPoison(state: ClocktowerState) {
   for (const player of state.players) delete player.pukkaPoisoned;
   for (const source of state.players) {
