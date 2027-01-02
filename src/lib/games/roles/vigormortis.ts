@@ -36,7 +36,10 @@ export const vigormortisHooks: RoleHooks = {
         return [];
       });
       if (neighbors.length) {
-        const poisoned = services.pick(neighbors, random);
+        const poisoned =
+          neighbors.find(
+            ({ id }) => id === storytellerDecisions?.vigormortisPoisonTargetId,
+          ) ?? services.pick(neighbors, random);
         (s.vigormortisPoisonTargets ??= []).push(poisoned.id);
         poisoned.poisoned = true;
       }

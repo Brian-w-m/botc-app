@@ -31,7 +31,8 @@ export const oracleHooks: RoleHooks = {
               : undefined,
           ),
         ).length
-      : Math.floor(random() * (dead.length + 1));
+      : (storytellerDecisions?.playerInformation?.[p.id]?.count ??
+        Math.floor(random() * (dead.length + 1)));
     p.info.push(
       `Oracle (Night ${s.day + 1}): ${count} dead player${count === 1 ? " is" : "s are"} evil.`,
     );

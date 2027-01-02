@@ -13,9 +13,6 @@ export const madnessBrewingSetupCounts = Object.fromEntries(
   Object.entries(baseSetupCounts).filter(([count]) => Number(count) >= 5),
 ) as Record<number, [number, number, number, number]>;
 
-const roleMap = Object.fromEntries(
-  madnessBrewingRoles.map((role) => [role.id, role]),
-);
 const pick = <T>(values: readonly T[], random: () => number) =>
   values[Math.floor(random() * values.length)];
 
@@ -130,41 +127,3 @@ export const {
   isValidLineup: isValidMadnessBrewingLineup,
   generateLineupCandidates: generateMadnessBrewingLineupCandidates,
 } = script;
-
-export function extractRecentMadnessBrewingLineups(
-  games: Array<{ publicState?: unknown; secretState?: unknown }>,
-) {
-  const roleIdByName = new Map(
-    madnessBrewingRoles.map(({ name, id }) => [name, id]),
-  );
-  const lineups = games.flatMap((game) => {
-    const secret = game.secretState as
-      { players?: Array<{ realRole?: unknown }> } | undefined;
-    const realRoles = secret?.players?.map(({ realRole }) => realRole);
-    if (
-      realRoles?.length &&
-      realRoles.every(
-        (id): id is string =>
-          typeof id === "string" && roleMap[id] !== undefined,
-      )
-    )
-      return isValidMadnessBrewingLineup(realRoles.length, realRoles)
-        ? [realRoles]
-        : [];
-    const publicState = game.publicState as
-      { revealedRoles?: Array<{ roleName?: unknown }> } | undefined;
-    const revealed = publicState?.revealedRoles?.map(({ roleName }) =>
-      typeof roleName === "string" ? roleIdByName.get(roleName) : undefined,
-    );
-    return revealed?.length &&
-      revealed.every((id): id is string => Boolean(id)) &&
-      isValidMadnessBrewingLineup(revealed.length, revealed)
-      ? [revealed]
-      : [];
-  });
-  return [
-    ...new Map(
-      lineups.map((lineup) => [canonicalMadnessBrewingLineup(lineup), lineup]),
-    ).values(),
-  ];
-}

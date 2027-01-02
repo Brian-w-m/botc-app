@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSeededRandom } from "@/lib/games/random-core";
-import { isValidTroubleBrewingLineup } from "@/lib/games/trouble-brewing";
+import { troubleBrewing } from "@/lib/games/trouble-brewing";
 
 vi.mock("server-only", () => ({}));
 
-import { selectTroubleBrewingLineup } from "@/lib/games/storyteller-setup";
+import { selectStorytellerLineup } from "@/lib/games/storyteller-setup";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -60,7 +60,8 @@ describe("Gemini opening lineup selection", () => {
       });
     vi.stubGlobal("fetch", fetchMock);
 
-    const selection = await selectTroubleBrewingLineup({
+    const selection = await selectStorytellerLineup({
+      ruleset: troubleBrewing,
       playerCount: 5,
       random: createSeededRandom("gemini-retry-test"),
     });
@@ -68,6 +69,6 @@ describe("Gemini opening lineup selection", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(selection.source).toBe("gemini");
     expect(selection.balanceReviewSucceeded).toBe(true);
-    expect(isValidTroubleBrewingLineup(5, selection.roleLineup)).toBe(true);
+    expect(troubleBrewing.storytellerAI!.isValidLineup(5, selection.roleLineup)).toBe(true);
   });
 });

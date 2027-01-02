@@ -17,8 +17,11 @@ export const shabalothHooks: RoleHooks = {
     const dead = s.players.filter(
       (player) => !player.alive && previousTargets.includes(player.id),
     );
-    // Default Storyteller policy makes revival occasional.
-    if (dead.length && random() < 0.25)
+    const chosenId = storytellerDecisions?.shabalothRegurgitatePlayerId;
+    const chosen = dead.find(({ id }) => id === chosenId);
+    if (chosen) {
+      services.revive(s, chosen, shabaloth.id, random, storytellerDecisions);
+    } else if (chosenId === undefined && dead.length && random() < 0.25) {
       services.revive(
         s,
         services.pick(dead, random),
@@ -26,6 +29,7 @@ export const shabalothHooks: RoleHooks = {
         random,
         storytellerDecisions,
       );
+    }
   },
   nightChoice: {
     label: "Attack ",

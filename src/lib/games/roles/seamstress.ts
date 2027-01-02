@@ -46,7 +46,8 @@ const seamstressNightChoice: NightChoice = {
           random,
           second === spy ? spyRegistersEvil : undefined,
         )
-      : random() < 0.5;
+      : (storytellerDecisions?.playerInformation?.[p.id]?.sameAlignment ??
+        random() < 0.5);
     p.info.push(
       `Seamstress (Night ${s.day + 1}): ${same ? "same" : "different"} alignment.`,
     );

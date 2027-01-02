@@ -6,8 +6,11 @@ import {
   chooseGossipStatementTruth,
   chooseStorytellerInformationDecisions,
   chooseStorytellerNightDecision,
+  chooseStorytellerOutcomeDecisions,
   chooseStorytellerSetupDecisions,
 } from "@/lib/games/storyteller-decisions";
+import { madnessBrewingRoles } from "@/lib/games/madness-brewing";
+import { badMoonRisingRoles } from "@/lib/games/bad-moon-rising";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -16,6 +19,141 @@ afterEach(() => {
 });
 
 describe("Gemini Storyteller decisions", () => {
+  it("chooses all eligible close-of-day outcomes and validates their targets", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      decisions: [
+                        { type: "pacifist", selectedOption: "save" },
+                        { type: "tinker", selectedOption: "never" },
+                        { type: "gossip", selectedOption: "seat-4" },
+                        { type: "shabaloth", selectedOption: "seat-5" },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await chooseStorytellerOutcomeDecisions({
+      actorId: "host",
+      command: { type: "CLOSE_NOMINATIONS" },
+      secretState: {
+        phase: "day",
+        order: ["host", "pacifist", "tinker", "gossip", "victim", "old-victim", "shabaloth"],
+        executionBlock: "victim",
+        previousNightPicks: { shabaloth: ["old-victim"] },
+        players: [
+          { id: "host", role: "empath", realRole: "empath", team: "Townsfolk", alive: true, poisoned: false },
+          { id: "pacifist", role: "pacifist", realRole: "pacifist", team: "Townsfolk", alive: true, poisoned: false },
+          { id: "tinker", role: "tinker", realRole: "tinker", team: "Outsider", alive: true, poisoned: false },
+          {
+            id: "gossip",
+            role: "gossip",
+            realRole: "gossip",
+            team: "Townsfolk",
+            alive: true,
+            poisoned: false,
+            gossipWasTrue: true,
+          },
+          {
+            id: "victim",
+            role: "washerwoman",
+            realRole: "washerwoman",
+            team: "Townsfolk",
+            alive: true,
+            poisoned: false,
+          },
+          { id: "shabaloth", role: "shabaloth", realRole: "shabaloth", team: "Demon", alive: true, poisoned: false },
+          { id: "old-victim", role: "chef", realRole: "chef", team: "Townsfolk", alive: false, poisoned: false },
+        ],
+      },
+    });
+    expect(result).toMatchObject({
+      pacifistSavesExecution: true,
+      tinkerDies: "never",
+      gossipVictimId: "victim",
+      shabalothRegurgitatePlayerId: "old-victim",
+    });
+  });
+
+  it("chooses a legal false count for an impaired interactive role", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      decisions: [
+                        {
+                          playerSeat: 0,
+                          kind: "chambermaid",
+                          count: 2,
+                          firstTargetSeat: -1,
+                          secondTargetSeat: -1,
+                          thirdTargetSeat: -1,
+                          grandchildSeat: -1,
+                          roleId: "",
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await chooseStorytellerInformationDecisions({
+      actorId: "chambermaid",
+      command: { type: "NIGHT_CHOOSE", targetPlayerId: "other-a", secondTargetPlayerId: "other-b" },
+      secretState: {
+        phase: "night",
+        order: ["chambermaid", "other-a", "other-b"],
+        current: { playerId: "chambermaid", kind: "chambermaid" },
+        players: [
+          {
+            id: "chambermaid",
+            role: "chambermaid",
+            realRole: "chambermaid",
+            team: "Townsfolk",
+            alive: true,
+            poisoned: true,
+          },
+          {
+            id: "other-a",
+            role: "washerwoman",
+            realRole: "washerwoman",
+            team: "Townsfolk",
+            alive: true,
+            poisoned: false,
+          },
+          { id: "other-b", role: "empath", realRole: "empath", team: "Townsfolk", alive: true, poisoned: false },
+        ],
+      },
+    });
+    expect(result).toEqual({ playerInformation: { chambermaid: { count: 2 } } });
+  });
+
   it("sends a Gossip statement, authoritative state, and game history for adjudication", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
     const fetchMock = vi.fn().mockResolvedValue(
@@ -250,7 +388,7 @@ describe("Gemini Storyteller decisions", () => {
     const result = await chooseStorytellerInformationDecisions({
       actorId: "imp",
       command: { type: "NIGHT_CHOOSE", targetPlayerId: "town" },
-      rulesetId: "madness-brewing",
+      roles: madnessBrewingRoles,
       secretState: {
         order: ["imp", "oracle", "spy"],
         current: { playerId: "imp", kind: "imp" },
@@ -338,6 +476,8 @@ describe("Gemini Storyteller decisions", () => {
                   {
                     text: JSON.stringify({
                       drunkBelievedRole: "librarian",
+                      lunaticBelievedDemon: "",
+                      marionetteBelievedRole: "",
                       redHerringSeat: 0,
                       demonBluffs: ["investigator", "monk", "soldier"],
                       initialInfoCount: -1,
@@ -397,6 +537,65 @@ describe("Gemini Storyteller decisions", () => {
       drunkBelievedRole: "librarian",
       redHerringPlayerId: "player-0",
       demonBluffs: ["investigator", "monk", "soldier"],
+    });
+  });
+
+  it("chooses legal Lunatic and Marionette setup beliefs from another script", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      drunkBelievedRole: "",
+                      lunaticBelievedDemon: "po",
+                      marionetteBelievedRole: "chambermaid",
+                      redHerringSeat: -1,
+                      demonBluffs: ["innkeeper", "gambler", "courtier"],
+                      initialInfoCount: -1,
+                      initialInfoFirstTargetSeat: -1,
+                      initialInfoSecondTargetSeat: -1,
+                      initialInfoRoleId: "",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await chooseStorytellerSetupDecisions({
+      roles: badMoonRisingRoles,
+      rulesetName: "Bad Moon Rising",
+      secretState: {
+        order: ["lunatic", "marionette", "po"],
+        players: [
+          { id: "lunatic", role: "po", realRole: "lunatic", team: "Outsider", alive: true, poisoned: false },
+          {
+            id: "marionette",
+            role: "chambermaid",
+            realRole: "marionette",
+            team: "Minion",
+            alive: true,
+            poisoned: false,
+          },
+          { id: "po", role: "po", realRole: "po", team: "Demon", alive: true, poisoned: false },
+        ],
+      },
+    });
+
+    expect(result).toMatchObject({
+      lunaticBelievedDemon: "po",
+      marionetteBelievedRole: "chambermaid",
+      demonBluffs: ["innkeeper", "gambler", "courtier"],
     });
   });
 });

@@ -4,6 +4,7 @@ import type {
   GameParticipant,
   GameRuleset,
   GameTransition,
+  StorytellerDecisionOverrides,
 } from "@/domain/game/types";
 
 import { registersAlive } from "./clocktower-state";
@@ -159,6 +160,7 @@ export function runNextBotAction(
   ruleset: GameRuleset,
   game: AuthoritativeGameState,
   random: () => number,
+  storytellerDecisions?: StorytellerDecisionOverrides,
 ): {
   state: AuthoritativeGameState;
   action: AutomatedAction;
@@ -196,6 +198,7 @@ export function runNextBotAction(
     participant,
     selected.command,
     random,
+    storytellerDecisions,
   );
   return {
     state: transition.state,

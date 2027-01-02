@@ -16,13 +16,16 @@ export const innkeeperHooks: RoleHooks = {
     label: "Shelter ",
     allowSelf: true,
     targetCount: 2,
-    resolve({ s, p, targets, random, services }) {
+    resolve({ s, p, targets, random, storytellerDecisions, services }) {
       if (!services.abilityWorks(p)) return;
       s.nightPicks[p.id] = targets.map(({ id }) => id);
       const good = targets.filter((player) => alignmentOf(player) === "Good");
+      const candidates = good.length ? good : targets;
       makeDrunkThroughNextDay(
         s,
-        services.pick(good.length ? good : targets, random),
+        candidates.find(
+          ({ id }) => id === storytellerDecisions?.innkeeperDrunkPlayerId,
+        ) ?? services.pick(candidates, random),
       );
     },
   },

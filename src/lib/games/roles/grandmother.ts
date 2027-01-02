@@ -12,25 +12,32 @@ export const grandmother: RoleDefinition = {
 };
 
 export const grandmotherHooks: RoleHooks = {
-  automaticNight({ s, p, random, services }) {
+  automaticNight({ s, p, random, storytellerDecisions, services }) {
     const good = (team: string) => team === "Townsfolk" || team === "Outsider";
     const others = s.players.filter((player) => player.id !== p.id);
     const candidates = others.filter(
       (player) => player.alive && alignmentOf(player) === "Good",
     );
     if (!candidates.length) return;
-    const child = services.pick(candidates, random);
+    const decision = storytellerDecisions?.playerInformation?.[p.id];
+    const child =
+      candidates.find(({ id }) => id === decision?.grandchildPlayerId) ??
+      services.pick(candidates, random);
     p.grandchildId = child.id;
     if (services.abilityWorks(p)) {
       p.info.push(
         `Your grandchild is ${child.name}, the ${services.roleMap[child.realRole].name}.`,
       );
     } else {
-      const shownPlayer = services.pick(others, random);
-      const role = services.pick(
-        services.roles.filter(({ team }) => good(team)),
-        random,
-      );
+      const shownPlayer =
+        others.find(({ id }) => id === decision?.firstTargetPlayerId) ??
+        services.pick(others, random);
+      const role =
+        services.roles.find(({ id }) => id === decision?.roleId) ??
+        services.pick(
+          services.roles.filter(({ team }) => good(team)),
+          random,
+        );
       p.info.push(`Your grandchild is ${shownPlayer.name}, the ${role.name}.`);
     }
   },

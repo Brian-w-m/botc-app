@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { Avatar } from "@/domain/game/avatar";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadRoomContext } from "@/lib/rooms/context";
-import { selectTroubleBrewingLineup } from "@/lib/games/storyteller-setup";
+import { selectStorytellerLineup } from "@/lib/games/storyteller-setup";
 import { badMoonRisingRoles } from "@/lib/games/bad-moon-rising";
 import { POST } from "./route";
 
@@ -15,10 +15,18 @@ vi.mock("@/lib/rooms/session", () => ({
 }));
 vi.mock("@/lib/rooms/realtime", () => ({ publishRoomVersionAfterResponse: vi.fn() }));
 vi.mock("@/lib/games/storyteller-setup", () => ({
-  extractRecentTroubleBrewingLineups: vi.fn(() => []),
-  selectTroubleBrewingLineup: vi.fn(),
+  extractRecentStorytellerLineups: vi.fn(() => []),
+  selectStorytellerLineup: vi.fn(() =>
+    Promise.resolve({
+      roleLineup: ["sailor", "courtier", "chambermaid", "innkeeper", "gambler", "assassin", "po"],
+      source: "seeded-random-fallback",
+      balanceReviewSucceeded: false,
+    }),
+  ),
 }));
-vi.mock("@/lib/games/storyteller-decisions", () => ({ chooseStorytellerSetupDecisions: vi.fn() }));
+vi.mock("@/lib/games/storyteller-decisions", () => ({
+  prepareStorytellerInitialization: vi.fn(({ options }) => Promise.resolve({ options, succeeded: false })),
+}));
 
 const chosenAvatar: Avatar = {
   skinColor: "Light",
@@ -89,7 +97,7 @@ function startRoom(rulesetId?: string) {
 it("uses the stored script when the lobby has no new selection", async () => {
   mockRoom(7);
   expect((await startRoom()).status).toBe(201);
-  expect(selectTroubleBrewingLineup).not.toHaveBeenCalled();
+  expect(selectStorytellerLineup).toHaveBeenCalled();
   expect(rpc).toHaveBeenCalledWith(
     "start_room_game",
     expect.objectContaining({
@@ -108,7 +116,7 @@ it("uses the stored script when the lobby has no new selection", async () => {
 
 it("starts with the script selected in the lobby", async () => {
   mockRoom(7);
-  vi.mocked(selectTroubleBrewingLineup).mockResolvedValue({
+  vi.mocked(selectStorytellerLineup).mockResolvedValue({
     roleLineup: ["washerwoman", "librarian", "chef", "empath", "slayer", "poisoner", "imp"],
     source: "seeded-random-fallback",
     balanceReviewSucceeded: false,
