@@ -303,7 +303,7 @@ export async function chooseStorytellerOutcomeDecisions({
   }));
   const prompt = [
     `Choose the pending Storyteller outcomes for this ${rulesetName} game.`,
-    "Select one listed option for each decision. Use the full hidden game state and public history to choose fair outcomes that keep the game plausible and competitive. Do not change player choices or invent options.",
+    "Select one listed option for each decision. Give the current balance between Good and Evil meaningful weight: use the hidden game state and public history to judge which team has the harder path, and lean toward fair, plausible outcomes that improve that team's chances while keeping both teams' paths to victory believable. Do not force a reversal when the game is already close, guarantee a winner, change player choices, or invent options.",
     JSON.stringify({
       game: {
         day: state.day,
@@ -973,7 +973,7 @@ export async function chooseStorytellerNightDecision({
   const prompt = [
     `You are assisting the Storyteller of a live ${rulesetName} game.`,
     "Choose only among the legal options provided. Never change a rule or invent a player/role.",
-    "Use the current hidden game state to choose a fair, engaging outcome that helps preserve a plausible path for the currently weaker team, without guaranteeing either team's victory.",
+    "Give the current balance between Good and Evil meaningful weight. Use the hidden game state and public history to judge which team has the harder path, then lean toward a fair, engaging outcome that improves that team's chances while preserving believable paths to victory for both teams. Do not force a reversal when the game is already close or guarantee a winner.",
     "When decision.context.impaired is true for fortune_teller or ravenkeeper, determine the truthful result from the hidden state and prefer a legal, plausible result that differs from it. Choose truth only when no plausible false result is available.",
     "For mayor_redirect, never choose a Demon as the redirected target: that immediately ends the game and guarantees Good's victory. Choose another legal target that keeps both teams' paths plausible.",
     "For spy_seamstress, choose how the Spy registers for this Seamstress check only; this does not change the Spy's actual alignment.",
@@ -1921,7 +1921,7 @@ export async function chooseStorytellerInformationDecisions({
   );
   const prompt = [
     `You are the Storyteller choosing upcoming ${rulesetName} information outcomes and legal registrations.`,
-    "The game state includes hidden roles, alignments, seating, living/dead status, night history, and the current action. Aim to create plausible outcomes that help keep a close, engaging game without guaranteeing a winner. Never change rules. For every impaired ability, determine its truthful result from that state and prefer a legal, plausible result that differs from the truth. Choose a truthful result only when no plausible false result is available. For sober abilities, keep information truthful except for permitted Recluse/Spy registration.",
+    "The game state includes hidden roles, alignments, seating, living/dead status, night history, and the current action. Give the current balance between Good and Evil meaningful weight: lean toward plausible information outcomes that improve the chances of the team with the harder path, while keeping both teams' paths to victory believable. Do not force a reversal when the game is already close or guarantee a winner. Never change rules. For every impaired ability, determine its truthful result from that state and prefer a legal, plausible result that differs from the truth. Choose a truthful result only when no plausible false result is available. For sober abilities, keep information truthful except for permitted Recluse/Spy registration.",
     "For any request with legalCounts choose a listed count. For impaired seamstress choose sameAlignment true or false. For Noble choose three distinct seats from a listed legalTriples entry. For Grandmother choose a legal grandchildSeat and, when impaired, a legal firstTargetSeat and roleId for the false information; never choose the Grandmother role as that false role. When sober, use the grandchild as firstTargetSeat and its real roleId. For oracle/noble, choose spyRegistersGood when spyRegistrationOptions is provided. For undertaker choose a listed roleId. For washerwoman/librarian/investigator choose two distinct legal target seats excluding that character's own seat and a listed roleId. Return one result per playerSeat and kind. Use false for unused booleans, -1 for unused numbers, and an empty string for an unused roleId.",
     JSON.stringify({
       game: {
